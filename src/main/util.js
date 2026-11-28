@@ -1,5 +1,7 @@
 'use strict'
 
+const path = require('node:path')
+
 /**
  * Ortak yardımcılar: arama motorları, adres çözümleme, öneriler.
  */
@@ -208,6 +210,40 @@ function faviconURLFor(url) {
   }
 }
 
+/* Windows ShellExecute ile çalıştırılabilecek uzantılar. Bunlar indirme
+   listesinden veya güvenli dosya sayfasından asla sistem uygulamasına
+   verilmemelidir. */
+const EXECUTABLE_EXT = new Set([
+  'exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'msp', 'mst', 'hta', 'ps1',
+  'psm1', 'pif', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'scf', 'lnk',
+  'appref-ms', 'gadget', 'cpl', 'sys', 'drv', 'ocx'
+])
+
+function extensionOf(filePath) {
+  return path.extname(String(filePath || '')).toLowerCase().replace(/^\./, '')
+}
+
+function isExecutableFile(filePath) {
+  return EXECUTABLE_EXT.has(extensionOf(filePath))
+}
+
+/* WebDAV kimlik bilgileri yalnızca HTTPS veya yerel geri döngü üzerinden
+   gönderilebilir; düz HTTP uzak sunucu şifreyi açık iletir. */
+function safeWebDAVURL(raw) {
+  let url
+  try {
+    url = new URL(String(raw == null ? '' : raw).trim())
+  } catch {
+    return null
+  }
+  if (url.protocol === 'https:') return url.toString()
+  if (url.protocol === 'http:') {
+    const host = url.hostname.toLowerCase()
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return url.toString()
+  }
+  return null
+}
+
 module.exports = {
   SEARCH_ENGINES,
   INTERNAL_HOSTS,
@@ -220,5 +256,7 @@ module.exports = {
   displayPath,
   extractSuggestions,
   faviconURLFor,
-  looksLikeHost
+  looksLikeHost,
+  isExecutableFile,
+  safeWebDAVURL
 }

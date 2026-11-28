@@ -122,7 +122,20 @@ for (let i = 0; i < 20; i++) {
 }
 if (!removed) fail('Kaldırma sonrası uygulama dosyası hâlâ duruyor.')
 
-if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true })
+// Kaldırıcı kendini geçici dizine kopyaladığı için kısa süre dosya kilidi kalabilir.
+let tempRemoved = false
+for (let i = 0; i < 20 && fs.existsSync(target); i++) {
+  try {
+    fs.rmSync(target, { recursive: true, force: true })
+    tempRemoved = true
+    break
+  } catch {
+    sleep(500)
+  }
+}
+if (!tempRemoved && fs.existsSync(target)) {
+  console.warn('Uyarı: geçici klasör hemen silinemedi:', target)
+}
 const leftover = findUninstallKey()
 if (leftover) {
   spawnSync('reg', ['delete', leftover.key, '/f'], { encoding: 'utf8' })

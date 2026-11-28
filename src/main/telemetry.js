@@ -13,6 +13,8 @@ const SENSITIVE_KEY = /(key|pass|secret|token|credential|auth|authorization|cook
 const SENSITIVE_QUERY = /^(key|pass|password|secret|token|credential|auth|authorization|cookie|session|api[_-]?key|access[_-]?token|refresh[_-]?token)$/i
 const BEARER_RE = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi
 const LONG_TOKEN_RE = /\b[A-Za-z0-9_\-]{32,}\b/g
+// Serbest metindeki "şifre: abc123" / "token=xyz" gibi kısa sırlar.
+const LABEL_SECRET_RE = /(şifre|parola|password|passwd|pwd|secret|token|api[_\s-]?key|apikey|syncpass|authorization|auth|cookie)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi
 
 function getElectron() {
   try {
@@ -67,6 +69,7 @@ function redactUrlString(text) {
     }
   })
   value = value.replace(BEARER_RE, 'Bearer [redacted]')
+  value = value.replace(LABEL_SECRET_RE, (match, label) => `${label}=[redacted]`)
   value = value.replace(LONG_TOKEN_RE, (token) => {
     if (/^\d+$/.test(token)) return token
     if (token.length >= 48) return '[redacted-token]'

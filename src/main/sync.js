@@ -6,6 +6,7 @@ const os = require('node:os')
 const crypto = require('node:crypto')
 const { EventEmitter } = require('node:events')
 const { app, dialog, net, shell } = require('electron')
+const { safeWebDAVURL } = require('./util')
 
 const FILE_NAME = 'nexora-sync.json'
 const KEYS = ['bookmarks', 'history', 'extensions', 'disabledExtensions', 'recentArchives']
@@ -341,8 +342,11 @@ class SyncManager extends EventEmitter {
       if (!folder) throw new Error('Senkronizasyon klasörü seçilmedi')
       return path.join(folder, FILE_NAME)
     }
-    if (!String(s.syncUrl || '').trim()) throw new Error('WebDAV adresi girilmedi')
-    return String(s.syncUrl).trim()
+    const raw = String(s.syncUrl || '').trim()
+    if (!raw) throw new Error('WebDAV adresi girilmedi')
+    const safe = safeWebDAVURL(raw)
+    if (!safe) throw new Error('WebDAV adresi yalnızca https:// veya yerel sunucu olabilir')
+    return safe
   }
 
   authHeaders() {

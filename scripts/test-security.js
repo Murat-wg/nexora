@@ -1,0 +1,75 @@
+'use strict'
+
+/* Kritik güvenlik savunmaları için hızlı birim/kaynak testleri.
+ *   npm run test:security
+ */
+
+const fs = require('fs')
+const path = require('path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const util = require(path.join(root, 'src', 'main', 'util'))
+const { redact } = require(path.join(root, 'src', 'main', 'telemetry'))
+
+let count = 0
+function check(name, fn) {
+  fn()
+  count += 1
+  console.log('  ok  ', name)
+}
+
+console.log('Güvenlik denetimi')
+
+check('yürütülebilir uzantılar engelleniyor', () => {
+  for (const ext of ['exe', 'bat', 'cmd', 'com', 'scr', 'msi', 'hta', 'ps1', 'vbs', 'js']) {
+    assert.equal(util.isExecutableFile(`C:\\tmp\\dosya.${ext}`), true, ext)
+  }
+  for (const ext of ['pdf', 'png', 'docx', 'xlsx', 'zip', 'txt']) {
+    assert.equal(util.isExecutableFile(`C:\\tmp\\dosya.${ext}`), false, ext)
+  }
+})
+
+check('WebDAV yalnızca https veya yerel adres', () => {
+  assert.ok(util.safeWebDAVURL('https://dav.example.com/nexora-sync.json'))
+  assert.ok(util.safeWebDAVURL('http://127.0.0.1:8080/nexora-sync.json'))
+  assert.ok(util.safeWebDAVURL('http://localhost:8080/dav'))
+  assert.equal(util.safeWebDAVURL('http://dav.example.com/nexora-sync.json'), null)
+  assert.equal(util.safeWebDAVURL('ftp://localhost/dav'), null)
+  assert.equal(util.safeWebDAVURL(''), null)
+})
+
+check('kısa sır metinleri loglarda kırmızılanıyor', () => {
+  const text = redact('şifre: hunter2 ve token=abc123, Bearer zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+  assert.equal(text.includes('hunter2'), false, text)
+  assert.equal(text.includes('abc123'), false, text)
+  assert.equal(text.includes('zzzz'), false, text)
+  assert.ok(text.includes('[redacted]'), text)
+})
+
+check('URL kimlik bilgileri kırmızılanıyor', () => {
+  const text = redact('https://kullanici:sifre@site.example/a?token=gizli')
+  assert.equal(text.includes('sifre@'), false, text)
+  assert.equal(text.includes('gizli'), false, text)
+})
+
+function source(relative) {
+  return fs.readFileSync(path.join(root, relative), 'utf8')
+}
+
+check('indirme açma ve dosya IPC yolları korunuyor', () => {
+  assert.match(source('src/main/downloads.js'), /isExecutableFile\(rec\.path\)/)
+  const ipc = source('src/main/ipc.js')
+  assert.match(ipc, /case 'open':[\s\S]{0,240}isExecutableFile\(rec\.path\)/)
+  assert.match(ipc, /internal:file:system[\s\S]{0,240}isExecutableFile\(resolved\)/)
+  assert.match(source('src/main/sync.js'), /safeWebDAVURL\(raw\)/)
+})
+
+check('güvenli dosya sayfası ofis belgelerini sistem uygulamasına vermiyor', () => {
+  const page = source('src/pages/file.js')
+  assert.match(page, /OFFICE_RE = /)
+  assert.match(page, /executable \|\| office \? ''/)
+})
+
+console.log('')
+console.log(`PASS — ${count} güvenlik kontrolü geçti.`)

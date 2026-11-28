@@ -6,6 +6,11 @@ let items = []
 
 const ARCHIVE_RE = /\.(zip|jar|apk|crx|tar|tgz|tar\.gz|tar\.bz2|tar\.xz|gz|bz2|xz|7z|rar|cab|iso|arj|lzh|lha)$/i
 const ARCHIVE_MIME_RE = /^application\/(zip|x-zip-compressed|java-archive|vnd\.android\.package-archive|x-7z-compressed|vnd\.rar|x-rar(-compressed)?|x-tar|gzip|x-gzip|x-bzip2|x-xz|x-cab|vnd\.ms-cab-compressed|x-iso9660-image)(;|$)/i
+const EXECUTABLE_RE = /\.(exe|bat|cmd|com|scr|msi|msp|mst|hta|ps1|psm1|pif|vbs|vbe|js|jse|wsf|wsh|scf|lnk|appref-ms|cpl|sys|drv|ocx)$/i
+
+function isExecutable(item) {
+  return EXECUTABLE_RE.test(String(item.filename || '')) || EXECUTABLE_RE.test(String(item.path || ''))
+}
 
 function isArchive(item) {
   return !!item.archive || ARCHIVE_RE.test(String(item.filename || '')) || ARCHIVE_MIME_RE.test(String(item.mime || ''))
@@ -32,7 +37,9 @@ function rowFor(item) {
     if (isArchive(item)) {
       actions.push(`<button class="iconbtn" data-action="archive" data-id="${item.id}" title="Arşiv yöneticisinde aç">${ICONS.archive}</button>`)
     }
-    actions.push(`<button class="iconbtn" data-action="open" data-id="${item.id}" title="Aç">${ICONS.open}</button>`)
+    if (!isExecutable(item)) {
+      actions.push(`<button class="iconbtn" data-action="open" data-id="${item.id}" title="Aç">${ICONS.open}</button>`)
+    }
     actions.push(`<button class="iconbtn" data-action="show" data-id="${item.id}" title="Klasörde göster">${ICONS.folder}</button>`)
   }
   if (active) {
@@ -53,6 +60,7 @@ function rowFor(item) {
   const sub = []
   sub.push(item.state === 'progressing' ? `${fmtBytes(item.received)} / ${item.total ? fmtBytes(item.total) : '?'}` : fmtBytes(item.received || item.total))
   if (item.state === 'progressing' && item.speed) sub.push(fmtSpeed(item.speed))
+  if (item.state === 'completed' && isExecutable(item)) sub.push('Yürütülebilir dosya — Nexora açmaz')
   if (item.state === 'progressing' && item.path) sub.push(item.path)
   else if (item.path) sub.push(item.path)
 

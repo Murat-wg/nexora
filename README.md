@@ -131,8 +131,8 @@ Doğrudan çalıştırma:
 - Arşivler (zip, jar, apk, crx, tar, gz, 7z, rar, iso vb.), `.exe`, `.jpeg/.jpg`, `.png`, `.mp3`, `.mp4`, `.pdf` ve Office biçimleri **Birlikte aç → Nexora** listesine eklenir; varsayılan uygulama değişmez
 - Kaldırıcı `Nexora.File` progid'ini ve tüm uzantı kayıtlarını hem HKCU hem HKLM'den temizler
 - PDF, görsel, ses ve video dosyaları Nexora sekmesinde açılır
-- Office dosyaları için dosya bilgi sayfası ve **Sistem uygulamasıyla aç** düğmesi
-- `.exe` dosyaları güvenlik nedeniyle çalıştırılmaz; dosya bilgi sayfasında **Klasörde göster** sunulur
+- Office dosyaları yalnızca dosya bilgi sayfasında açılır; makro riski nedeniyle bu sayfada **Sistem uygulamasıyla aç** sunulmaz
+- `.exe`, `.bat`, `.cmd`, `.ps1`, `.msi`, `.hta`, `.js` gibi yürütülebilir dosyalar indirme listesinden veya dosya sayfasından açılmaz; yalnızca **Klasörde göster** sunulur
 - NSIS kurulumunda kullanıcı/makine geneli kurulum seçimi sunulur (`perMachine: false`, `oneClick: false`)
 
 ### Çoklu işlem, sandbox ve güvenlik
@@ -164,6 +164,7 @@ Doğrudan çalıştırma:
 ### Bulut senkronizasyonu
 - `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+S`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
+- WebDAV adresi yalnızca `https://` veya yerel `localhost`/`127.0.0.1` olabilir; uzak düz HTTP ile şifre açık gönderilmez
 - Yer imleri, geçmiş, eklentiler ve ayarlar JSON paketinde birleştirilir;
   `aiKey` ve `syncPass` hiçbir zaman gönderilmez
 - Otomatik senkron (5/15/30/60 dk), elle yedek dışa/içe aktarma
@@ -217,7 +218,8 @@ Doğrudan çalıştırma:
 - Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır
 
 ### Tanılama, telemetri ve çökme raporları
-- Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token ve URL sorgu gizlileri kaydedilmez
+- Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token, `şifre: ...` / `token=...` biçimindeki serbest metin sırları ve URL sorgu gizlileri kaydedilmez
+- `npm run test:security`: yürütülebilir dosya engeli, WebDAV HTTPS kuralı ve log kırmızılama denetimlerini çalıştırır
 - Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
 - `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve gönderim kuyruğunu gösterir; kuyruk elle gönderilebilir/temizlenebilir

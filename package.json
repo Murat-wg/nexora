@@ -21,6 +21,7 @@
     "dist:smoke:cdp": "node scripts/smoke-cdp.js",
     "test:cdp": "node scripts/smoke-cdp.js",
     "test:parity": "node scripts/check-parity.js",
+    "test:security": "node scripts/test-security.js",
     "perf:profile": "node scripts/profile-performance.js",
     "dist:signed": "node scripts/signed-build.js",
     "cert:dev": "node scripts/make-dev-cert.js",

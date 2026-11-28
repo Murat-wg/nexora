@@ -29,6 +29,9 @@ jobs:
       - name: IPC kanal paritesi
         run: node scripts/check-parity.js
 
+      - name: Kritik güvenlik denetimi
+        run: node scripts/test-security.js
+
       - name: JS sözdizimi denetimi
         run: |
           node <<'NODE'

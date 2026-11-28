@@ -5,6 +5,7 @@ const path = require('node:path')
 const { EventEmitter } = require('node:events')
 const { app, shell } = require('electron')
 const { isArchiveFile } = require('./archives')
+const { isExecutableFile } = require('./util')
 
 let nextId = 1
 
@@ -255,6 +256,8 @@ class DownloadManager extends EventEmitter {
   async open(id) {
     const rec = this.get(id)
     if (!rec || !rec.path) return false
+    // Yürütülebilir dosyalar hiçbir yoldan ShellExecute'a verilmez.
+    if (isExecutableFile(rec.path)) return false
     const err = await shell.openPath(rec.path)
     return !err
   }

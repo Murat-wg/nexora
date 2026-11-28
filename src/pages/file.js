@@ -23,6 +23,8 @@ const TYPE_LABELS = {
   rtf: 'Zengin metin belgesi',
   csv: 'Virgülle ayrılmış veri'
 }
+const EXECUTABLE_RE = /^(exe|bat|cmd|com|scr|msi|msp|mst|hta|ps1|psm1|pif|vbs|vbe|js|jse|wsf|wsh|scf|lnk|appref-ms|cpl|sys|drv|ocx)$/i
+const OFFICE_RE = /^(docx?|xlsx?|pptx?|odt|ods|odp|rtf|csv)$/i
 
 async function load() {
   const info = await api.file.info(target)
@@ -36,11 +38,13 @@ async function load() {
   $('#meta').textContent = `${TYPE_LABELS[ext] || (ext ? ext.toUpperCase() + ' dosyası' : 'Dosya')} • ${fmtBytes(info.size)}`
   $('#path').textContent = info.path
 
-  const executable = ext === 'exe'
+  const executable = EXECUTABLE_RE.test(ext)
+  const office = OFFICE_RE.test(ext)
   $('#actions').innerHTML = `
     <button class="btn" data-file-action="show">${ICONS.folder} Klasörde göster</button>
-    ${executable ? '' : `<button class="btn primary" data-file-action="system">${ICONS.open} Sistem uygulamasıyla aç</button>`}
+    ${executable || office ? '' : `<button class="btn primary" data-file-action="system">${ICONS.open} Sistem uygulamasıyla aç</button>`}
     ${executable ? '<div class="desc" style="flex-basis:100%">Yürütülebilir dosyalar güvenlik nedeniyle Nexora tarafından çalıştırılmaz.</div>' : ''}
+    ${office ? '<div class="desc" style="flex-basis:100%">Ofis belgeleri makro içerebilir; Nexora bunları sistem uygulamasında açmaz.</div>' : ''}
   `
 }
 

@@ -4,7 +4,10 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const { ipcMain, app, shell, dialog, session, nativeTheme } = require('electron')
-const { isInternalURL, hostOf, prettyURL, buildSearchURL, normalizeInput, engineInfo } = require('./util')
+const {
+  isInternalURL, hostOf, prettyURL, buildSearchURL, normalizeInput, engineInfo,
+  isExecutableFile, safeWebDAVURL
+} = require('./util')
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
 const updater = require('./updater')
 
@@ -758,7 +761,15 @@ function registerIpc(ctx) {
         }
         break
       }
-      case 'open': await ctx.downloads.open(id); break
+      case 'open': {
+        const rec = ctx.downloads.get(id)
+        if (rec && isExecutableFile(rec.path)) {
+          if (win) win.toast('Yürütülebilir dosyalar Nexora tarafından açılmaz')
+        } else {
+          await ctx.downloads.open(id)
+        }
+        break
+      }
       case 'show': ctx.downloads.showInFolder(id); break
       case 'pause': ctx.downloads.pause(id); break
       case 'resume': ctx.downloads.resume(id); break
@@ -845,7 +856,9 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:file:system', async (event, filePath) => {
     requireInternal(event)
     const resolved = path.resolve(String(filePath || ''))
-    if (/\.exe$/i.test(resolved)) return { error: 'Yürütülebilir dosyalar Nexora tarafından çalıştırılmaz' }
+    if (isExecutableFile(resolved)) {
+      return { error: 'Yürütülebilir dosyalar Nexora tarafından çalıştırılmaz' }
+    }
     const err = await shell.openPath(resolved)
     return err ? { error: err } : { ok: true }
   })
@@ -1155,6 +1168,14 @@ function registerIpc(ctx) {
     for (const [key, value] of Object.entries(patch || {})) {
       if (Object.prototype.hasOwnProperty.call(map, key)) settings[map[key]] = value
       else settings[key] = value
+    }
+    if (Object.prototype.hasOwnProperty.call(settings, 'syncUrl')) {
+      const raw = String(settings.syncUrl || '').trim()
+      if (raw) {
+        const safe = safeWebDAVURL(raw)
+        if (!safe) return { error: 'WebDAV adresi yalnızca https:// veya yerel sunucu (localhost/127.0.0.1) olabilir' }
+        settings.syncUrl = safe
+      }
     }
     return ctx.sync.configure(settings)
   })
