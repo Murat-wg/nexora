@@ -11,15 +11,16 @@
    Kullanım:
      node scripts/signed-build.js                # NSIS + portable, imzalı
      node scripts/signed-build.js --dir          # yalnızca klasör çıktısı
+     node scripts/signed-build.js --no-sign      # sertifika aramadan derle
 */
 
 const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
+const { applyFeedOverride, cleanup } = require('./feed-config')
 
 const root = path.join(__dirname, '..')
 const metaPath = path.join(root, 'certs', 'dev-cert.json')
-const packagePath = path.join(root, 'package.json')
 const bin = path.join(
   root,
   'node_modules',
@@ -31,12 +32,19 @@ const args = ['--win', '--publish', 'never']
 if (process.argv.includes('--dir')) args.push('--dir')
 
 const env = { ...process.env }
+const noSign = process.argv.includes('--no-sign')
 
-if (!env.CSC_LINK) {
+if (noSign) {
+  delete env.CSC_LINK
+  delete env.CSC_KEY_PASSWORD
+  env.CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+  console.log('[imza] --no-sign: imzalama devre dışı')
+} else if (!env.CSC_LINK) {
   if (!fs.existsSync(metaPath)) {
     console.error('İmzalama sertifikası bulunamadı.')
     console.error('  Yerel test için : npm run cert:dev')
     console.error('  Gerçek sertifika: $env:CSC_LINK = "C:\\sertifika.pfx"')
+    console.error('  İmzasız derleme  : npm run dist  veya --no-sign')
     process.exit(1)
   }
   const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
@@ -47,55 +55,11 @@ if (!env.CSC_LINK) {
   console.log('[imza] CSC_LINK ortam değişkeni kullanılıyor')
 }
 
-let configPath = null
-
-if (env.NEXORA_UPDATE_URL) {
-  const raw = env.NEXORA_UPDATE_URL.trim()
-  let parsed
-  try {
-    parsed = new URL(raw)
-  } catch {
-    console.error('[güncelleme] NEXORA_UPDATE_URL geçerli bir URL değil:', raw)
-    process.exit(1)
-  }
-  if (parsed.protocol !== 'https:') {
-    console.error('[güncelleme] NEXORA_UPDATE_URL yalnızca https:// olabilir:', raw)
-    process.exit(1)
-  }
-  const host = parsed.hostname.toLowerCase()
-  if (host === 'example' || host.endsWith('.example')) {
-    console.error('[güncelleme] NEXORA_UPDATE_URL placeholder (.example) olamaz:', raw)
-    console.error('  Gerçek bir HTTPS güncelleme sunucusu adresi verin.')
-    process.exit(1)
-  }
-  if (parsed.username || parsed.password) {
-    console.error('[güncelleme] NEXORA_UPDATE_URL kullanıcı bilgisi içeremez.')
-    process.exit(1)
-  }
-
-  const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
-  const build = JSON.parse(JSON.stringify(pkg.build || {}))
-  const publish = Array.isArray(build.publish)
-    ? build.publish.filter(Boolean)
-    : [build.publish].filter(Boolean)
-  if (!publish.length) publish.push({ provider: 'generic' })
-  publish[0] = { ...publish[0], provider: 'generic', url: raw.replace(/\/+$/, '') }
-  build.publish = publish
-
-  configPath = path.join(root, `.signed-build-${process.pid}.json`)
-  fs.writeFileSync(configPath, JSON.stringify(build, null, 2), 'utf8')
-  args.push('-c', configPath)
-  console.log('[güncelleme] HTTPS feed kullanılıyor:', publish[0].url)
-} else {
-  console.warn(
-    '[güncelleme] UYARI: NEXORA_UPDATE_URL tanımlı değil; ' +
-    'package.json içindeki placeholder URL kullanılacak.'
-  )
-  console.warn('  Yayın için: $env:NEXORA_UPDATE_URL = "https://sunucu/win"')
-}
+const feedConfig = applyFeedOverride({ root, args, env })
 
 if (!fs.existsSync(bin)) {
   console.error('electron-builder bulunamadı. Önce `npm install` çalıştırın.')
+  cleanup(feedConfig)
   process.exit(1)
 }
 
@@ -106,13 +70,7 @@ try {
 } catch (err) {
   console.error('electron-builder başlatılamadı:', err.message)
 } finally {
-  if (configPath && fs.existsSync(configPath)) {
-    try {
-      fs.unlinkSync(configPath)
-    } catch {
-      /* yoksay */
-    }
-  }
+  cleanup(feedConfig)
 }
 
 process.exit(status)

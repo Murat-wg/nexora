@@ -5,6 +5,7 @@ const path = require('node:path')
 const { app, dialog, net, session, shell } = require('electron')
 
 const { extractCRX, extractZipFile, isCRX } = require('./crx')
+const { parseUpdateManifest, safeUpdateURL } = require('./extension-update')
 
 const STORE_SOURCE = 'nexora-store'
 const STORE_ROOT = path.join(__dirname, '..', 'store')
@@ -282,22 +283,25 @@ class ExtensionManager {
         console.error('[nexora] eklenti güncelleme: katalog okunamadı', err.message || String(err))
       }
       for (const item of this.stored()) {
-        if (item.updateUrl && /^https:\/\//i.test(item.updateUrl)) {
+        const manifestUrl = safeUpdateURL(item.updateUrl)
+        if (manifestUrl) {
           const controller = new AbortController()
           const timer = setTimeout(() => controller.abort(), 10000)
           try {
-            const response = await net.fetch(item.updateUrl, { signal: controller.signal })
+            const response = await net.fetch(manifestUrl, { signal: controller.signal })
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
-            const data = await response.json()
-            const available = data && data.version
-            if (available && isNewerVersion(available, item.version) && !seen.has(item.id)) {
+            const manifest = parseUpdateManifest(await response.text())
+            if (!manifest) throw new Error('Geçersiz eklenti güncelleme bildirimi')
+            const available = manifest.version
+            if (isNewerVersion(available, item.version) && !seen.has(item.id)) {
               seen.add(item.id)
               results.push({
                 id: item.id,
                 name: item.name,
                 current: item.version,
                 available,
-                updateUrl: item.updateUrl,
+                updateUrl: manifest.url,
+                manifestUrl,
                 storeId: null
               })
             }
@@ -328,7 +332,7 @@ class ExtensionManager {
     return results
   }
 
-  /** Mağaza veya CRX güncelleme adresinden yeni sürümü kurar. */
+  /** Güncelleme bildirimindeki CRX adresinden yeni sürümü kurar. */
   async installUpdate(id) {
     let temp = null
     try {
@@ -340,15 +344,29 @@ class ExtensionManager {
         if (result.error) return { ok: false, error: result.error }
         return { ok: true, error: null }
       }
-      if (!item.updateUrl || !/^https:\/\//i.test(item.updateUrl)) {
-        return { ok: false, error: 'Güncelleme adresi bulunamadı' }
+      const manifestUrl = safeUpdateURL(item.updateUrl)
+      if (!manifestUrl) {
+        return { ok: false, error: 'Güncelleme adresi güvensiz veya bulunamadı' }
       }
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 10000)
+      const timer = setTimeout(() => controller.abort(), 15000)
       try {
-        const response = await net.fetch(item.updateUrl, { signal: controller.signal })
+        const response = await net.fetch(manifestUrl, { signal: controller.signal })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
-        const buffer = Buffer.from(await response.arrayBuffer())
+        const raw = Buffer.from(await response.arrayBuffer())
+        const manifest = parseUpdateManifest(raw.toString('utf8'))
+        let buffer
+        if (manifest) {
+          /* Bildirim yalnızca sürüm ve CRX adresi taşır; ikinci istek gerekir. */
+          const crxResponse = await net.fetch(manifest.url, { signal: controller.signal })
+          if (!crxResponse.ok) throw new Error(`CRX HTTP ${crxResponse.status}`)
+          buffer = Buffer.from(await crxResponse.arrayBuffer())
+        } else if (raw.length > 4 && raw.toString('ascii', 0, 4) === 'Cr24') {
+          /* Eski kayıtlar update_url'i doğrudan CRX olarak saklamış olabilir. */
+          buffer = raw
+        } else {
+          throw new Error('Geçersiz eklenti güncelleme bildirimi')
+        }
         temp = path.join(this.extensionsRoot, `update-${Date.now().toString(36)}.crx`)
         fs.writeFileSync(temp, buffer)
         const installed = await this.installFromFile(temp)

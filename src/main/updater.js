@@ -15,6 +15,13 @@ let ctx = null
 let wired = false
 let status = { state: 'idle' }
 let lastCheckManual = false
+let feedErrorState = ''
+
+function isPlaceholderHost(host) {
+  const value = String(host || '').toLowerCase()
+  return value === 'example' || value.endsWith('.example') ||
+    value === 'example.com' || value.endsWith('.example.com')
+}
 
 /* Yalnızca güvenli bir HTTPS feed'e izin verir. Yerel güncelleme sunucusu
    için localhost HTTP istisnası vardır; .example placeholder'ı reddedilir. */
@@ -23,8 +30,7 @@ function safeFeedURL(raw) {
     const u = new URL(String(raw == null ? '' : raw).trim())
     if (u.username || u.password) return null
     if (u.protocol === 'https:') {
-      const host = u.hostname.toLowerCase()
-      if (host === 'example' || host.endsWith('.example')) return null
+      if (isPlaceholderHost(u.hostname)) return null
       return u.href
     }
     if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname.toLowerCase())) {
@@ -34,6 +40,21 @@ function safeFeedURL(raw) {
   } catch {
     return null
   }
+}
+
+/* electron-updater feed'i app-update.yml içinden gelir; ortam değişkeni
+   olmasa bile paketlenmiş adresi doğrulamamız gerekir. */
+function configuredFeedURL() {
+  try {
+    const feed = autoUpdater && typeof autoUpdater.getFeedURL === 'function'
+      ? autoUpdater.getFeedURL()
+      : null
+    if (typeof feed === 'string') return feed
+    if (feed && typeof feed.url === 'string') return feed.url
+  } catch {
+    /* yoksay */
+  }
+  return ''
 }
 
 function broadcast(patch) {
@@ -120,23 +141,44 @@ function init(context) {
   }
   wire()
 
+  let feedError = ''
   const feed = process.env.NEXORA_UPDATE_URL
   if (feed) {
     const safe = safeFeedURL(feed)
     if (!safe) {
+      feedError = 'Güncelleme adresi güvensiz: yalnızca HTTPS veya yerel sunucu'
       console.error('[nexora] güvensiz veya placeholder güncelleme adresi yoksayıldı')
-      broadcast({ state: 'error', message: 'Güncelleme adresi güvensiz: yalnızca HTTPS veya yerel sunucu' })
+      broadcast({ state: 'error', message: feedError })
     } else {
       try {
         autoUpdater.setFeedURL({ provider: 'generic', url: safe })
         status.feed = safe
       } catch (err) {
-        broadcast({ state: 'error', message: 'Güncelleme adresi geçersiz: ' + err.message })
+        feedError = 'Güncelleme adresi geçersiz: ' + err.message
+        broadcast({ state: 'error', message: feedError })
       }
     }
   }
 
-  if (app.isPackaged) {
+  /* Ortam değişkeni yoksa electron-updater adresi app-update.yml'den okur.
+     Paketlenmiş build bir yer tutucu (.example) ile dağıtılmış olabilir;
+     bu durumda hiçbir ağ isteği yapmadan güncellemeleri devre dışı bırakırız. */
+  if (!feedError && app.isPackaged) {
+    const configured = configuredFeedURL()
+    if (configured) {
+      const safe = safeFeedURL(configured)
+      if (!safe) {
+        feedError = 'Paketlenmiş güncelleme adresi güvensiz veya yer tutucu (.example)'
+        console.error('[nexora] paketlenmiş güncelleme adresi reddedildi:', configured)
+        broadcast({ state: 'error', message: feedError })
+      } else if (!status.feed) {
+        status.feed = safe
+      }
+    }
+  }
+  feedErrorState = feedError
+
+  if (app.isPackaged && !feedErrorState) {
     setTimeout(() => {
       check(false)
     }, 12000)
@@ -145,6 +187,11 @@ function init(context) {
 
 async function check(manual) {
   lastCheckManual = !!manual
+  if (feedErrorState) {
+    broadcast({ state: 'error', message: feedErrorState })
+    if (manual) toastAll('Güncelleme adresi geçersiz')
+    return status
+  }
   if (!app.isPackaged) {
     broadcast({ state: 'dev', message: 'Güncellemeler yalnızca kurulu sürümde denetlenir' })
     if (manual) toastAll('Güncelleme yalnızca kurulu sürümde denetlenir')
@@ -169,6 +216,10 @@ async function check(manual) {
 }
 
 async function download() {
+  if (feedErrorState) {
+    broadcast({ state: 'error', message: feedErrorState })
+    return status
+  }
   if (!app.isPackaged || !autoUpdater) {
     broadcast({ state: 'dev', message: 'Güncelleme indirme yalnızca kurulu sürümde çalışır' })
     return status
@@ -186,6 +237,10 @@ async function download() {
 }
 
 function install() {
+  if (feedErrorState) {
+    broadcast({ state: 'error', message: feedErrorState })
+    return false
+  }
   if (!app.isPackaged || !autoUpdater) {
     broadcast({ state: 'dev', message: 'Güncelleme kurulumu yalnızca kurulu sürümde çalışır' })
     return false
@@ -209,5 +264,6 @@ module.exports = {
   check,
   download,
   install,
+  safeFeedURL,
   getStatus: () => status
 }

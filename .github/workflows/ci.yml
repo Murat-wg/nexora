@@ -32,6 +32,9 @@ jobs:
       - name: Kritik güvenlik denetimi
         run: node scripts/test-security.js
 
+      - name: Eklenti güncelleme denetimi
+        run: node scripts/test-extensions.js
+
       - name: JS sözdizimi denetimi
         run: |
           node <<'NODE'
@@ -133,5 +136,29 @@ jobs:
           assert.match(macro[1], /\bHKLM\b/, 'kaldırma HKLM kayıtlarını temizlemeli')
           assert.match(cleanup, /DeleteReg(?:Key|Value)/, 'kaldırma kayıt silme komutu içermeli')
 
-          console.log('Yükleyici sözleşmesi geçti')
+          console.log('NSIS yükleyici sözleşmesi geçti')
+          NODE
+
+      - name: Inno Setup sözleşmesini denetle
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const fs = require('node:fs')
+
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const iss = fs.readFileSync('scripts/nexora-inno.iss', 'utf8')
+          const buildInno = fs.readFileSync('scripts/build-inno.js', 'utf8')
+          const smokeInno = fs.readFileSync('scripts/smoke-inno.js', 'utf8')
+
+          assert.equal(pkg.scripts['dist:inno'], 'node scripts/build-inno.js', 'Inno derleme scripti tanımlı olmalı')
+          assert.equal(pkg.scripts['test:inno'], 'node scripts/smoke-inno.js', 'Inno duman testi tanımlı olmalı')
+          assert.match(buildInno, /NexoraSetup-\$\{pkg\.version\}/, 'çıktı adı package.json sürümünü kullanmalı')
+          assert.match(iss, /PrivilegesRequired=lowest/, 'kullanıcı başına kurulum zorunlu')
+          assert.match(iss, /DefaultDirName=\{localappdata\}\\Programs\\Nexora/, 'varsayılan dizin kullanıcı klasörü olmalı')
+          assert.match(iss, /OpenWithProgids/, 'yalnızca Birlikte aç kaydı yazılmalı')
+          assert.match(iss, /RegDeleteValue|RegDeleteKeyIncludingSubkeys/, 'kaldırma kayıt temizliği içermeli')
+          assert.doesNotMatch(iss, /^\s*SignTool\s*=/im, 'Inno çıktısı imzasız; NSIS imza hattı ayrı')
+          assert.match(smokeInno, /\/VERYSILENT/, 'sessiz kurulum testi zorunlu')
+
+          console.log('Inno Setup sözleşmesi geçti')
           NODE

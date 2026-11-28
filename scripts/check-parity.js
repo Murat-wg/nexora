@@ -15,13 +15,15 @@ const root = path.join(__dirname, '..')
 const files = {
   chrome: path.join(root, 'src', 'preload', 'chrome.js'),
   internal: path.join(root, 'src', 'preload', 'internal.js'),
+  suggest: path.join(root, 'src', 'preload', 'suggest.js'),
   ipc: path.join(root, 'src', 'main', 'ipc.js')
 }
 
 /* Bilinçli olarak parite denetimine dahil edilmeyen kanallar.
    Şu an muaf kanal yok. Ana süreçten renderer'a tek yönlü gönderilen olay
    kanalları ('state', 'settings', 'suggestions', 'toast', 'update-status' vb.)
-   preload'ta invoke()/send() değil on() ile dinlenir; bu denetimin kapsamı dışındadır.
+   preload'ta invoke()/send() değil on() ile dinlenir; bu denetimin kapsamı
+   dışındadır. suggest.js içindeki 'render' / 'select' olayları da bu gruptadır.
    Yeni bir muaf kanal gerekirse nedeniyle birlikte bu kümeye ekleyin. */
 const EXEMPT_CHANNELS = new Set([
 ])
@@ -58,11 +60,13 @@ function main() {
   try {
     const chromeSource = readSource(files.chrome)
     const internalSource = readSource(files.internal)
+    const suggestSource = readSource(files.suggest)
     const ipcSource = readSource(files.ipc)
 
     const preloadCalls = [
       ...collect(chromeSource, PRELOAD_CALL).map((item) => ({ ...item, file: 'chrome.js' })),
-      ...collect(internalSource, PRELOAD_CALL).map((item) => ({ ...item, file: 'internal.js' }))
+      ...collect(internalSource, PRELOAD_CALL).map((item) => ({ ...item, file: 'internal.js' })),
+      ...collect(suggestSource, PRELOAD_CALL).map((item) => ({ ...item, file: 'suggest.js' }))
     ]
     const mainRegistrations = collect(ipcSource, MAIN_REGISTER).map((item) => ({ ...item, file: 'ipc.js' }))
 

@@ -92,6 +92,9 @@ Doğrudan çalıştırma:
 - Sekme çubuğunda bölünmüş panel rozeti; tam ekranda sağ panel gizlenir
 - Eklentiler (`Ctrl+E`): sıkıştırılmamış eklenti klasörlerini yükleme, aç/kapat,
   yeniden yükleme, kaldırma ve klasörde gösterme
+- CRX2/CRX3 dosyaları imza/ZIP doğrulaması ve izin onayıyla yüklenir
+- `update_url` bildirimi JSON veya `gupdate` XML olabilir; sürüm ve CRX adresi
+  ayrı okunur (aynı adresin ikili CRX sanılması hatası giderildi)
 - Eklentiler kalıcı oturumda tutulur; gizli pencerelerde çalışmaz
 - Eklenti desteği deneyseldir ve güvenlik uyarısı içerir
 
@@ -162,7 +165,7 @@ Doğrudan çalıştırma:
 - Aktif sayfanın metnini bağlam olarak kullanma, sohbet ve hızlı işlemler
 
 ### Bulut senkronizasyonu
-- `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+S`
+- `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+Y`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
 - WebDAV adresi yalnızca `https://` veya yerel `localhost`/`127.0.0.1` olabilir; uzak düz HTTP ile şifre açık gönderilmez
 - Yer imleri, geçmiş, eklentiler ve ayarlar JSON paketinde birleştirilir;
@@ -193,10 +196,11 @@ Doğrudan çalıştırma:
   adres kopyalama, bölünmüş ekran, geçmiş/yer imleri/indirmeler, yakınlaştırma yüzdesi,
   tam ekran, tema ve arama motoru seçimi, yazıcı/PDF araçları, sıkıştırılmış dosya açma,
   eklenti mağazası ve eklentiler
-- Tamamen Türkçe arayüz
+- Uygulama arayüzü Türkçe; site içeriği, tarayıcı motorunun İngilizce hata
+  metinleri ve üçüncü taraf eklenti arayüzleri İngilizce kalabilir
 
 ### Güncelleme
-- Kurulu sürümde açılıştan sonra sessiz güncelleme denetimi
+- Kurulu sürümde, geçerli bir feed varsa açılıştan 12 sn sonra sessiz güncelleme denetimi
 - `⋮ → Güncellemeleri denetle` ile elle denetim
 - Araç çubuğu altında indirme ilerlemesi ve "Yeniden başlat" bildirimi
 - `npm run dist:publish` ile generic sunucuya HTTP PUT yükleme + doğrulama
@@ -222,7 +226,7 @@ Doğrudan çalıştırma:
 - `npm run test:security`: yürütülebilir dosya engeli, WebDAV HTTPS kuralı ve log kırmızılama denetimlerini çalıştırır
 - Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
-- `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve gönderim kuyruğunu gösterir; kuyruk elle gönderilebilir/temizlenebilir
+- `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve bekleyen kuyruk sayısını gösterir; kuyruk elle gönderilebilir, günlükler ve raporlar temizlenebilir (kuyruk için ayrı temizleme düğmesi yoktur)
 - Ağ isteği yalnızca onay + geçerli uç nokta varsa yapılır; varsayılan kurulumda hiçbir telemetri trafiği yoktur
 
 ## Klavye kısayolları
@@ -230,7 +234,7 @@ Doğrudan çalıştırma:
 | Kısayol | İşlev |
 | --- | --- |
 | `Ctrl+T` / `Ctrl+Shift+T` | Yeni sekme / kapatılan sekmeyi aç |
-| `Ctrl+W` / `Ctrl+Shift+W` | Sekmeyi kapat / pencereyi kapat |
+| `Ctrl+W` / `Ctrl+Shift+W` | Sekmeyi kapat / çalışma alanını kaydet |
 | `Ctrl+N` / `Ctrl+Shift+N` | Yeni pencere / gizli pencere |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Sekmeler arasında geçiş |
 | `Ctrl+1..9` | Sekmeye git (9 = son sekme) |
@@ -250,7 +254,8 @@ Doğrudan çalıştırma:
 | `Ctrl+Shift+A` | Arşivler |
 | `Ctrl+Alt+A` | Reklam engelleyici |
 | `Ctrl+Alt+I` | AI Asistanı |
-| `Ctrl+Alt+S` | Bulut senkronizasyonu |
+| `Ctrl+Alt+S` | Oturumlar |
+| `Ctrl+Alt+Y` | Bulut senkronizasyonu |
 | `Ctrl+Alt+P` | PWA uygulamaları |
 | `Ctrl+Alt+D` | Geliştirici paneli |
 | `Shift+Esc` | Çoklu işlem ve güvenlik |
@@ -266,13 +271,20 @@ nexora/
 ├─ assets/                    Uygulama simgeleri
 ├─ .github/workflows/ci.yml  Statik, regresyon, performans ve yükleyici CI işleri
 ├─ scripts/                   İmzalama, test ve güncelleme akışı betikleri
+│  ├─ build.js                electron-builder sarmalayıcısı (dist/dist:dir)
+│  ├─ feed-config.js          Derleme zamanı feed doğrulaması
 │  ├─ make-dev-cert.js        Yerel test sertifikası (cert:dev)
-│  ├─ signed-build.js         İmzalı derleme (dist:signed)
+│  ├─ signed-build.js         İmzalı derleme (dist:signed, --no-sign)
+│  ├─ build-inno.js           Inno Setup derlemesi (dist:inno)
+│  ├─ nexora-inno.iss         Inno kurulum/kaldırma sözleşmesi
+│  ├─ smoke-inno.js           Inno sessiz kurulum testi (test:inno)
 │  ├─ prepare-feed.js         dist → feed kopyalama (feed:prepare)
 │  ├─ publish-feed.js         feed → HTTP PUT yükleme (feed:publish)
 │  ├─ smoke-install.js        Sessiz kurulum testi (dist:smoke)
 │  ├─ smoke-cdp.js            CDP regresyon paketi (dist:smoke:cdp)
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
+│  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
+│  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
 │  ├─ profile-performance.js  Performans/bellek profili (perf:profile)
 │  ├─ uninstall-cleanup.nsh   HKCU+HKLM "Birlikte aç" temizliği
 │  └─ update-server.js        Yerel akış sunucusu (feed:serve)
@@ -286,6 +298,17 @@ nexora/
    │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
+   │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme
+   │  ├─ extension-update.js  JSON/XML güncelleme bildirimi ayrıştırıcısı
+   │  ├─ crx.js               CRX2/CRX3 ve güvenli ZIP okuma
+   │  ├─ permissions.js       Eklenti izin onayı
+   │  ├─ passwords.js         safeStorage parola kasası
+   │  ├─ importer.js          Chrome/Edge geçmiş ve oturum içe aktarma
+   │  ├─ sqlite-lite.js       Salt-okunur SQLite okuyucu
+   │  ├─ profiles.js          Profil yönetimi
+   │  ├─ sessions.js          Oturum kaydetme/açma
+   │  ├─ translate.js         Yerel sözlük + isteğe bağlı çeviri
+   │  ├─ i18n.js              Türkçe arayüz sözlüğü
    │  ├─ sync.js              Klasör ve WebDAV senkronizasyonu
    │  ├─ pwa.js               Manifest okuma ve appMode penceresi
    │  ├─ devtools.js          Konsol logları, GPU ve önbellek araçları
@@ -293,9 +316,9 @@ nexora/
    │  ├─ file-assoc.js        Opt-in "Birlikte aç" kayıt durumu/uygulama
    │  ├─ telemetry.js         Kırmızılanmış günlük, çökme raporu ve kuyruk
    │  ├─ worker/              Yerel AI yardımcı süreci (asarUnpack)
-   │  ├─ updater.js           electron-updater sarmalayıcısı
+   │  ├─ updater.js           electron-updater sarmalayıcısı (feed doğrulaması)
    │  ├─ store.js             JSON tabanlı kalıcı depo
-   │  └─ util.js              UA, URL ve arama yardımcıları
+   │  └─ util.js              UA, URL, yürütülebilir dosya ve WebDAV yardımcıları
    ├─ preload/                Bağlam köprüleri (chrome, internal, suggest)
    ├─ renderer/               Tarayıcı arayüzü (sekme çubuğu, adres çubuğu, öneriler)
    └─ pages/                  nexora:// iç sayfaları
@@ -343,10 +366,15 @@ npm run dist
 | Dosya | Açıklama |
 | --- | --- |
 | `Nexora Setup 1.3.0.exe` | NSIS kurulum dosyası (kullanıcı başına kurulum) |
-| `NexoraSetup-1.3.0.exe` | Inno Setup kurulum dosyası (Türkçe sihirbaz) |
 | `Nexora 1.3.0.exe` | Taşınabilir sürüm |
 | `latest.yml` | Otomatik güncelleme sürüm bildirimi |
 | `Nexora Setup 1.3.0.exe.blockmap` | Artımlı güncelleme haritası |
+
+Inno Setup çıktısı ayrı bir adımda üretilir (`npm run dist:inno`):
+
+| Dosya | Açıklama |
+| --- | --- |
+| `NexoraSetup-1.3.0.exe` | Inno Setup kurulum dosyası (Türkçe sihirbaz, imzasız) |
 
 Derlenmiş dosyaları yeniden üretmeden yalnızca klasör çıktısı almak için:
 
@@ -393,14 +421,16 @@ Sessiz kurulum ve kaldırma:
 
 ```powershell
 .\dist\NexoraSetup-1.3.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=C:\Nexora
-.\C:\Nexora\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+& "C:\Nexora\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
 Kurulum varsayılan dosya ilişkilendirmelerini değiştirmez; kaldırma yalnızca
 `OpenWithProgids` altındaki Nexora kayıtlarını temizler ve `%APPDATA%\Nexora`
 içindeki kullanıcı verisine dokunmaz. NSIS artifact'leri ve
 `electron-updater` feed'i değişmediği için otomatik güncelleme hattı aynen
-çalışır; Inno Setup çıktısı bağımsız bir kurulum seçeneğidir.
+çalışır; Inno Setup çıktısı bağımsız bir kurulum seçeneğidir. Inno çıktısı
+`CSC_LINK` ile imzalanmaz; imzalı dağıtımda NSIS artifact'ini kullanın veya
+`nexora-inno.iss` dosyasına kendi sertifikanızla bir `SignTool` yönergesi ekleyin.
 
 ### Kod imzalama
 
@@ -415,7 +445,9 @@ npm run dist
 ```
 
 `CSC_LINK` tanımlıysa `electron-builder` her yürütülebilir dosyayı, kurulum
-paketini ve kaldırıcıyı otomatik olarak imzalar; zaman damgası eklenir.
+paketini ve kaldırıcıyı otomatik olarak imzalar; zaman damgası eklenir. `dist`
+ve `dist:signed` aynı ortam değişkenlerini kullanır; sertifika aramadan imzasız
+derleme için `node scripts/signed-build.js --no-sign` çalıştırın.
 
 Yerel akışı denemek için kendinden imzalı bir test sertifikası üretilebilir:
 
@@ -438,18 +470,23 @@ uyarır. Ticari sertifikada `Status` **`Valid`** olur.
 
 ### Güncelleme sunucusu
 
-`package.json` içindeki `https://updates.nexora.example/win` yalnızca yerel test
-içindir. Gerçek bir HTTPS adresi derleme sırasında verilir:
+`package.json` içindeki `https://updates.nexora.example/win` yalnızca yer
+tutucudur. Gerçek bir HTTPS adresi derleme sırasında verilir:
 
 ```powershell
 $env:NEXORA_UPDATE_URL = "https://guncelleme.sirket.com/win"
-npm run dist:signed
+npm run dist            # veya dist:dir / dist:publish / dist:signed
 ```
 
-`dist:signed` bu değişkeni doğrular: `https://` zorunludur, `.example`
-placeholder'ı ve URL içinde kullanıcı bilgisi reddedilir. Değişken yoksa
-placeholder kullanılır ve uyarı gösterilir. Aynı adres çalışma zamanında
-`updater.js` tarafından `setFeedURL` için de okunur.
+`dist`, `dist:dir`, `dist:publish` ve `dist:signed` aynı doğrulamayı kullanır:
+`https://` zorunludur; `example`, `*.example`, `example.com` yer tutucuları ve
+URL içinde kullanıcı bilgisi reddedilir. Değişken yoksa yer tutucu kullanılır
+ve uyarı gösterilir.
+
+Çalışma zamanında `updater.js` hem `NEXORA_UPDATE_URL` değişkenini hem de
+`app-update.yml` içindeki paketlenmiş adresi doğrular. Yer tutucuyla derlenmiş
+bir kurulum arka planda güncelleme denetimi yapmaz, durum "güvensiz adres"
+olarak bildirilir. Ağ isteği yalnızca geçerli bir feed ile yapılır.
 
 > **Not:** `certs/` klasörü `.gitignore` içindedir; özel anahtar depoya girmez.
 >
@@ -464,7 +501,7 @@ placeholder kullanılır ve uyarı gösterilir. Aynı adres çalışma zamanınd
 Nexora, `electron-updater` ve **generic** sağlayıcı ile güncelleme denetler.
 Akış:
 
-1. Kurulu sürüm açılıştan 12 sn sonra sessizce güncelleme denetler.
+1. Kurulu sürüm, geçerli bir güncelleme adresi varsa açılıştan 12 sn sonra sessizce denetler.
 2. **⋮ → Güncellemeleri denetle** ile elle denetim yapılabilir.
 3. Yeni sürüm varsa araç çubuğunun altında bildirim çıkar: **İndir** → ilerleme →
    **Yeniden başlat**.
@@ -573,15 +610,40 @@ sırasında gövde akış olarak gönderilir; 3 kez yeniden denenir; sunucudaki
 > ve yeni sürüm yüklendikten sonra önbellek temizlenmelidir.
 
 `NEXORA_UPDATE_URL` çalışma zamanında okunur; derleme sırasında sunucu adresini
-geçici olarak değiştirmek için de kullanılabilir:
+geçici olarak değiştirmek için de kullanılabilir (`dist`, `dist:dir`,
+`dist:publish`, `dist:signed`):
 
 ```powershell
-$env:NEXORA_UPDATE_URL = "https://guncelleme.ornek.com/nexora/win"
+$env:NEXORA_UPDATE_URL = "https://guncelleme.sirket.com/nexora/win"
 npm run dist
 ```
 
 > İmzasız güncellemeler teknik olarak kurulabilir, ancak SmartScreen uyarısı ve
 > kurumsal politikalar nedeniyle üretimde kod imzalama önerilir.
+
+## Bilinen sınırlar
+
+Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
+
+- **AI Asistanı:** Varsayılan **Yerel** mod heuristik özetleme/başlık çıkarma
+  yapar; büyük dil modeli kalitesi beklenmez. Uzak servis yalnızca kullanıcı
+  anahtarıyla isteğe bağlıdır.
+- **Çeviri:** Varsayılan davranış yerel sözlüktür. Kullanıcı geçerli bir HTTPS
+  çeviri uç noktası vermedikçe ağ isteği yapılmaz; sözlük günlük ifadelerle
+  sınırlıdır.
+- **Eklentiler:** CRX2/CRX3 yükleme, izin onayı ve `session.loadExtension`
+  desteklenir; Chromium eklenti API'lerinin tamamı (gelişmiş `chrome.*` izinleri,
+  MV3 service worker yaşam döngüsü vb.) birebir karşılanmaz. Güncelleme
+  bildirimleri JSON ve `gupdate` XML biçimlerinde okunur; bildirimdeki CRX
+  adresine ikinci istekle inilir.
+- **Oturum içe aktarma:** Chrome/Edge SNSS ikili oturum dosyalarının tam formatı
+  çözülmez; içe aktarma dosyadaki URL'leri tarar ve sekme durumunu birebir
+  geri kurmaz.
+- **Güncelleme:** Depodaki feed bir yer tutucudur. Gerçek HTTPS sunucusu ve
+  ticari kod imzalama sertifikası dağıtım tarafında sağlanmalıdır. Yer tutucu
+  saptanırsa arka planda güncelleme denetimi yapılmaz.
+- **İmza:** Inno Setup çıktısı imzasız üretilir; imzalı dağıtım için NSIS
+  artifact'i kullanılır.
 
 ## Teknik notlar
 

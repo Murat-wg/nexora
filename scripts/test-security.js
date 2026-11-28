@@ -11,6 +11,8 @@ const assert = require('node:assert/strict')
 const root = path.join(__dirname, '..')
 const util = require(path.join(root, 'src', 'main', 'util'))
 const { redact } = require(path.join(root, 'src', 'main', 'telemetry'))
+const { safeFeedURL } = require(path.join(root, 'src', 'main', 'updater'))
+const { validateFeedURL } = require(path.join(root, 'scripts', 'feed-config'))
 
 let count = 0
 function check(name, fn) {
@@ -69,6 +71,32 @@ check('güvenli dosya sayfası ofis belgelerini sistem uygulamasına vermiyor', 
   const page = source('src/pages/file.js')
   assert.match(page, /OFFICE_RE = /)
   assert.match(page, /executable \|\| office \? ''/)
+})
+
+check('çalışma zamanı güncelleme adresi placeholder reddediliyor', () => {
+  assert.equal(safeFeedURL('https://updates.nexora.example/win'), null)
+  assert.equal(safeFeedURL('https://example.com/win'), null)
+  assert.equal(safeFeedURL('http://guncelleme.sirket.com/win'), null)
+  assert.equal(safeFeedURL('https://kullanici:sifre@guncelleme.sirket.com/win'), null)
+  assert.ok(safeFeedURL('https://guncelleme.sirket.com/win'))
+  assert.ok(safeFeedURL('http://127.0.0.1:8787'))
+})
+
+check('derleme sırasında yalnızca gerçek HTTPS feed kabul ediliyor', () => {
+  assert.match(validateFeedURL('https://updates.nexora.example/win').error, /placeholder/)
+  assert.match(validateFeedURL('http://127.0.0.1:8787').error, /https/)
+  assert.match(validateFeedURL('https://k:s@guncelleme.sirket.com/win').error, /kullanıcı/)
+  assert.ok(validateFeedURL('https://guncelleme.sirket.com/win/').url.endsWith('/win'))
+})
+
+check('paketlenmiş feed doğrulanıp arka plan denetimi durduruluyor', () => {
+  const updaterSource = source('src/main/updater.js')
+  assert.match(updaterSource, /configuredFeedURL\(\)/)
+  assert.match(updaterSource, /app\.isPackaged && !feedErrorState/)
+  assert.match(updaterSource, /if \(feedErrorState\)/)
+  const pkg = JSON.parse(source('package.json'))
+  assert.equal(pkg.scripts.dist, 'node scripts/build.js --win --publish never')
+  assert.equal(pkg.scripts['dist:dir'], 'node scripts/build.js --win --dir')
 })
 
 console.log('')
