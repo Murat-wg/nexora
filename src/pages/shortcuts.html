@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Kısayollar</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <style>
+      .shortcut-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      .shortcut-table caption {
+        text-align: left;
+        padding: 14px 20px 10px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .shortcut-table th,
+      .shortcut-table td {
+        padding: 9px 20px;
+        border-top: 1px solid var(--border);
+        text-align: left;
+      }
+      .shortcut-table thead th {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .shortcut-table kbd {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-soft);
+        font: 12px 'Segoe UI', system-ui, sans-serif;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Kısayollar</h2>
+          <p id="pageDesc">Klavye kısayollarını görüntüle ve özelleştir.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <table class="shortcut-table">
+          <caption>Nexora kısayolları</caption>
+          <thead>
+            <tr><th scope="col">Kısayol</th><th scope="col">İşlev</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><kbd>Ctrl+Alt+R</kbd></th><td>okuyucu modu</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+T</kbd></th><td>çeviri</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+H</kbd></th><td>kısayol yardımı</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+K</kbd></th><td>şifreler</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+M</kbd></th><td>izinler</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+S</kbd></th><td>oturumlar</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+U</kbd></th><td>içe aktarma</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Shift+P</kbd></th><td>profiller</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Shift+W</kbd></th><td>çalışma alanını kaydet</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+E</kbd></th><td>eklenti kur</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+G</kbd></th><td>eklenti güncellemeleri</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+O</kbd></th><td>PWA güncellemeleri</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+C</kbd></th><td>PWA önbelleği</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Alt+V</kbd></th><td>yazdırma önizlemesi</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <table class="shortcut-table">
+          <caption>Genel kısayollar</caption>
+          <thead>
+            <tr><th scope="col">Kısayol</th><th scope="col">İşlev</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><kbd>Ctrl+T</kbd></th><td>yeni sekme</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+N</kbd></th><td>yeni pencere</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Shift+N</kbd></th><td>gizli pencere</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+W</kbd></th><td>sekmeyi kapat</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+L</kbd></th><td>adres çubuğuna odaklan</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+F</kbd></th><td>sayfada ara</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+P</kbd></th><td>yazdır</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+D</kbd></th><td>yer imi ekle</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+H</kbd></th><td>geçmiş</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+J</kbd></th><td>indirmeler</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+E</kbd></th><td>eklentiler</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+Shift+E</kbd></th><td>eklenti mağazası</td></tr>
+            <tr><th scope="row"><kbd>Ctrl+,</kbd></th><td>ayarlar</td></tr>
+            <tr><th scope="row"><kbd>F11</kbd></th><td>tam ekran</td></tr>
+            <tr><th scope="row"><kbd>F12</kbd></th><td>geliştirici araçları</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="hint">macOS'ta Ctrl yerine Command (⌘) kullanılabilir.</p>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="shortcuts.js"></script>
+  </body>
+</html>

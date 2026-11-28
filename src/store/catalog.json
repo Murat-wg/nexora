@@ -1,0 +1,68 @@
+{
+  "name": "Nexora Eklenti Mağazası",
+  "version": "1.0.0",
+  "updated": "2026-11-21",
+  "source": "Nexora",
+  "items": [
+    {
+      "id": "gece-gozu",
+      "name": "Gece Gözü",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Görünüm",
+      "icon": "nexora://assets/store-icons/moon.svg",
+      "description": "Ziyaret ettiğiniz sitelere yumuşak bir gece modu uygular.",
+      "longDescription": "Gece Gözü, sayfaların renklerini koruyarak koyu bir görünüm oluşturur. Görseller ve videolar ters çevrilmez, böylece fotoğraflar doğal kalır. Ek ayar gerektirmez; kurduktan sonra tüm sekmelerde etkindir.",
+      "permissions": ["<all_urls>"],
+      "rating": 4.8,
+      "installs": "12,4 B",
+      "featured": true,
+      "path": "gece-gozu"
+    },
+    {
+      "id": "odak-modu",
+      "name": "Odak Modu",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/focus.svg",
+      "description": "Görsel gürültüyü azaltıp içeriğe odaklanmanızı sağlar.",
+      "longDescription": "Reklam benzeri blokları, görselleri ve hareketli öğeleri gizler; yazıyı okumayı kolaylaştırır. Özellikle uzun makale ve belgelerde dikkat dağınıklığını azaltır.",
+      "permissions": ["<all_urls>"],
+      "rating": 4.6,
+      "installs": "8,1 B",
+      "featured": true,
+      "path": "odak-modu"
+    },
+    {
+      "id": "okuma-suresi",
+      "name": "Okuma Süresi",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/clock.svg",
+      "description": "Sayfadaki metne göre tahmini okuma süresini gösterir.",
+      "longDescription": "Makalenin kelime sayısını analiz ederek sağ alt köşede tahmini okuma süresini gösteren küçük bir rozet ekler. Sayfa içeriği değiştiğinde süre otomatik güncellenir.",
+      "permissions": ["<all_urls>"],
+      "rating": 4.5,
+      "installs": "5,7 B",
+      "featured": false,
+      "path": "okuma-suresi"
+    },
+    {
+      "id": "okuma-ilerlemesi",
+      "name": "Okuma İlerlemesi",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Görünüm",
+      "icon": "nexora://assets/store-icons/progress.svg",
+      "description": "Sayfanın üstünde ince bir kaydırma ilerleme çubuğu gösterir.",
+      "longDescription": "Uzun sayfalarda nerede olduğunuzu anlayın. Çubuk sayfanın başında %0, sonunda %100 doluluğa ulaşır; fareyle kaydırdıkça anlık olarak güncellenir.",
+      "permissions": ["<all_urls>"],
+      "rating": 4.7,
+      "installs": "9,3 B",
+      "featured": false,
+      "path": "okuma-ilerlemesi"
+    }
+  ]
+}

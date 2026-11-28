@@ -1,0 +1,637 @@
+'use strict'
+
+/* CDP duman testi: gerçek Electron sürecinde chrome ve dahili sayfa köprülerini
+   çağırır, profil/şifre/izin/oturum/çeviri/senkronizasyon akışlarını doğrular.
+
+   Kullanım:
+     node scripts/smoke-cdp.js            // gerekirse Electron'u kendisi başlatır
+     node scripts/smoke-cdp.js 9223       // hazır bir --remote-debugging-port'a bağlanır
+*/
+
+const fs = require('fs')
+const http = require('node:http')
+const os = require('os')
+const path = require('path')
+const { spawn } = require('child_process')
+
+const root = path.join(__dirname, '..')
+const port = Number(process.argv[2] || process.env.NEXORA_CDP_PORT || 9223)
+const base = `http://127.0.0.1:${port}`
+const results = []
+let child = null
+let chromeWs = null
+let loginServer = null
+let pwaServer = null
+let fixtureServer = null
+let smokeData = null
+const sockets = []
+let seq = 1
+let stepLabel = 'başlatma'
+
+const step = (label) => { stepLabel = label; console.log(`  adım: ${label}`) }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+function check(name, ok, detail) {
+  results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) })
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail === undefined ? '' : ' — ' + detail}`)
+}
+
+async function getTargets() {
+  const res = await fetch(`${base}/json/list`)
+  if (!res.ok) throw new Error(`CDP yanıtı: ${res.status}`)
+  return res.json()
+}
+
+function connect(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl)
+    sockets.push(ws)
+    ws.addEventListener('open', () => resolve(ws), { once: true })
+    ws.addEventListener('error', (e) => reject(new Error('WebSocket açılamadı: ' + (e.message || ''))), { once: true })
+  })
+}
+
+function evaluate(ws, expression) {
+  const id = seq++
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ws.removeEventListener('message', onMessage)
+      reject(new Error(`CDP zaman aşımı (${stepLabel}) | ifade: ${expression.slice(0, 200)}`))
+    }, 20000)
+    const onMessage = (event) => {
+      let msg
+      try { msg = JSON.parse(event.data) } catch { return }
+      if (!msg || msg.id !== id) return
+      clearTimeout(timer)
+      ws.removeEventListener('message', onMessage)
+      if (msg.error) return reject(new Error(JSON.stringify(msg.error)))
+      if (msg.result && msg.result.exceptionDetails) {
+        const ex = msg.result.exceptionDetails
+        const detail = ex.exception && ex.exception.description ? ex.exception.description : ''
+        return reject(new Error(`${ex.text} ${detail} | ifade: ${expression.slice(0, 400)}`))
+      }
+      const value = msg.result && msg.result.result
+      if (!value) return resolve(null)
+      if ('value' in value) return resolve(value.value)
+      if ('description' in value) return resolve(value.description)
+      resolve(null)
+    }
+    ws.addEventListener('message', onMessage)
+    ws.send(JSON.stringify({
+      id,
+      method: 'Runtime.evaluate',
+      params: { expression, awaitPromise: true, returnByValue: true, userGesture: true }
+    }))
+  })
+}
+
+async function waitForTarget(match, timeout = 12000) {
+  const until = Date.now() + timeout
+  while (Date.now() < until) {
+    try {
+      const target = (await getTargets()).find(match)
+      if (target && target.webSocketDebuggerUrl) return target
+    } catch { /* CDP henüz hazır değil */ }
+    await sleep(200)
+  }
+  throw new Error('CDP hedefi bulunamadı')
+}
+
+async function waitForServer() {
+  const until = Date.now() + 25000
+  while (Date.now() < until) {
+    try { await getTargets(); return } catch { await sleep(250) }
+  }
+  throw new Error('CDP sunucusu başlamadı')
+}
+
+async function startApp() {
+  const testData = path.join(os.tmpdir(), 'opencode', `nexora-smoke-cdp-${process.pid}`)
+  fs.mkdirSync(testData, { recursive: true })
+  const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+  /* Windows'ta Electron kullanıcı dizinini SHGetKnownFolderPath ile alır; APPDATA
+     ortam değişkeni yeterli değildir. Ayrım için --user-data-dir zorunludur. */
+  const env = { ...process.env, APPDATA: testData, ELECTRON_ENABLE_LOGGING: '1' }
+  child = spawn(electron, ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr'], {
+    cwd: root,
+    env,
+    windowsHide: true,
+    stdio: 'ignore'
+  })
+  await waitForServer()
+}
+
+async function stopApp() {
+  if (!child || child.exitCode !== null) return
+  try { child.kill() } catch { /* yoksay */ }
+  await sleep(400)
+  if (child.exitCode === null) {
+    try { process.kill(child.pid, 'SIGKILL') } catch { /* yoksay */ }
+  }
+}
+
+async function chrome() {
+  if (chromeWs) return chromeWs
+  const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith('file:') && /renderer\/index\.html/.test(t.url))
+  chromeWs = await connect(target.webSocketDebuggerUrl)
+  return chromeWs
+}
+
+async function openInternal(host, openMethod) {
+  const ws = await chrome()
+  await evaluate(ws, `window.nexora.${openMethod}()`)
+  const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith(`nexora://${host}/`))
+  return connect(target.webSocketDebuggerUrl)
+}
+
+function startLoginServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>CDP Smoke</title></head><body>' +
+        '<form><input id="u" type="text" autocomplete="username"><input id="p" type="password" autocomplete="current-password"></form>' +
+        '</body></html>')
+    })
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+  })
+}
+
+function startPwaServer() {
+  let version = '1'
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1')
+    if (url.pathname === '/manifest.webmanifest') {
+      res.writeHead(200, { 'content-type': 'application/manifest+json' })
+      res.end(JSON.stringify({
+        name: 'CDP Smoke PWA',
+        short_name: 'Smoke',
+        start_url: '/app/',
+        scope: '/app/',
+        version,
+        theme_color: '#7c5cff',
+        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
+      }))
+      return
+    }
+    if (url.pathname === '/icon.svg') {
+      res.writeHead(200, { 'content-type': 'image/svg+xml' })
+      res.end('<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="192" height="192" fill="#7c5cff"/></svg>')
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end('<!doctype html><html><head><meta charset="utf-8"><link rel="manifest" href="/manifest.webmanifest"><title>CDP PWA</title></head><body>CDP PWA</body></html>')
+  })
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port, setVersion: (v) => { version = String(v) } }))
+  })
+}
+
+/* Testler için bağımlılıksız ZIP (store yöntemi) üretir. */
+function crc32(input) {
+  const buffer = Buffer.isBuffer(input) ? input : Buffer.from(String(input))
+  let crc = -1
+  for (const byte of buffer) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+    }
+  }
+  return (crc ^ -1) >>> 0
+}
+
+function makeZip(entries) {
+  const date = new Date()
+  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2)
+  const dosDate = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate()
+  const parts = []
+  const centralEntries = []
+  let offset = 0
+  for (const [name, text] of entries) {
+    const nameBuf = Buffer.from(name, 'utf8')
+    const data = Buffer.from(text, 'utf8')
+    const crc = crc32(data)
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0x0800, 6)
+    local.writeUInt16LE(0, 8)
+    local.writeUInt16LE(dosTime, 10)
+    local.writeUInt16LE(dosDate, 12)
+    local.writeUInt32LE(crc, 14)
+    local.writeUInt32LE(data.length, 18)
+    local.writeUInt32LE(data.length, 22)
+    local.writeUInt16LE(nameBuf.length, 26)
+    local.writeUInt16LE(0, 28)
+    parts.push(local, nameBuf, data)
+    centralEntries.push({ nameBuf, crc, size: data.length, offset })
+    offset += local.length + nameBuf.length + data.length
+  }
+  let centralSize = 0
+  for (const entry of centralEntries) {
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0x0800, 8)
+    central.writeUInt16LE(0, 10)
+    central.writeUInt16LE(dosTime, 12)
+    central.writeUInt16LE(dosDate, 14)
+    central.writeUInt32LE(entry.crc, 16)
+    central.writeUInt32LE(entry.size, 20)
+    central.writeUInt32LE(entry.size, 24)
+    central.writeUInt16LE(entry.nameBuf.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(entry.offset, 42)
+    parts.push(central, entry.nameBuf)
+    centralSize += central.length + entry.nameBuf.length
+  }
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(centralEntries.length, 8)
+  end.writeUInt16LE(centralEntries.length, 10)
+  end.writeUInt32LE(centralSize, 12)
+  end.writeUInt32LE(offset, 16)
+  parts.push(end)
+  return Buffer.concat(parts)
+}
+
+function startFixtureServer(zip) {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1')
+    if (url.pathname === '/download.txt') {
+      res.writeHead(200, {
+        'content-type': 'text/plain; charset=utf-8',
+        'content-disposition': 'attachment; filename="nexora-smoke.txt"'
+      })
+      res.end('Nexora CDP indirme testi\n')
+      return
+    }
+    if (url.pathname === '/bundle.zip') {
+      res.writeHead(200, {
+        'content-type': 'application/zip',
+        'content-disposition': 'attachment; filename="nexora-smoke-bundle.zip"'
+      })
+      res.end(zip)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end('<!doctype html><html lang="tr"><meta charset="utf-8"><title>CDP Fixture</title><body>CDP fixture</body></html>')
+  })
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+  })
+}
+
+async function waitFor(predicate, timeout = 10000, interval = 200) {
+  const until = Date.now() + timeout
+  while (Date.now() < until) {
+    const value = await predicate()
+    if (value) return value
+    await sleep(interval)
+  }
+  return null
+}
+
+async function main() {
+  let ownApp = false
+  try {
+    await getTargets()
+  } catch {
+    await startApp()
+    ownApp = true
+  }
+  if (!ownApp) child = null
+
+  const cw = await chrome()
+  const bridge = await evaluate(cw, `JSON.stringify(['openProfiles','openImport','openPasswords','openPermissions','openSessions','openTranslate','openShortcuts','toggleReader','printPreview','saveWorkspace','openSession','openUrls','installExtension','checkExtensionUpdates','checkPwaUpdates','precachePwa','installPwa'].filter((k) => typeof window.nexora[k] !== 'function'))`)
+  check('chrome bridge yeni metodları', bridge === '[]', bridge)
+
+  const state = await evaluate(cw, `JSON.stringify((window.__nexoraState || {}).tabs ? Object.keys(window.__nexoraState) : Object.keys(window))`)
+  check('chrome renderer yüklendi', typeof state === 'string' && state.length > 2, String(state).slice(0, 120))
+
+  // Profiller
+  {
+    const ws = await openInternal('profiles', 'openProfiles')
+    const r = await evaluate(ws, `(async () => {
+      const list = await nexora.profiles.list();
+      const current = await nexora.profiles.current();
+      const made = await nexora.profiles.create('CDP Smoke');
+      const id = made && made.profile ? made.profile.id : null;
+      const renamed = id ? await nexora.profiles.rename(id, 'CDP Smoke 2') : null;
+      const after = await nexora.profiles.list();
+      const removed = id ? await nexora.profiles.remove(id) : null;
+      return { list: list.length, active: current && current.active, made: !!(made && made.ok), renamed: !!renamed, grown: after.length === list.length + 1, removed: !!removed };
+    })()`)
+    check('profil list/current', r && r.list >= 1 && r.active === true, JSON.stringify(r))
+    check('profil create/rename/remove', r && r.made && r.renamed && r.grown && r.removed, JSON.stringify(r))
+  }
+
+  // İçe aktarma
+  {
+    const ws = await openInternal('import', 'openImport')
+    const r = await evaluate(ws, `(async () => {
+      const found = await nexora.import.detect('chrome');
+      return { ok: Array.isArray(found), count: Array.isArray(found) ? found.length : -1 };
+    })()`)
+    check('içe aktarma profil taraması', r && r.ok, JSON.stringify(r))
+  }
+
+  // Şifre yöneticisi
+  {
+    const ws = await openInternal('passwords', 'openPasswords')
+    const r = await evaluate(ws, `(async () => {
+      const available = await nexora.passwords.available();
+      const saved = await nexora.passwords.save({ origin: 'https://cdp-smoke.example', username: 'user', password: 's3cret' });
+      const list = await nexora.passwords.list();
+      const found = await nexora.passwords.find('https://cdp-smoke.example');
+      const revealed = saved && saved.id ? await nexora.passwords.reveal(saved.id) : null;
+      const removed = saved && saved.id ? await nexora.passwords.remove(saved.id) : null;
+      return { available, saved: !!(saved && saved.ok), listed: list.some((x) => x.origin === 'https://cdp-smoke.example'), found: found.length, revealed: revealed && revealed.password === 's3cret', removed: !!removed };
+    })()`)
+    check('şifre safeStorage uygunluğu', r && r.available === true, JSON.stringify(r))
+    check('şifre save/list/find/reveal/remove', r && r.saved && r.listed && r.found >= 1 && r.revealed && r.removed, JSON.stringify(r))
+  }
+
+  // Site izinleri
+  {
+    const ws = await openInternal('permissions', 'openPermissions')
+    const r = await evaluate(ws, `(async () => {
+      const set = await nexora.permissions.set({ origin: 'https://cdp-smoke.example', type: 'camera', value: 'allow' });
+      const list = await nexora.permissions.list();
+      const row = list.find((x) => x.origin === 'https://cdp-smoke.example');
+      const removed = await nexora.permissions.remove({ origin: 'https://cdp-smoke.example', type: 'camera' });
+      await nexora.permissions.clear();
+      return { set: !!set, allow: row && row.camera === 'allow', removed: !!removed };
+    })()`)
+    check('izin set/list/remove/clear', r && r.set && r.allow && r.removed, JSON.stringify(r))
+  }
+
+  // Oturumlar
+  {
+    const ws = await openInternal('sessions', 'openSessions')
+    const r = await evaluate(ws, `(async () => {
+      const saved = await nexora.sessions.save('CDP Smoke');
+      const list = await nexora.sessions.list();
+      const exported = saved ? await nexora.sessions.export(saved.id) : null;
+      const text = exported && exported.text ? exported.text : null;
+      const imported = text ? await nexora.sessions.import(text) : null;
+      const renamed = saved ? await nexora.sessions.rename(saved.id, 'CDP Smoke 2') : false;
+      const removed = saved ? await nexora.sessions.remove(saved.id) : false;
+      const importedRemoved = imported && imported.ok ? await nexora.sessions.remove(imported.id) : false;
+      return { saved: !!saved, listed: list.some((x) => x.id === (saved && saved.id)), exported: !!text, imported: !!(imported && imported.ok), renamed: !!renamed, removed: !!removed, importedRemoved: !!importedRemoved };
+    })()`)
+    check('oturum save/list/export/import', r && r.saved && r.listed && r.exported && r.imported, JSON.stringify(r))
+    check('oturum rename/remove', r && r.renamed && r.removed && r.importedRemoved, JSON.stringify(r))
+  }
+
+  // Çeviri
+  {
+    const ws = await openInternal('translate', 'openTranslate')
+    const r = await evaluate(ws, `(async () => {
+      const languages = await nexora.translate.languages();
+      const detected = await nexora.translate.detect('Hello world');
+      const translated = await nexora.translate.translate('hello', 'tr');
+      return { languages: Array.isArray(languages) ? languages.length : -1, detected: detected || '', text: translated && translated.text, ok: !!(translated && translated.ok) };
+    })()`)
+    check('çeviri languages/detect/translate', r && r.languages >= 2 && /^(tr|en|de|fr)$/.test(r.detected) && r.ok && /merhaba/i.test(String(r.text || '')), JSON.stringify(r))
+  }
+
+  // Senkronizasyon
+  {
+    const ws = await openInternal('sync', 'openSync')
+    const r = await evaluate(ws, `(async () => {
+      const status = await nexora.sync.status();
+      const conflicts = await nexora.sync.conflicts();
+      return { status: !!status, conflicts: Array.isArray(conflicts), hasSecretApi: typeof nexora.sync.exportEncrypted === 'function' && typeof nexora.sync.importEncrypted === 'function' };
+    })()`)
+    check('senkronizasyon status/conflicts', r && r.status && r.conflicts && r.hasSecretApi, JSON.stringify(r))
+  }
+
+  // PWA / eklenti köprüleri
+  {
+    const ws = await openInternal('apps', 'openApps')
+    const r = await evaluate(ws, `(async () => {
+      const list = await nexora.apps.list();
+      return { list: Array.isArray(list), hasUpdates: typeof nexora.apps.checkUpdates === 'function', hasCache: typeof nexora.apps.cacheStatus === 'function' };
+    })()`)
+    check('PWA list/update/cache köprüsü', r && r.list && r.hasUpdates && r.hasCache, JSON.stringify(r))
+  }
+  {
+    const ws = await openInternal('extensions', 'openExtensions')
+    const r = await evaluate(ws, `(async () => {
+      const list = await nexora.extensions.list();
+      return { list: Array.isArray(list), hasInstall: typeof nexora.extensions.installFile === 'function', hasUpdates: typeof nexora.extensions.checkUpdates === 'function' };
+    })()`)
+    check('eklenti list/install/update köprüsü', r && r.list && r.hasInstall && r.hasUpdates, JSON.stringify(r))
+  }
+
+  // PWA kurulum / sürüm denetimi / güncelleme / çevrimdışı önbellek.
+  {
+    const started = await startPwaServer()
+    pwaServer = started.server
+    const ws = await openInternal('apps', 'openApps')
+    const site = JSON.stringify(`http://127.0.0.1:${started.port}/`)
+    const installed = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.install(${site})))()`))
+    const id = installed && installed.app ? installed.app.id : null
+    const listed = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.list()))()`))
+    const before = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.cacheStatus(${JSON.stringify(id)})))()`))
+    const cached = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.precache(${JSON.stringify(id)})))()`))
+    const after = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.cacheStatus(${JSON.stringify(id)})))()`))
+    const noUpdate = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.checkUpdates(${JSON.stringify(id)})))()`))
+    started.setVersion('2')
+    const update = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.checkUpdates(${JSON.stringify(id)})))()`))
+    const applied = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.applyUpdate(${JSON.stringify(id)})))()`).catch(() => '{"ok":false}'))
+    await evaluate(ws, `(async () => nexora.apps.remove(${JSON.stringify(id)}))()`)
+    const afterRemove = JSON.parse(await evaluate(ws, `(async () => JSON.stringify(await nexora.apps.list()))()`))
+    check('PWA manifest kurulumu ve kapsamı', !!(installed && installed.ok && installed.app.scope.endsWith('/app/')), JSON.stringify(installed && installed.app && installed.app.scope))
+    check('PWA list/precache/cacheStatus', !!(listed.some((a) => a.id === id) && before.count === 0 && cached.ok && after.count >= 2), JSON.stringify({ before, cached: cached.cached, after }))
+    check('PWA sürüm denetimi ve güncelleme', !!(noUpdate.ok && !noUpdate.available && update.available && applied.ok), JSON.stringify({ noUpdate: noUpdate.available, update: update.available, applied: applied.ok }))
+    check('PWA kaldırma', !afterRemove.some((a) => a.id === id), JSON.stringify(afterRemove))
+    pwaServer.close()
+    pwaServer = null
+  }
+
+  // İndirme, arşiv, dosya ilişkilendirme, AI, sync, telemetri ve GPU regresyonları.
+  {
+    smokeData = path.join(os.tmpdir(), 'opencode', `nexora-smoke-assets-${process.pid}`)
+    fs.mkdirSync(smokeData, { recursive: true })
+    const zip = makeZip([
+      ['readme.txt', 'Nexora arşiv testi\n'],
+      ['docs/info.txt', 'İç dosya\n']
+    ])
+    const zipPath = path.join(smokeData, 'nexora-smoke.zip')
+    fs.writeFileSync(zipPath, zip)
+    const started = await startFixtureServer(zip)
+    fixtureServer = started.server
+    const fixtureOrigin = `http://127.0.0.1:${started.port}`
+    const settingsWs = await openInternal('settings', 'openSettings')
+    const original = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.settings.get()))()`))
+
+    await evaluate(settingsWs, `(async () => { await nexora.settings.set('downloadsDir', ${JSON.stringify(smokeData)}); return true })()`)
+
+    const assoc = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.fileAssoc.status()))()`))
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+    const cleanup = fs.readFileSync(path.join(root, 'scripts', 'uninstall-cleanup.nsh'), 'utf8')
+    check('dosya ilişkilendirme opt-in ve exe güvenli',
+      !!(assoc && assoc.extensions.length >= 10 && assoc.exeDefaultSafe && (!assoc.supported || assoc.registered === false)),
+      JSON.stringify({ supported: assoc.supported, extensions: assoc.extensions.length, exeDefaultSafe: assoc.exeDefaultSafe }))
+    check('NSIS otomatik ilişkilendirme yok, temizlik iki hive kapsıyor',
+      !pkg.build.fileAssociations && cleanup.includes('HKCU') && cleanup.includes('HKLM'),
+      JSON.stringify({ hasFileAssociations: !!pkg.build.fileAssociations, hkcu: cleanup.includes('HKCU'), hklm: cleanup.includes('HKLM') }))
+
+    /* İndirme sekmesini açtıktan sonra aktif sekmeyi başka bir sayfaya
+       yönlendirmek indirmeyi iptal edebilir; tamamlanana kadar aynı sayfadan yokla. */
+    await evaluate(cw, `window.nexora.createTab({ url: ${JSON.stringify(fixtureOrigin + '/download.txt')} })`)
+    const download = await waitFor(async () => {
+      const list = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
+      return list.find((item) => String(item.filename || '').startsWith('nexora-smoke') && item.state === 'completed') || null
+    }, 25000)
+    let downloadText = ''
+    try { downloadText = fs.readFileSync(download && download.path ? download.path : '', 'utf8') } catch { /* yoksay */ }
+    const allDownloads = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
+    check('indirme tamamlandı ve dosya yazıldı',
+      !!(download && /Nexora CDP indirme testi/.test(downloadText)),
+      JSON.stringify(allDownloads.slice(0, 5).map((item) => ({ filename: item.filename, state: item.state, path: item.path, received: item.received }))))
+
+    step('arşiv içeriği inceleniyor')
+    const info = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.archives.inspect(${JSON.stringify(zipPath)})))()`))
+    const read = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.archives.read(${JSON.stringify(zipPath)}, 'readme.txt')))()`))
+    await evaluate(cw, `window.nexora.openArchiveFile(${JSON.stringify(zipPath)})`)
+    step('arşiv son açılanlar okunuyor')
+    const recent = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.archives.list()))()`))
+    check('arşiv son açılanlar, listeleme ve okuma',
+      !!(recent.some((item) => item.path === zipPath) && info.entries && info.entries.some((entry) => entry.name === 'readme.txt') && /Nexora arşiv testi/.test(String(read.text || ''))),
+      JSON.stringify({ recent: recent.length, entries: info.entries && info.entries.length, text: read.text }))
+
+    const aiWs = await openInternal('ai', 'openAI')
+    const aiStatus = JSON.parse(await evaluate(aiWs, `(async () => JSON.stringify(await nexora.ai.status()))()`))
+    const aiAnswer = JSON.parse(await evaluate(aiWs, `(async () => JSON.stringify(await nexora.ai.ask({ question: 'Merhaba', usePage: false })))()`))
+    check('AI yerel yanıt üretiyor',
+      !!(aiStatus.provider === 'local' && aiAnswer.source === 'local' && String(aiAnswer.answer || '').length > 0),
+      JSON.stringify({ provider: aiStatus.provider, source: aiAnswer.source, answer: String(aiAnswer.answer || '').slice(0, 80) }))
+
+    const syncWs = await openInternal('sync', 'openSync')
+    const syncFolder = path.join(smokeData, 'sync')
+    await evaluate(syncWs, `(async () => {
+      await nexora.settings.set('aiKey', 'sync-secret-must-not-leak');
+      await nexora.sync.configure({ enabled: true, provider: 'folder', folder: ${JSON.stringify(syncFolder)}, auto: false });
+      return true;
+    })()`)
+    const syncRun = JSON.parse(await evaluate(syncWs, `(async () => JSON.stringify(await nexora.sync.run()))()`))
+    const snapshot = JSON.parse(fs.readFileSync(path.join(syncFolder, 'nexora-sync.json'), 'utf8'))
+    const leaked = ['aiKey', 'syncPass', 'translationKey', 'telemetryId', 'telemetryEndpoint', 'fileAssociations']
+      .filter((key) => Object.prototype.hasOwnProperty.call(snapshot.settings || {}, key))
+    check('sync klasörüne gizli/cihaz ayarı yazılmıyor',
+      !!(syncRun.state === 'ok' && leaked.length === 0 && Array.isArray(snapshot.bookmarks)),
+      JSON.stringify({ state: syncRun.state, leaked }))
+
+    const restore = {}
+    for (const key of ['downloadsDir', 'aiKey', 'syncEnabled', 'syncProvider', 'syncFolder', 'syncUrl', 'syncUser', 'syncPass', 'syncAuto', 'syncInterval']) {
+      restore[key] = original[key] === undefined ? '' : original[key]
+    }
+    await evaluate(syncWs, `(async () => {
+      const patch = ${JSON.stringify(restore)};
+      for (const [key, value] of Object.entries(patch)) await nexora.settings.set(key, value);
+      await nexora.sync.configure({
+        enabled: !!${JSON.stringify(restore.syncEnabled)},
+        provider: ${JSON.stringify(restore.syncProvider || 'folder')},
+        folder: ${JSON.stringify(restore.syncFolder || '')},
+        auto: !!${JSON.stringify(restore.syncAuto)}
+      });
+      return true;
+    })()`)
+
+    const diagnosticsWs = await openInternal('diagnostics', 'openDiagnostics')
+    await sleep(500)
+    const diagUi = JSON.parse(await evaluate(diagnosticsWs, `JSON.stringify({ topbar: !!document.querySelector('#top .topbar'), status: (document.querySelector('#statusGrid') || {}).textContent || '' })`))
+    check('tanılama sayfası hatasız render edildi',
+      !!(diagUi.topbar && /Telemetri etkin/.test(diagUi.status)),
+      JSON.stringify(diagUi).slice(0, 200))
+    const telemetry = JSON.parse(await evaluate(diagnosticsWs, `(async () => JSON.stringify(await nexora.telemetry.status()))()`))
+    const logs = JSON.parse(await evaluate(diagnosticsWs, `(async () => JSON.stringify(await nexora.telemetry.logs(10)))()`))
+    check('telemetri varsayılan kapalı ve yerel günlük okunuyor',
+      !!(telemetry.enabled === false && telemetry.endpointHas === false && telemetry.pending === 0 && Array.isArray(logs)),
+      JSON.stringify({ enabled: telemetry.enabled, endpointHas: telemetry.endpointHas, pending: telemetry.pending, logs: logs.length }))
+
+    const processesWs = await openInternal('processes', 'openProcesses')
+    const processes = JSON.parse(await evaluate(processesWs, `(async () => JSON.stringify(await nexora.processes.list()))()`))
+    const gpu = JSON.parse(await evaluate(processesWs, `(async () => JSON.stringify(await nexora.devtools.gpu()))()`))
+    check('süreç sayımı ve GPU/WebGPU bilgisi',
+      !!(processes.processes.length >= 1 && typeof gpu.webgpu === 'boolean' && typeof gpu.webgl === 'boolean'),
+      JSON.stringify({ processes: processes.processes.length, webgpu: gpu.webgpu, webgl: gpu.webgl }))
+
+    fixtureServer.close()
+    fixtureServer = null
+  }
+
+  // Web otomatik doldurma: yerel http sayfasında gerçek form doldurma.
+  {
+    const started = await startLoginServer()
+    loginServer = started.server
+    const webOrigin = `http://127.0.0.1:${started.port}`
+    const pw = await openInternal('passwords', 'openPasswords')
+    await evaluate(pw, `(async () => JSON.stringify(await nexora.passwords.save({ origin: ${JSON.stringify(webOrigin)}, username: 'cdp', password: 'webpass' })))()`)
+    await evaluate(await chrome(), `window.nexora.createTab({ url: ${JSON.stringify(webOrigin + '/login')} })`)
+    const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith(webOrigin))
+    const web = await connect(target.webSocketDebuggerUrl)
+    await sleep(800)
+    const exposed = await evaluate(web, `typeof window.nexoraWeb`)
+    const own = await evaluate(web, `(async () => JSON.stringify(await window.nexoraWeb.credentials.find(location.origin)))()`)
+    const foreign = await evaluate(web, `(async () => JSON.stringify(await window.nexoraWeb.credentials.find('https://evil.example')))()`)
+    await evaluate(web, `document.querySelector('#u').focus()`)
+    await sleep(700)
+    const filled = await evaluate(web, `JSON.stringify({ u: document.querySelector('#u').value, p: document.querySelector('#p').value })`)
+    let values = {}
+    try { values = JSON.parse(filled || '{}') } catch { values = {} }
+    let ownRows = []
+    let foreignRows = []
+    try { ownRows = JSON.parse(own || '[]') } catch { ownRows = [] }
+    try { foreignRows = JSON.parse(foreign || '[]') } catch { foreignRows = [] }
+    check('web otomatik doldurma köprüsü http sayfasında', exposed === 'object' && ownRows.length === 1, `${exposed} / ${own}`)
+    check('web otomatik doldurma origin izolasyonu', foreignRows.length === 0, foreign)
+    check('web otomatik doldurma formu doldurdu', values.u === 'cdp' && values.p === 'webpass', filled)
+    await evaluate(pw, `nexora.passwords.clear()`)
+    loginServer.close()
+    loginServer = null
+  }
+
+  // Web otomatik doldurma köprüsü yalnızca http(s) sayfalarında var.
+  {
+    const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith('nexora://'), 2000).catch(() => null)
+    if (target) {
+      const ws = await connect(target.webSocketDebuggerUrl)
+      const exposed = await evaluate(ws, `typeof window.nexoraWeb`)
+      check('iç sayfada web şifre köprüsü yok', exposed === 'undefined', exposed)
+    }
+  }
+
+  const failed = results.filter((r) => !r.ok)
+  console.log(`\nSONUÇ: ${results.length - failed.length}/${results.length} geçti`)
+  if (failed.length) process.exitCode = 1
+}
+
+main()
+  .catch((err) => { console.error('CDP duman testi hatası:', err); process.exitCode = 1 })
+  .finally(async () => {
+    if (loginServer) {
+      try { loginServer.close() } catch { /* yoksay */ }
+    }
+    if (pwaServer) {
+      try { pwaServer.close() } catch { /* yoksay */ }
+    }
+    if (fixtureServer) {
+      try { fixtureServer.close() } catch { /* yoksay */ }
+    }
+    if (smokeData) {
+      try { fs.rmSync(smokeData, { recursive: true, force: true }) } catch { /* yoksay */ }
+    }
+    for (const ws of sockets) {
+      try { ws.close() } catch { /* yoksay */ }
+    }
+    await stopApp()
+  })

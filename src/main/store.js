@@ -1,0 +1,101 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+
+/**
+ * Basit, senkron-yazımlı JSON deposu.
+ * Ayarlar, yer imleri, geçmiş ve oturum verisi burada tutulur.
+ */
+class Store {
+  constructor(file, defaults = {}) {
+    this.file = file
+    this.data = JSON.parse(JSON.stringify(defaults))
+    this._timer = null
+    this.load()
+  }
+
+  load() {
+    try {
+      const raw = fs.readFileSync(this.file, 'utf8')
+      const parsed = JSON.parse(raw)
+      if (parsed && typeof parsed === 'object') {
+        this.data = { ...this.data, ...parsed }
+      }
+    } catch {
+      /* ilk çalıştırma */
+    }
+  }
+
+  get(key, fallback) {
+    return this.data[key] === undefined ? fallback : this.data[key]
+  }
+
+  set(key, value) {
+    this.data[key] = value
+    this.save()
+  }
+
+  save() {
+    if (this._timer) clearTimeout(this._timer)
+    this._timer = setTimeout(() => this.flush(), 350)
+  }
+
+  flush() {
+    if (this._timer) {
+      clearTimeout(this._timer)
+      this._timer = null
+    }
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true })
+      fs.writeFileSync(this.file, JSON.stringify(this.data, null, 2), 'utf8')
+    } catch (err) {
+      console.error('[nexora] store yazılamadı:', err.message)
+    }
+  }
+}
+
+const DEFAULT_SETTINGS = {
+  searchEngine: 'google',
+  homepage: 'nexora://newtab',
+  newTabUrl: 'nexora://newtab',
+  theme: 'system', // system | light | dark
+  language: 'tr', // tr | en
+  bookmarkBar: true,
+  startup: 'newtab', // newtab | restore
+  suggestions: true,
+  downloadsDir: '',
+  askWhereToSave: false,
+  restoreSession: true,
+  backgroundBlur: true,
+  sendDoNotTrack: true,
+  adBlock: true,
+  aiEnabled: true,
+  aiProvider: 'local',
+  aiEndpoint: 'https://api.openai.com/v1/chat/completions',
+  aiModel: 'gpt-4o-mini',
+  aiKey: '',
+  syncEnabled: false,
+  syncProvider: 'folder',
+  syncFolder: '',
+  syncUrl: '',
+  syncUser: '',
+  syncPass: '',
+  syncAuto: false,
+  syncInterval: 15,
+  passwordManager: true,
+  pwaSuggestions: true,
+  translationEndpoint: '',
+  translationModel: 'gpt-4o-mini',
+  translationKey: '',
+  webgpu: true,
+  siteIsolation: false,
+  hardwareAcceleration: true,
+  webSecurity: true,
+  /* Dosya ilişkilendirmeleri ve tanılama varsayılan olarak kapalıdır. */
+  fileAssociations: false,
+  telemetryEnabled: false,
+  telemetryEndpoint: ''
+}
+
+module.exports = { Store, DEFAULT_SETTINGS }

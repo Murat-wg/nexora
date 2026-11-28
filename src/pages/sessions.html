@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Oturumlar</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Oturumlar</h2>
+          <p id="pageDesc">Kaydedilmiş oturumlarına göz at ve kaldığın yerden devam et.</p>
+        </div>
+        <button class="btn" id="refreshBtn" type="button">Yenile</button>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Çalışma alanını kaydet</h3>
+            <p>Açık pencerelerin ve sekmelerin anlık görüntüsünü saklar.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" id="sessionName" type="text" placeholder="Oturum adı (isteğe bağlı)" aria-label="Oturum adı" style="flex:1 1 240px" />
+            <button class="btn primary" id="saveBtn" type="button">Şimdiki pencereyi kaydet</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Kayıtlı oturumlar</div>
+      <div id="list" class="list"></div>
+
+      <div class="section-title">JSON aktarımı</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Oturum dosyası</h3>
+            <p>Dışa aktarılan JSON metnini kopyalayın veya içe aktarmak için yapıştırın.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <label class="row-sub" for="exportText">Dışa aktarılan oturum</label>
+          <textarea class="input" id="exportText" data-no-i18n rows="4" readonly spellcheck="false" style="width:100%;height:auto;padding:10px;margin:6px 0 10px"></textarea>
+          <button class="btn" id="copyExportBtn" type="button">JSON'u kopyala</button>
+
+          <hr style="border:0;border-top:1px solid var(--border);margin:18px 0" />
+
+          <label class="row-sub" for="importText">İçe aktarılacak JSON</label>
+          <textarea class="input" id="importText" data-no-i18n rows="4" spellcheck="false" style="width:100%;height:auto;padding:10px;margin:6px 0 10px"></textarea>
+          <div class="toolbar" style="margin-bottom:0">
+            <button class="btn primary" id="importTextBtn" type="button">Metinden içe aktar</button>
+            <button class="btn" id="importFileBtn" type="button">Dosyadan içe aktar</button>
+            <button class="btn" id="importLocalBtn" type="button">Yerel dosyadan oku</button>
+            <input id="localFileInput" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="sessions.js"></script>
+  </body>
+</html>

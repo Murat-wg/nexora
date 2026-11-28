@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Yer imleri</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <style>
+      .add-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .add-row .input {
+        flex: 1 1 200px;
+      }
+      .row-title[contenteditable='true'] {
+        outline: none;
+        border-bottom: 1px dashed var(--accent);
+      }
+      .row-title[contenteditable='true']:focus {
+        background: var(--accent-soft);
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2>Yer imleri</h2>
+          <p id="count">Yükleniyor…</p>
+        </div>
+        <button class="btn" id="importBtn">İçe aktar</button>
+      </div>
+
+      <div class="card" style="margin-bottom: 18px">
+        <div class="card-body" style="padding-top: 16px">
+          <div class="add-row">
+            <input class="input" id="newUrl" placeholder="Adres (ör. example.com)" spellcheck="false" autocomplete="off" />
+            <input class="input" id="newTitle" placeholder="Ad (isteğe bağlı)" autocomplete="off" />
+            <button class="btn primary" id="addBtn">Ekle</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search">
+          <span id="searchIcon"></span>
+          <input class="input" id="q" type="text" placeholder="Yer imlerinde ara" spellcheck="false" autocomplete="off" />
+        </div>
+      </div>
+
+      <div id="list" class="fade-in"></div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="bookmarks.js"></script>
+  </body>
+</html>

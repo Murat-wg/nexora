@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Tanılama</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="diagnostics.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Tanılama</h2>
+          <p id="pageDesc">Yerel günlükler, çökme raporları ve isteğe bağlı telemetri durumu.</p>
+        </div>
+        <div class="head-actions" id="headActions">
+          <button class="btn" type="button" data-action="send">Kuyruğu gönder</button>
+          <button class="btn" type="button" data-action="clearLogs">Günlükleri temizle</button>
+          <button class="btn danger" type="button" data-action="clearReports">Raporları temizle</button>
+        </div>
+      </div>
+
+      <div id="statusNotice" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Telemetri durumu</h3>
+            <p>Telemetri varsayılan olarak kapalıdır. Açma/kapama ve uç nokta Ayarlar sayfasından yönetilir.</p>
+          </div>
+          <div id="statusBadge"></div>
+        </div>
+        <div class="card-body">
+          <dl class="kv" id="statusGrid">
+            <dt>Durum</dt><dd>Yükleniyor…</dd>
+          </dl>
+          <div class="note">Not: Gizli anahtarlar, belirteçler, kimlik bilgileri ve hassas URL parçaları günlüklerde maskelenir. Ham uç nokta bu ekranda gösterilmez.</div>
+        </div>
+      </div>
+
+      <div class="section-title">Yerel günlükler</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Günlükler</h3>
+            <p id="logCount">Yükleniyor…</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="log-table">
+              <thead>
+                <tr>
+                  <th>Zaman</th>
+                  <th>Seviye</th>
+                  <th>Mesaj</th>
+                  <th>Meta</th>
+                </tr>
+              </thead>
+              <tbody id="logBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Çökme raporları</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Raporlar</h3>
+            <p id="reportCount">Yükleniyor…</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="reportList" class="list"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="diagnostics.js"></script>
+  </body>
+</html>

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src 'self' data: https: http: blob: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <title>Nexora</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#omnibox">İçeriğe geç</a>
+    <div id="chrome">
+      <div class="tabbar">
+        <div class="brand" title="Nexora" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="20" height="20">
+            <defs>
+              <linearGradient id="nxGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#9d7bff" />
+                <stop offset="0.55" stop-color="#6d5efc" />
+                <stop offset="1" stop-color="#22d3ee" />
+              </linearGradient>
+            </defs>
+            <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#nxGrad)" />
+            <path d="M10 22.5V9.5h2.4l7.2 8.9V9.5H22v13h-2.4l-7.2-8.9v8.9z" fill="#fff" />
+          </svg>
+        </div>
+
+        <div class="private-badge" id="privateBadge" hidden>
+          <svg viewBox="0 0 16 16" width="12" height="12">
+            <path d="M2.2 8s2.2-4 5.8-4 5.8 4 5.8 4-2.2 4-5.8 4S2.2 8 2.2 8z" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <circle cx="8" cy="8" r="1.7" fill="none" stroke="currentColor" stroke-width="1.2" />
+            <path d="M3 13L13 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+          </svg>
+          <span>Gizli</span>
+        </div>
+
+        <div class="tabs" id="tabs" role="tablist"></div>
+
+        <button class="icon-btn new-tab" id="newTabBtn" title="Yeni sekme (Ctrl+T)" aria-label="Yeni sekme (Ctrl+T)">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
+        </button>
+
+        <div class="drag-fill"></div>
+
+        <div class="window-controls">
+          <button class="wc" data-action="minimize" title="Simge durumuna küçült" aria-label="Simge durumuna küçült">
+            <svg viewBox="0 0 16 16" width="10" height="10"><path d="M2.5 8h11" stroke="currentColor" stroke-width="1.2" /></svg>
+          </button>
+          <button class="wc" data-action="maximize" id="maxBtn" title="Büyüt" aria-label="Büyüt">
+            <svg viewBox="0 0 16 16" width="10" height="10"><rect x="3" y="3" width="10" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
+          </button>
+          <button class="wc close" data-action="close" title="Kapat" aria-label="Kapat">
+            <svg viewBox="0 0 16 16" width="10" height="10"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="nav-buttons">
+          <button class="nav-btn" id="backBtn" title="Geri (Alt+Sol)" aria-label="Geri (Alt+Sol)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="nav-btn" id="forwardBtn" title="İleri (Alt+Sağ)" aria-label="İleri (Alt+Sağ)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="nav-btn" id="reloadBtn" title="Yenile (Ctrl+R)" aria-label="Yenile (Ctrl+R)">
+            <svg viewBox="0 0 16 16" width="15" height="15" id="reloadIcon">
+              <path d="M13 8a5 5 0 1 1-1.6-3.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M13 2.6V5.2h-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg viewBox="0 0 16 16" width="13" height="13" id="stopIcon" style="display: none">
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="nav-btn" id="homeBtn" title="Ana sayfa (Alt+Home)" aria-label="Ana sayfa (Alt+Home)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M2.5 7.5L8 3l5.5 4.5V13a1 1 0 0 1-1 1h-3v-3.4H6.5V14h-3a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+          </button>
+        </div>
+
+        <div class="omnibox" id="omniboxWrap">
+          <span class="omni-icon" id="omniIcon" title="Güvenli bağlantı">
+            <svg viewBox="0 0 16 16" width="13" height="13">
+              <path d="M4.5 7V5.4a3.5 3.5 0 0 1 7 0V7" fill="none" stroke="currentColor" stroke-width="1.3" />
+              <rect x="3" y="7" width="10" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3" />
+            </svg>
+          </span>
+          <input id="omnibox" type="text" spellcheck="false" autocomplete="off" placeholder="Ara veya bir adres yaz" aria-label="Adres çubuğu" />
+          <button class="omni-btn" id="starBtn" title="Yer imlerine ekle (Ctrl+D)" aria-label="Yer imlerine ekle (Ctrl+D)">
+            <svg viewBox="0 0 16 16" width="15" height="15" id="starIcon">
+              <path d="M8 2.4l1.7 3.5 3.8.55-2.75 2.68.65 3.8L8 11.14l-3.4 1.79.65-3.8L2.5 6.45l3.8-.55z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="toolbar-actions">
+          <button class="icon-btn" id="aiBtn" title="AI Asistanı (Ctrl+Alt+I)" aria-label="AI Asistanı (Ctrl+Alt+I)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M8 1.8l1.3 3.9L13.2 7 9.3 8.3 8 12.2 6.7 8.3 2.8 7l3.9-1.3z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /><path d="M12.6 11.2l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" fill="currentColor" /></svg>
+          </button>
+          <button class="icon-btn" id="adblockBtn" title="Reklam engelleyici (Ctrl+Alt+A)" aria-label="Reklam engelleyici (Ctrl+Alt+A)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M8 2l5 1.8v3.7c0 2.8-2 4.9-5 5.7-3-.8-5-2.9-5-5.7V3.8z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" /><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" /></svg>
+            <span class="badge" id="adBadge" hidden></span>
+          </button>
+          <button class="icon-btn" id="appsBtn" title="PWA uygulamaları (Ctrl+Alt+P)" aria-label="PWA uygulamaları (Ctrl+Alt+P)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" /><rect x="9" y="2.4" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" /><rect x="2.4" y="9" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" /><rect x="9" y="9" width="4.6" height="4.6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" /></svg>
+          </button>
+          <button class="icon-btn" id="splitBtn" title="Bölünmüş ekranı aç/kapat (Ctrl+Shift+S)" aria-label="Bölünmüş ekranı aç/kapat (Ctrl+Shift+S)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 2.8v10.4" stroke="currentColor" stroke-width="1.3" /></svg>
+          </button>
+          <button class="icon-btn" id="archivesBtn" title="Arşivler (Ctrl+Shift+A)" aria-label="Arşivler (Ctrl+Shift+A)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><rect x="2.2" y="2.6" width="11.6" height="3" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M3.2 5.6h9.6v7.2a0.8 0.8 0 0 1-0.8 0.8H4a0.8 0.8 0 0 1-0.8-0.8z" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M6.7 8.2h2.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+          </button>
+          <button class="icon-btn" id="downloadsBtn" title="İndirmeler (Ctrl+J)" aria-label="İndirmeler (Ctrl+J)">
+            <svg viewBox="0 0 16 16" width="15" height="15"><path d="M8 2.5v7.2M5 7l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /><path d="M3 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+            <span class="badge" id="dlBadge" hidden></span>
+          </button>
+          <button class="icon-btn" id="menuBtn" title="Nexora menüsü" aria-label="Nexora menüsü">
+            <svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="3.4" r="1.25" fill="currentColor" /><circle cx="8" cy="8" r="1.25" fill="currentColor" /><circle cx="8" cy="12.6" r="1.25" fill="currentColor" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="bookmarkbar" id="bookmarkBar"></div>
+
+      <div class="findbar" id="findBar">
+        <div class="findbar-inner">
+          <svg viewBox="0 0 16 16" width="14" height="14" class="find-icon"><path d="M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.4 10.4L14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+          <input id="findInput" type="text" placeholder="Sayfada bul" aria-label="Sayfada bul" spellcheck="false" autocomplete="off" />
+          <span class="find-count" id="findCount">0/0</span>
+          <button class="find-btn" id="findPrev" title="Önceki (Shift+Enter)" aria-label="Önceki (Shift+Enter)">
+            <svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 12V4M4.5 7.5L8 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="find-btn" id="findNext" title="Sonraki (Enter)" aria-label="Sonraki (Enter)">
+            <svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 4v8M4.5 8.5L8 12l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
+          <button class="find-btn" id="findClose" title="Kapat (Esc)" aria-label="Kapat (Esc)">
+            <svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
+    <div class="update-banner" id="updateBanner" hidden>
+      <div class="update-spinner" id="updateSpinner"></div>
+      <div class="update-body">
+        <div class="update-title" id="updateTitle">Güncelleme</div>
+        <div class="update-text" id="updateText"></div>
+      </div>
+      <button class="update-btn" id="updateAction" aria-label="Güncelleme eylemi" hidden>İndir</button>
+      <button class="update-close" id="updateDismiss" title="Kapat" aria-label="Kapat">×</button>
+    </div>
+    <input id="groupNameInput" class="group-name-input" placeholder="Grup adı" aria-label="Grup adı" spellcheck="false" autocomplete="off" hidden />
+    <script src="../pages/shared/i18n.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

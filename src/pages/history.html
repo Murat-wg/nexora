@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Geçmiş</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2>Tarama geçmişi</h2>
+          <p id="count">Yükleniyor…</p>
+        </div>
+        <button class="btn danger" id="clearBtn">Geçmişi temizle</button>
+      </div>
+
+      <div class="toolbar">
+        <div class="search">
+          <span id="searchIcon"></span>
+          <input class="input" id="q" type="text" placeholder="Geçmişte ara" spellcheck="false" autocomplete="off" />
+        </div>
+      </div>
+
+      <div id="list" class="fade-in"></div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="history.js"></script>
+  </body>
+</html>

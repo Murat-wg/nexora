@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Dosya</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="name">Dosya</h2>
+          <p id="meta">Yükleniyor…</p>
+        </div>
+      </div>
+
+      <div id="card" class="card fade-in">
+        <div class="card-body">
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label" id="path" style="overflow-wrap: anywhere"></div>
+              <div class="desc">Nexora ile açılan dosyanın konumu</div>
+            </div>
+          </div>
+          <div id="actions" class="card-body" style="display: flex; gap: 8px; flex-wrap: wrap"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="file.js"></script>
+  </body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>PWA uygulamaları</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="apps.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>PWA uygulamaları</h2>
+          <p>Web sitelerini uygulama olarak yükleyin, tek tıkla açın.</p>
+        </div>
+        <span class="badge-state" id="appCount">Yükleniyor…</span>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Uygulama yükle</h3>
+            <p>Sitenin manifest dosyası okunur; uygulama adresi olarak start_url kullanılır.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form class="install-row" id="installForm">
+            <input class="input" id="urlInput" type="text" placeholder="https://ornek.com" autocomplete="off" spellcheck="false" aria-label="Site adresi" />
+            <button class="btn primary" id="installBtn" type="submit">Uygulama olarak yükle</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="section-title">Yüklü uygulamalar</div>
+      <div id="list" class="app-grid"></div>
+
+      <div class="notice warn apps-note">
+        Service worker ve web app manifest desteği olan siteler uygulama olarak yüklenebilir.
+        Manifest bulunamazsa site adresi ve varsayılan simge kullanılır. Yüklü uygulamalar
+        Nexora içinde ayrı bir pencere açılır.
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="apps.js"></script>
+  </body>
+</html>

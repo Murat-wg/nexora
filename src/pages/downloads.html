@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>İndirmeler</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2>İndirmeler</h2>
+          <p id="count">Yükleniyor…</p>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button class="btn" id="folderBtn">Klasörü aç</button>
+          <button class="btn" id="clearBtn">Listeyi temizle</button>
+        </div>
+      </div>
+
+      <div id="list" class="fade-in"></div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="downloads.js"></script>
+  </body>
+</html>

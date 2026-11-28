@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Arşivler</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="archives.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>Arşivler</h2>
+          <p>Zip, tar, gz, 7z, rar ve benzeri sıkıştırılmış dosyaları Nexora içinde açın.</p>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button class="btn" id="clearBtn">Geçmişi temizle</button>
+          <button class="btn primary" id="openBtn">Dosya aç</button>
+        </div>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="archive-layout">
+        <aside class="archive-side">
+          <div class="side-title">Son arşivler</div>
+          <div id="recent" class="recent-list"></div>
+          <div class="side-foot">
+            ZIP · TAR · TGZ · GZ · 7z · RAR · ISO · CAB
+          </div>
+        </aside>
+
+        <section class="archive-main" id="main">
+          <div id="welcome" class="drop-zone">
+            <div class="drop-icon" id="dropIcon"></div>
+            <h3>Arşiv dosyasını buraya sürükleyin</h3>
+            <p>veya “Dosya aç” ile bilgisayarınızdan seçin. Dosyalar arasında gezebilir,
+              metinleri önizleyebilir ve istediğiniz klasöre çıkarabilirsiniz.</p>
+            <button class="btn primary" id="pickBtn">Arşiv seç</button>
+          </div>
+          <div id="viewer" hidden></div>
+        </section>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="archives.js"></script>
+  </body>
+</html>

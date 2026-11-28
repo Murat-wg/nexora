@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Eklentiler</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2>Eklentiler</h2>
+          <p id="count">Yükleniyor…</p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button class="btn" id="reloadAllBtn">Tümünü yenile</button>
+          <button class="btn" id="installFileBtn" type="button">CRX/ZIP dosyasından kur</button>
+          <button class="btn" id="checkUpdatesBtn" type="button">Güncellemeleri denetle</button>
+          <button class="btn primary" id="addBtn">Klasörden yükle</button>
+        </div>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div class="card" id="updatesCard" hidden>
+        <div class="card-head">
+          <div>
+            <h3>Eklenti güncellemeleri</h3>
+            <p id="updatesHint" data-no-i18n></p>
+          </div>
+        </div>
+        <div class="card-body"><div id="updatesList"></div></div>
+      </div>
+
+      <div class="notice warn">
+        Eklenti desteği deneyseldir. Yalnızca güvendiğiniz kaynaklardan gelen, sıkıştırılmamış
+        (manifest.json içeren) eklentileri yükleyin. Eklentiler gizli pencerelerde çalışmaz.
+      </div>
+
+      <div id="list" class="list"></div>
+      <p class="hint">Kaldırılan eklentilerin klasörü silinmez; yalnızca Nexora listesinden çıkarılır.</p>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="extensions.js"></script>
+  </body>
+</html>

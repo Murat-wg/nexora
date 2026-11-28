@@ -1,0 +1,7 @@
+node_modules/
+dist/
+feed/
+certs/
+artifacts/
+*.log
+2588

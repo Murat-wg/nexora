@@ -1,0 +1,58 @@
+# Nexora yerel reklam filtreleri (çevrimdışı, harici liste indirmez)
+# Ağ isteği engelleme
+||google-analytics.com^
+||googletagmanager.com^
+||doubleclick.net^
+||adservice.google.com^
+||ads.google.com^
+||googleadservices.com^
+||googlesyndication.com^
+||google.com/pagead/
+||facebook.net^
+||connect.facebook.net^
+||facebook.com/tr?
+||scorecardresearch.com^
+||quantserve.com^
+||amazon-adsystem.com^
+||ads-twitter.com^
+||taboola.com^
+||outbrain.com^
+||criteo.com^
+||pubmatic.com^
+||rubiconproject.com^
+||casalemedia.com^
+||openx.net^
+||adnxs.com^
+||adcolony.com^
+||smartadserver.com^
+||yieldmo.com^
+||sharethrough.com^
+||nativeads.com^
+||adsrvr.org^
+||agkn.com^
+||bidswitch.net^
+||moatads.com^
+||adsafeprotected.com^
+||exelator.com^
+||advertising.com^
+||nexus.ensighten.com^
+||demandbase.com^
+||pixel.quantserve.com^
+||bat.bing.com^
+||analytics.tiktok.com^
+||an.yandex.ru^
+||mc.yandex.ru^
+||yandex.ru/cnt
+||ad.mail.ru^
+||hdrtrk.com^
+||clarity.ms^
+||bat.bing.com^
+||ads.pubmatic.com^
+
+# Yerel geliştirme ve kişisel siteler istisnası
+@@||localhost^
+@@||127.0.0.1^
+@@||nexora.local^
+
+# Sayfa içi öğe gizleme (CSS seçicileri)
+##.ad, .ads, .advert, .advertisement, .ad-banner, .ad-container, .ad-wrapper, .adsbygoogle, [class*="google-ad"], [id^="ad-"], [class*="banner-ad"], [data-ad-slot]

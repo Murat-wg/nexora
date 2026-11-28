@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Reklam engelleyici</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="adblock.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2>Reklam engelleyici</h2>
+          <p>Web sitelerindeki reklam isteklerini ve elementlerini engelleyin, istisnaları kendiniz yönetin.</p>
+        </div>
+        <button class="btn danger" id="resetBtn">İstatistikleri sıfırla</button>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-label">Engellenen istek</span>
+          <strong id="blockedStat" class="stat-value">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Toplam istek</span>
+          <strong id="requestsStat" class="stat-value">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Aktif kural</span>
+          <strong id="rulesStat" class="stat-value">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Element kuralı</span>
+          <strong id="elementRulesStat" class="stat-value">0</strong>
+        </div>
+      </div>
+
+      <div class="card toggle-card">
+        <div class="setting">
+          <div class="setting-main">
+            <div class="label">Reklam engelleyiciyi aç</div>
+            <div class="desc">Açıkken eşleşen istekler yüklenmeden engellenir; istisna kuralları her zaman kazanır.</div>
+          </div>
+          <div class="setting-control">
+            <span id="toggleLabel" class="muted">Kapalı</span>
+            <button class="switch large" id="enableSwitch" role="switch" aria-checked="false" aria-label="Reklam engelleyiciyi aç veya kapat"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Bağlantı testi</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Test et</h3>
+            <p>Bir adresin engellenip engellenmediğini kurallara göre kontrol edin.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form class="add-form" id="testForm">
+            <input class="input" id="testInput" type="text" inputmode="url" placeholder="https://ornek.com/reklam.js" aria-label="Test edilecek adres" />
+            <button class="btn primary" id="testBtn" type="submit">Test et</button>
+          </form>
+          <div id="testResult" class="notice" hidden></div>
+        </div>
+      </div>
+
+      <div class="section-title">Özelleştirme</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>İzin verilen domainler</h3>
+            <p>Bu domainlerden gelen istekler kurallara bakılmaksızın yüklenir.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form class="add-form" id="allowForm">
+            <input class="input" id="allowInput" type="text" placeholder="ornek.com" aria-label="İzin verilecek domain" />
+            <button class="btn primary" type="submit" id="allowAddBtn">Ekle</button>
+          </form>
+          <div id="allowList" class="list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Özel filtreler</h3>
+            <p>Adblock Plus uyumlu kural ve element seçicileri ekleyin.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <form class="add-form" id="filterForm">
+            <input class="input" id="filterInput" type="text" placeholder="||example.com^" aria-label="Filtre kuralı" />
+            <button class="btn primary" type="submit" id="filterAddBtn">Ekle</button>
+          </form>
+          <div id="filterList" class="list"></div>
+          <p class="hint filter-examples">
+            Örnekler: <code>||example.com^</code>, <code>@@||site.com^</code>, <code>example.com##.reklam</code>.
+            <code>@@</code> ile başlayan kurallar istisna oluşturur.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="adblock.js"></script>
+  </body>
+</html>

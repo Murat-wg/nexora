@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Profiller</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Profiller</h2>
+          <p id="pageDesc">Farklı profillerle ayrı gezme geçmişini, yer imlerini ve ayarlarını yönet.</p>
+        </div>
+        <button class="btn" id="refreshBtn" type="button">Yenile</button>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Yeni profil</h3>
+            <p>Her profil kendi geçmişini, yer imlerini ve ayarlarını saklar.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" id="newName" type="text" placeholder="Profil adı" aria-label="Profil adı" style="flex:1 1 220px" />
+            <button class="btn primary" id="createBtn" type="button">Profil oluştur</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Profiller</div>
+      <div id="list" class="list"></div>
+      <p class="hint">Profiller arasında geçiş yapıldığında Nexora yeniden başlatılır ve açık sekmeler kapanır.</p>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="profiles.js"></script>
+  </body>
+</html>

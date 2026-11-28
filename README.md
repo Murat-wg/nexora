@@ -1,0 +1,567 @@
+# Nexora
+
+Blink (Chromium) motoru üzerinde çalışan, sıfırdan yazılmış bir Windows web tarayıcısı.
+Nexora; Edge / Chrome / Firefox seviyesinde bir günlük tarayıcı deneyimi hedefler:
+özel arayüz (frameless), sekmeler, renkli sekme grupları, adres çubuğu önerileri,
+yer imleri, geçmiş, indirmeler, gizli pencereler, sayfa içi arama ve
+karanlık/aydınlık tema.
+
+## Teknoloji
+
+- **Electron 33** (Chromium 130 / Blink) — motor ve çoklu süreç altyapısı
+- `BaseWindow` + `WebContentsView` — her sekme ayrı bir Blink görünümü
+- Vanilla JavaScript, HTML, CSS — derleme adımı yok, çerçeve yok
+- Sayfa içi arayüzler `nexora://` özel protokolü ile sunulur
+
+## Ekran görüntüleri
+
+| Yeni sekme | Sayfada bul | İndirmeler |
+| --- | --- | --- |
+| ![Yeni sekme](docs/newtab.png) | ![Sayfada bul](docs/arama.png) | ![İndirmeler](docs/indirmeler.png) |
+
+| Sekme grupları | Otomatik güncelleme | Nexora menüsü |
+| --- | --- | --- |
+| ![Sekme grupları](docs/tab-groups.png) | ![Otomatik güncelleme](docs/auto-update.png) | ![Nexora araç çubuğu / menü](docs/menu.png) |
+
+> **Not:** Nexora menüsü native Electron açılır menüsü olarak çizilir; ekran
+> görüntüsünde yalnızca menüyü açan düğme ve araç çubuğu görünür.
+
+## Çalıştırma
+
+```powershell
+cd C:\Users\Murat\nexora
+npm install
+npm start
+```
+
+> **Not:** npm 11 bazı sistemlerde kurulum betiklerini engeller. `npm install`
+> sonrasında Electron ikilisi indirilmediyse:
+>
+> ```powershell
+> node node_modules\electron\install.js
+> ```
+>
+> PowerShell betik yürütme ilkesi `npm.ps1` dosyasını engelliyorsa komutları
+> `cmd /c npm install` biçiminde çalıştırın.
+
+Doğrudan çalıştırma:
+
+```powershell
+.\node_modules\electron\dist\electron.exe .
+```
+
+## Özellikler
+
+### Sekmeler ve pencere
+- Özel çizilmiş pencere çubuğu; sekmeler, geri/ileri/yenile/ana sayfa, adres çubuğu
+- Sekme sürükle-bırak ile sıralama, orta tık ile kapatma
+- Sekme bağlam menüsü: yenile, çoğalt, sesi kapat, yer imine ekle, diğerlerini kapat
+- `target="_blank"` bağlantılar yeni sekmede açılır
+- Kapatılan sekmeyi geri getirme (`Ctrl+Shift+T`)
+- Pencere boyutu/konumu hatırlanır; yeni pencereler kademeli açılır
+- F11 tam ekran, HTML5 tam ekran desteği, pencere durumu düğmeleri
+
+### Sekme grupları
+- Sekme çubuğunda renkli grup çipleri; sekmeleri gruplara atama
+- Sekme bağlam menüsünden "Gruba ekle" alt menüsü ve "Yeni grup…"
+- Grup çipine tıklayarak daralt/genişlet; çift tıklayarak yeniden adlandırma
+- Grup bağlam menüsü: yeniden adlandır, renk (8 renk), daralt/genişlet,
+  gruptaki sekmeleri kapat, gruptan çıkar
+- Daraltılmış gruptaki etkin sekme otomatik olarak grubun dışına taşınır
+- `Ctrl+Tab` döngüsü daraltılmış grupların sekmelerini atlar
+- Gruplar ve üyelikleri oturumla birlikte kaydedilir, yeniden başlatmada geri yüklenir
+
+### Adres çubuğu
+- Canlı arama önerileri (Google/Bing/DuckDuckGo/Yandex — ayarlardan seçilir)
+- Geçmiş ve yer imlerinden tamamlanan öneriler, klavye ile gezinme
+- Arama motoru, URL algılama ve `nexora://` sayfalarına doğrudan erişim
+- SSL kilidi / uyarı simgesi, sayfa yer imi yıldızı
+
+### Sayfalar ve gezinme
+- Gerçek Blink motoru: modern CSS, WebGL, medya, PWA benzeri sayfalar
+- Yakınlaştırma (`Ctrl +/- / 0`), yazdırma, sayfayı kaydetme, kaynağı görüntüleme
+- Yazdırma: sistem yazdırma penceresi (`Ctrl+P`), **PDF olarak kaydet**, Windows yazıcı ayarları
+- Sayfa bağlam menüsü: bağlantı, resim, seçim ve düzenleme işlemleri
+- Hata sayfası, çevrimdışı/yüklenemeyen adresler için açıklayıcı ekran
+- Özel sayfa içi arama çubuğu: eşleşme sayacı, önceki/sonraki, vurgulama
+
+### Bölünmüş ekran ve eklentiler
+- Bölünmüş ekran: etkin sekme solda, seçilen sekme sağda; araç çubuğundan,
+  menüden veya `Ctrl+Shift+S` ile aç/kapat
+- Sağ panele tıklayınca paneller yer değiştirir; başka bir sekme seçilince bölünme kapanır
+- Sekme çubuğunda bölünmüş panel rozeti; tam ekranda sağ panel gizlenir
+- Eklentiler (`Ctrl+E`): sıkıştırılmamış eklenti klasörlerini yükleme, aç/kapat,
+  yeniden yükleme, kaldırma ve klasörde gösterme
+- Eklentiler kalıcı oturumda tutulur; gizli pencerelerde çalışmaz
+- Eklenti desteği deneyseldir ve güvenlik uyarısı içerir
+
+### Eklenti mağazası
+- `nexora://store` veya `Ctrl+Shift+E` ile yerel eklenti mağazası
+- Katalog, kategori filtreleri, arama, ayrıntı penceresi ve izin listesi
+- Tek tıkla kurma/kaldırma/etkinleştirme; kurulu durum mağazada gösterilir
+- Pakete dahil 4 eklenti: Gece Gözü, Odak Modu, Okuma Süresi, Okuma İlerlemesi
+- Mağaza kataloğu `src/store/catalog.json`; eklenti klasörleri `src/store/extensions/`
+  (paketlenirken `asarUnpack` ile açılır, böylece Blink eklentileri yüklenebilir)
+- Mağaza tamamen çevrimdışı çalışır; harici sunucu gerektirmez
+
+### Yer imleri, geçmiş, indirmeler
+- Yer imi çubuğu ve yıldız ile tek tık ekleme/çıkarma
+- Yer imleri sayfası: arama, yeniden adlandırma, silme
+- Geçmiş sayfası: günlere göre gruplama, arama, tek kayıt/tümünü temizleme
+- İndirme yöneticisi: ilerleme, duraklat/devam/iptal, klasörde göster, aç
+- Edge/Chromium gibi bağlantı, `window.open`, blob/data ve `Content-Disposition` indirmeleri
+- Ayarlardan indirme klasörü seçme ve **Kaydetmeden önce sor** seçeneği
+- İndirme geçmişi yeniden başlatmada korunur; geçmiş kayıtlarında aç/arşiv eylemleri çalışır (gizli oturumlar hariç)
+- Kesilen indirmeler yeniden başlatılabilir ise **Devam et** düğmesi gösterilir
+- Bildirim çubuğu ve araç çubuğunda indirme rozeti
+
+### Sıkıştırılmış dosyalar
+- `nexora://archives`, araç çubuğundaki arşiv düğmesi, menü veya `Ctrl+Shift+A` ile arşiv görüntüleyici
+- Desteklenen biçimler: ZIP (jar/apk/crx), TAR, TGZ/TAR.GZ, GZ, 7z, RAR, CAB, ISO, ARJ, LZH
+- Klasörlerde gezinme, arşiv içi arama, metin/görsel/ikili dosya önizlemesi
+- Tek dosya, seçili dosyaların tamamını veya tüm arşivi istediğiniz klasöre çıkarma
+- Dosyayı doğrudan arşiv sayfasına sürükleyip bırakma; son açılanlar listesi
+- İndirilen arşivler uzantı, MIME ve dosya imzasıyla algılanır; **Arşiv yöneticisinde aç** eylemi
+- Windows "Birlikte aç" kaydı yalnızca Ayarlar → Dosya ilişkilendirmeleri onayıyla oluşturulur varsayılan uygulama değişmez
+- ZIP/TAR işlemleri yerel kodla, 7z/RAR gibi biçimler pakete dahil 7-Zip ile yapılır
+- Çıkarma sırasında zip-slip (yol kaçışı) ve toplam boyut denetimi yapılır
+
+### Dosya ilişkilendirmeleri
+- Kurulum dosya ilişkilendirmesi oluşturmaz; **Ayarlar → Dosya ilişkilendirmeleri** anahtarı açıldığında kayıt yapılır
+- Arşivler (zip, jar, apk, crx, tar, gz, 7z, rar, iso vb.), `.exe`, `.jpeg/.jpg`, `.png`, `.mp3`, `.mp4`, `.pdf` ve Office biçimleri **Birlikte aç → Nexora** listesine eklenir; varsayılan uygulama değişmez
+- Kaldırıcı `Nexora.File` progid'ini ve tüm uzantı kayıtlarını hem HKCU hem HKLM'den temizler
+- PDF, görsel, ses ve video dosyaları Nexora sekmesinde açılır
+- Office dosyaları için dosya bilgi sayfası ve **Sistem uygulamasıyla aç** düğmesi
+- `.exe` dosyaları güvenlik nedeniyle çalıştırılmaz; dosya bilgi sayfasında **Klasörde göster** sunulur
+- NSIS kurulumunda kullanıcı/makine geneli kurulum seçimi sunulur (`perMachine: false`, `oneClick: false`)
+
+### Çoklu işlem, sandbox ve güvenlik
+- Her sekme kendi Blink renderer sürecinde; `WebContentsView` + `sandbox: true`,
+  `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`
+- `nexora://processes` veya menüden **Çoklu işlem ve güvenlik**: süreç/PID/CPU/bellek
+  tablosu, sekme süreçleri ve yeniden başlatma, yardımcı süreç listesi
+- Güvenlik kartı: sandbox, context isolation, Node entegrasyonu, web security,
+  site izolasyonu, WebGPU, service worker ve donanım hızlandırma durumu
+- `Shift+Esc` ile süreç panelini açma; site izolasyonu/WebGPU/donanım hızlandırma
+  ayarları Chromium anahtarı olduğu için yeniden başlatma gerektirir
+
+### Reklam engelleyici
+- `nexora://adblock`, araç çubuğundaki kalkan düğmesi veya `Ctrl+Alt+A`
+- Yerel `src/adblock/filters.txt` listesi; harici filtre indirmez, çevrimdışı çalışır
+- `webRequest.onBeforeRequest` ile ağ isteği engelleme + CSS seçicileriyle öğe gizleme
+- İzin verilen domainler, özel kurallar (`|| alan^`, `@@|| alan^`, `alan##.sinif`),
+  test aracı ve engellenen istek istatistikleri
+- Araç çubuğunda engellenen istek rozeti; ayarlardan aç/kapat
+
+### AI Asistanı
+- `nexora://ai`, araç çubuğundaki yıldız düğmesi veya `Ctrl+Alt+I`
+- Varsayılan **Yerel** mod: Electron `utilityProcess` içinde çalışan heuristik
+  özetleme/başlık çıkarma/soru yanıtlama; hiçbir veri cihazdan çıkmaz
+- İsteğe bağlı OpenAI uyumlu uzak servis (endpoint, model, API anahtarı);
+  anahtar yalnızca bu cihazda saklanır ve senkron paketine dahil edilmez
+- Aktif sayfanın metnini bağlam olarak kullanma, sohbet ve hızlı işlemler
+
+### Bulut senkronizasyonu
+- `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+S`
+- Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
+- Yer imleri, geçmiş, eklentiler ve ayarlar JSON paketinde birleştirilir;
+  `aiKey` ve `syncPass` hiçbir zaman gönderilmez
+- Otomatik senkron (5/15/30/60 dk), elle yedek dışa/içe aktarma
+
+### PWA ve WebGPU
+- `nexora://apps` veya `Ctrl+Alt+P`: sitenin manifest dosyasını okuyup uygulama olarak kurar
+- Uygulamalar `appMode` penceresinde (adres/sekmeler gizli) açılır; `manifest`,
+  `start_url`, `scope`, tema rengi ve ikon desteklenir
+- `nexora://devtools` veya `Ctrl+Alt+D`: DevTools açma, önbellek temizleme,
+  WebGPU/WebGL durumu ve canlı konsol logları (`F12` / `Ctrl+Shift+I` klassik DevTools)
+- WebGPU, site izolasyonu ve donanım hızlandırma ayarları Ayarlar → Güvenlik ve performans
+
+### Gizlilik
+- Gizli pencereler (`Ctrl+Shift+N`): ayrı oturum bölümü, kalıcı olmayan çerez/önbellek
+- Gizli pencerede "Gizli" rozeti ve yeni sekmede bilgilendirme
+- Gizli pencerede üst siteler/yer imleri önerileri gösterilmez
+- Do Not Track başlığı, izinler yalnızca tam ekran/pointer lock ile sınırlı
+- User-Agent içinden `Electron/...` ve `Nexora/...` temizlenir
+- Yerel günlükler kırmızılanır; çökme raporları ve ağ gönderimi yalnızca açık onayla etkinleşir (`nexora://diagnostics`)
+
+### Arayüz
+- Karanlık, aydınlık ve sistem teması
+- Yeni sekme sayfası: saat/tarih, arama kutusu, yer imi çipleri
+- Tema, arama motoru, giriş sayfası, indirme klasörü, yer imi çubuğu ayarları
+- Nexora menüsü (`⋮`): yeni sekme/pencere, son kapatılan sekmeler, sekme çoğaltma,
+  adres kopyalama, bölünmüş ekran, geçmiş/yer imleri/indirmeler, yakınlaştırma yüzdesi,
+  tam ekran, tema ve arama motoru seçimi, yazıcı/PDF araçları, sıkıştırılmış dosya açma,
+  eklenti mağazası ve eklentiler
+- Tamamen Türkçe arayüz
+
+### Güncelleme
+- Kurulu sürümde açılıştan sonra sessiz güncelleme denetimi
+- `⋮ → Güncellemeleri denetle` ile elle denetim
+- Araç çubuğu altında indirme ilerlemesi ve "Yeniden başlat" bildirimi
+- `npm run dist:publish` ile generic sunucuya HTTP PUT yükleme + doğrulama
+- Geliştirme modunda güncelleme denenmez, açıklayıcı mesaj gösterilir
+
+## Mühendislik ve kalite
+
+### Otomatik regresyon ve CI
+- `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
+- `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
+- Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
+- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, performans profili ve yükleyici sözleşmesi
+- CI çıktıları `dist/*.exe` ve `artifacts/performance/**` olarak yüklenir
+
+### Performans ve bellek profilleme
+- `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
+- `NEXORA_PERF_TABS` (varsayılan 20) ve `NEXORA_PERF_SECONDS` (varsayılan 10) ile yük ayarlanır
+- JSON raporu `artifacts/performance/nexora-perf-<zaman>.json` yoluna yazılır; JS yığını, düğüm sayısı, layout/style ve görev süreleri karşılaştırılır
+- Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır
+
+### Tanılama, telemetri ve çökme raporları
+- Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token ve URL sorgu gizlileri kaydedilmez
+- Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
+- Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
+- `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve gönderim kuyruğunu gösterir; kuyruk elle gönderilebilir/temizlenebilir
+- Ağ isteği yalnızca onay + geçerli uç nokta varsa yapılır; varsayılan kurulumda hiçbir telemetri trafiği yoktur
+
+## Klavye kısayolları
+
+| Kısayol | İşlev |
+| --- | --- |
+| `Ctrl+T` / `Ctrl+Shift+T` | Yeni sekme / kapatılan sekmeyi aç |
+| `Ctrl+W` / `Ctrl+Shift+W` | Sekmeyi kapat / pencereyi kapat |
+| `Ctrl+N` / `Ctrl+Shift+N` | Yeni pencere / gizli pencere |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Sekmeler arasında geçiş |
+| `Ctrl+1..9` | Sekmeye git (9 = son sekme) |
+| `Ctrl+L` / `Alt+D` / `F6` | Adres çubuğuna odaklan |
+| `Ctrl+K` | Adres çubuğunda arama modu |
+| `Ctrl+R` / `F5`, `Ctrl+Shift+R` | Yenile / önbelleği yok sayarak yenile |
+| `Alt+Sol` / `Alt+Sağ` | Geri / ileri |
+| `Ctrl+F` / `F3` | Sayfa içinde ara |
+| `Ctrl+G` / `Ctrl+Shift+G` | Sonraki / önceki eşleşme |
+| `Ctrl+D` | Yer imine ekle / çıkar |
+| `Ctrl+H` / `Ctrl+J` / `Ctrl+Shift+O` | Geçmiş / indirmeler / yer imleri |
+| `Ctrl+Shift+B` | Yer imi çubuğunu aç/kapat |
+| `Ctrl+P` / `Ctrl+S` / `Ctrl+U` | Yazdır / kaydet / kaynağı görüntüle |
+| `Ctrl+Shift+S` | Bölünmüş ekranı aç/kapat |
+| `Ctrl+E` | Eklentileri yönet |
+| `Ctrl+Shift+E` | Eklenti mağazası |
+| `Ctrl+Shift+A` | Arşivler |
+| `Ctrl+Alt+A` | Reklam engelleyici |
+| `Ctrl+Alt+I` | AI Asistanı |
+| `Ctrl+Alt+S` | Bulut senkronizasyonu |
+| `Ctrl+Alt+P` | PWA uygulamaları |
+| `Ctrl+Alt+D` | Geliştirici paneli |
+| `Shift+Esc` | Çoklu işlem ve güvenlik |
+| `Ctrl+ +/- / 0` | Yakınlaştır / uzaklaştır / %100 |
+| `Ctrl+,` | Ayarlar |
+| `F11` / `F12` | Tam ekran / geliştirici araçları |
+
+## Dosya düzeni
+
+```
+nexora/
+├─ package.json               Electron ve electron-builder yapılandırması
+├─ assets/                    Uygulama simgeleri
+├─ .github/workflows/ci.yml  Statik, regresyon, performans ve yükleyici CI işleri
+├─ scripts/                   İmzalama, test ve güncelleme akışı betikleri
+│  ├─ make-dev-cert.js        Yerel test sertifikası (cert:dev)
+│  ├─ signed-build.js         İmzalı derleme (dist:signed)
+│  ├─ prepare-feed.js         dist → feed kopyalama (feed:prepare)
+│  ├─ publish-feed.js         feed → HTTP PUT yükleme (feed:publish)
+│  ├─ smoke-install.js        Sessiz kurulum testi (dist:smoke)
+│  ├─ smoke-cdp.js            CDP regresyon paketi (dist:smoke:cdp)
+│  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
+│  ├─ profile-performance.js  Performans/bellek profili (perf:profile)
+│  ├─ uninstall-cleanup.nsh   HKCU+HKLM "Birlikte aç" temizliği
+│  └─ update-server.js        Yerel akış sunucusu (feed:serve)
+└─ src/
+   ├─ main/                   Ana süreç
+   │  ├─ index.js             Uygulama açılışı, nexora:// protokolü, oturumlar
+   │  ├─ browser-window.js    Pencere + sekme yöneticisi, arama, menüler, düzen
+   │  ├─ ipc.js               IPC uçları (chrome, iç sayfalar, indirmeler)
+   │  ├─ shortcuts.js         Klavye kısayolları
+   │  ├─ downloads.js         İndirme yöneticisi ve geçmişi
+   │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
+   │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
+   │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
+   │  ├─ sync.js              Klasör ve WebDAV senkronizasyonu
+   │  ├─ pwa.js               Manifest okuma ve appMode penceresi
+   │  ├─ devtools.js          Konsol logları, GPU ve önbellek araçları
+   │  ├─ processes.js         Süreç listesi ve güvenlik durumu
+   │  ├─ file-assoc.js        Opt-in "Birlikte aç" kayıt durumu/uygulama
+   │  ├─ telemetry.js         Kırmızılanmış günlük, çökme raporu ve kuyruk
+   │  ├─ worker/              Yerel AI yardımcı süreci (asarUnpack)
+   │  ├─ updater.js           electron-updater sarmalayıcısı
+   │  ├─ store.js             JSON tabanlı kalıcı depo
+   │  └─ util.js              UA, URL ve arama yardımcıları
+   ├─ preload/                Bağlam köprüleri (chrome, internal, suggest)
+   ├─ renderer/               Tarayıcı arayüzü (sekme çubuğu, adres çubuğu, öneriler)
+   └─ pages/                  nexora:// iç sayfaları
+      ├─ newtab.*             Yeni sekme
+      ├─ settings.*           Ayarlar
+      ├─ history.*            Geçmiş
+      ├─ bookmarks.*          Yer imleri
+      ├─ downloads.*          İndirmeler
+      ├─ archives.*           Arşiv görüntüleyici
+      ├─ adblock.*            Reklam engelleyici
+      ├─ processes.*          Çoklu işlem ve güvenlik
+      ├─ ai.*                 AI Asistanı
+      ├─ devtools.*           Geliştirici paneli
+      ├─ sync.*               Bulut senkronizasyonu
+      ├─ apps.*               PWA uygulamaları
+      ├─ error.*              Hata sayfası
+      ├─ about.*              Nexora hakkında
+      └─ shared/              Ortak ikonlar, CSS ve yardımcılar
+```
+
+## Veri konumu
+
+Ayarlar, yer imleri, geçmiş, oturum, indirme geçmişi ve son arşivler şurada tutulur:
+
+```
+%APPDATA%\Nexora\nexora.json
+```
+
+Dosyayı silmek tarayıcıyı ilk kurulum durumuna döndürür (varsayılan yer imleri
+yeniden oluşturulur).
+
+Reklam filtreleri, PWA kayıtları, AI ayarları ve senkronizasyon ayarları da bu
+dosyadadır. `aiKey` ve `syncPass` yalnızca burada tutulur; seçilen yedek klasörüne
+veya WebDAV sunucusuna yazılan `nexora-sync.json` içinde **bulunmaz**. Yerel filtre
+listesi `src/adblock/filters.txt` dosyasındadır; uygulama harici liste indirmez.
+
+## Paketleme
+
+```powershell
+npm run dist
+```
+
+`electron-builder` ile şunlar üretilir (`dist/` klasörü):
+
+| Dosya | Açıklama |
+| --- | --- |
+| `Nexora Setup 1.3.0.exe` | NSIS kurulum dosyası (kullanıcı başına kurulum) |
+| `Nexora 1.3.0.exe` | Taşınabilir sürüm |
+| `latest.yml` | Otomatik güncelleme sürüm bildirimi |
+| `Nexora Setup 1.3.0.exe.blockmap` | Artımlı güncelleme haritası |
+
+Derlenmiş dosyaları yeniden üretmeden yalnızca klasör çıktısı almak için:
+
+```powershell
+npm run dist:dir   # dist\win-unpacked
+```
+
+### Sessiz kurulum
+
+```powershell
+.\dist\Nexora Setup 1.3.0.exe /S
+.\dist\Nexora Setup 1.3.0.exe /S /D=C:\Nexora
+```
+
+`/S` arayüz göstermeden kurar; `/D` hedef klasörü belirler (son parametre olmalı).
+Kurulum tek örnektir: aynı anda çalışan ikinci bir kurulum `/S` ile **çıkış kodu 0
+verip hiçbir şey yapmaz**. Otomasyonda yalnızca çıkış koduna güvenmeyin, hedef
+klasördeki `Nexora.exe` dosyasını da doğrulayın.
+
+Bunu kontrol etmek için duman testi:
+
+```powershell
+npm run dist:smoke
+```
+
+Test, Setup dosyasını geçici bir klasöre `/S` ile kurar, sürümü doğrular,
+sessiz kaldırıcıyı çalıştırır ve temizliği kontrol eder. Gerçek bir kurulum
+varsa kaldırıcı kaydını ezmemek için çalışmayı reddeder.
+
+### Kod imzalama
+
+Sertifika yoksa paket **imzasız** üretilir (Windows SmartScreen uyarı gösterebilir).
+Üretim için ticari bir kod imzalama sertifikası alın ve ortam değişkenleriyle
+derlemeye verin:
+
+```powershell
+$env:CSC_LINK = "C:\sertifika\nexora.pfx"      # veya base64 / URL
+$env:CSC_KEY_PASSWORD = "pfx-parolası"
+npm run dist
+```
+
+`CSC_LINK` tanımlıysa `electron-builder` her yürütülebilir dosyayı, kurulum
+paketini ve kaldırıcıyı otomatik olarak imzalar; zaman damgası eklenir.
+
+Yerel akışı denemek için kendinden imzalı bir test sertifikası üretilebilir:
+
+```powershell
+npm run cert:dev        # certs\nexora-dev.pfx + certs\dev-cert.json
+npm run dist:signed     # sertifikayı otomatik kullanır
+```
+
+`dist:signed`, `certs/dev-cert.json` yoksa `CSC_LINK` ortam değişkenine düşer.
+İmza doğrulaması:
+
+```powershell
+Get-AuthenticodeSignature "dist\Nexora Setup 1.3.0.exe" |
+  Format-List Status, SignerCertificate
+```
+
+Kendinden imzalı sertifikada imza teknik olarak geçerlidir ancak kök sertifika
+güvenilir olmadığı için `Status` **`UnknownError`** görünür ve SmartScreen yine
+uyarır. Ticari sertifikada `Status` **`Valid`** olur.
+
+### Güncelleme sunucusu
+
+`package.json` içindeki `https://updates.nexora.example/win` yalnızca yerel test
+içindir. Gerçek bir HTTPS adresi derleme sırasında verilir:
+
+```powershell
+$env:NEXORA_UPDATE_URL = "https://guncelleme.sirket.com/win"
+npm run dist:signed
+```
+
+`dist:signed` bu değişkeni doğrular: `https://` zorunludur, `.example`
+placeholder'ı ve URL içinde kullanıcı bilgisi reddedilir. Değişken yoksa
+placeholder kullanılır ve uyarı gösterilir. Aynı adres çalışma zamanında
+`updater.js` tarafından `setFeedURL` için de okunur.
+
+> **Not:** `certs/` klasörü `.gitignore` içindedir; özel anahtar depoya girmez.
+>
+> **Not:** `winCodeSign` önbelleği ilk derlemede 7-Zip ile sembolik bağ
+> oluşturmaya çalışır. Windows'ta "Gereken ayrıcalık istemci tarafından
+> sağlanmıyor" hatası alırsanız Geliştirici Modu'nu açın veya arşivi
+> `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0`
+> klasörüne `darwin` klasörü hariç çıkarın.
+
+## Otomatik güncelleme
+
+Nexora, `electron-updater` ve **generic** sağlayıcı ile güncelleme denetler.
+Akış:
+
+1. Kurulu sürüm açılıştan 12 sn sonra sessizce güncelleme denetler.
+2. **⋮ → Güncellemeleri denetle** ile elle denetim yapılabilir.
+3. Yeni sürüm varsa araç çubuğunun altında bildirim çıkar: **İndir** → ilerleme →
+   **Yeniden başlat**.
+4. "Yeniden başlat" `quitAndInstall` ile güncellemeyi uygular; uygulama kapanırken
+   indirilmiş güncelleme sessizce kurulur.
+
+![Otomatik güncelleme](docs/auto-update.png)
+
+Geliştirme modunda (`npm start`) güncelleme denenmez; "Geliştirme modu" mesajı
+gösterilir.
+
+### Yerel güncelleme testi
+
+Depo içindeki iki betik, gerçek bir sunucu olmadan uçtan uca test sağlar:
+
+```powershell
+npm run feed:prepare     # dist\ → feed\ (latest.yml + Setup + blockmap)
+npm run feed:serve       # http://127.0.0.1:8787
+```
+
+Ardından eski sürümü akışa yönlendirin:
+
+```powershell
+$env:NEXORA_UPDATE_URL = "http://127.0.0.1:8787"
+.\dist\win-unpacked\Nexora.exe
+```
+
+`NEXORA_UPDATE_URL` çalışma zamanında okunur ve `app-update.yml` içindeki adresi
+geçersiz kılar. Yeni sürüm yayınlandığında bildirim çıkar; **İndir** ile paket
+indirilir, **Yeniden başlat** ile kurulur.
+
+### Güncelleme sunucusu
+
+`package.json` içindeki adres bir **yer tutucudur**; gerçek sunucunuzla değiştirin:
+
+```json
+"publish": [
+  { "provider": "generic", "url": "https://guncelleme.ornek.com/nexora/win" }
+]
+```
+
+Sunucuda şu dosyalar bulunmalıdır:
+
+```
+latest.yml
+Nexora Setup <sürüm>.exe
+Nexora Setup <sürüm>.exe.blockmap
+```
+
+### Yayınlama (generic + yükleme)
+
+`electron-builder`'ın generic sağlayıcısı kendi başına dosya yüklemez; Nexora bu
+boşluğu `scripts/publish-feed.js` ile kapatır. Betik, `feed/` içeriğini hedef
+adrese **HTTP PUT** ile gönderir (WebDAV, nginx `dav`, kendi alıcınız) ve ardından
+`latest.yml` ile kurulum dosyasını geri indirip doğrular.
+
+```powershell
+$env:NEXORA_PUBLISH_URL   = "https://guncelleme.ornek.com/nexora/win"
+$env:NEXORA_PUBLISH_TOKEN = "yayın-anahtarı"     # isteğe bağlı
+npm run dist:publish
+```
+
+`dist:publish` üç adımı sırayla çalıştırır:
+
+1. `electron-builder --publish never` ile derler,
+2. `feed:prepare` ile `dist/` → `feed/` paketler,
+3. `publish-feed` ile yükleyip doğrular.
+
+Yalnızca yüklemek için: `npm run feed:publish`. Adresi tek seferlik vermek için:
+
+```powershell
+npm run feed:publish -- --url=https://... --token=...
+```
+
+İmzalı yayın için `CSC_LINK` / `CSC_KEY_PASSWORD` değişkenlerini ayarlayın
+(`npm run dist:publish` bunları otomatik kullanır); alternatif olarak önce
+`npm run dist:signed`, sonra `npm run feed:publish` çalıştırın.
+
+Yetkilendirme `Authorization: Bearer <token>` başlığıyla yapılır. Yükleme
+sırasında gövde akış olarak gönderilir; 3 kez yeniden denenir; sunucudaki
+`latest.yml` ve `.exe` SHA-256 ile karşılaştırılır. Yer tutucu adres
+(`*.example`) verilirse betik yükleme yapmadan durur.
+
+#### Sunucu tarafı seçenekleri
+
+- **WebDAV / nginx dav:** hedef dizin yazılabilir olmalı; örnek nginx:
+  ```nginx
+  location /nexora/win/ {
+    root /srv/updates;
+    dav_methods PUT;
+    client_max_body_size 512m;
+    add_header Cache-Control "no-store";
+  }
+  ```
+- **Kendi alıcınız:** `scripts/update-server.js` yükleme modunu da destekler:
+
+  ```powershell
+  npm run feed:serve -- --port=8787 --upload --token=yayın-anahtarı
+  npm run feed:publish -- --url=http://127.0.0.1:8787 --token=yayın-anahtarı
+  ```
+
+  `PUT /<dosya>` isteklerini `feed/` klasörüne yazar, `GET` ile aynı klasörü
+  yayınlar. Yetki anahtarı verilmezse yükleme açık kalır (yalnızca yerel test).
+
+> CDN kullanıyorsanız `latest.yml` önbelleğe alınmamalı (`Cache-Control: no-store`)
+> ve yeni sürüm yüklendikten sonra önbellek temizlenmelidir.
+
+`NEXORA_UPDATE_URL` çalışma zamanında okunur; derleme sırasında sunucu adresini
+geçici olarak değiştirmek için de kullanılabilir:
+
+```powershell
+$env:NEXORA_UPDATE_URL = "https://guncelleme.ornek.com/nexora/win"
+npm run dist
+```
+
+> İmzasız güncellemeler teknik olarak kurulabilir, ancak SmartScreen uyarısı ve
+> kurumsal politikalar nedeniyle üretimde kod imzalama önerilir.
+
+## Teknik notlar
+
+- Sayfa içi arama, Electron'un `webContents.findInPage` olayları bu uygulamada
+  güvenilir çalışmadığı için enjekte edilen JavaScript ve **CSS Custom Highlight
+  API** (`::highlight(nexora-find)`) ile uygulanır. Türkçe büyük/küçük harf
+  katlaması (`toLocaleLowerCase('tr')`) desteklenir; eşleşme sayısı 2000 ile
+  sınırlıdır.
+- İç sayfalar katı CSP (`script-src 'self'`) ile çalışır; tüm etkileşimler
+  preload köprüsü üzerinden yapılır.
+- Gizli pencereler `nexora-incognito-<zaman>` bölümünü kullanır; bu bölüm
+  pencereler kapanınca atılır ve indirme kayıtları kalıcı geçmişe yazılmaz.

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>İzinler</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">İzinler</h2>
+          <p id="pageDesc">Sitelerin kamera, mikrofon, bildirim ve diğer kaynaklara erişimini yönet.</p>
+        </div>
+        <button class="btn danger" id="clearBtn" type="button">Tümünü temizle</button>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+      <div class="notice warn">
+        Bir site izin istediğinde verdiğiniz yanıt da hatırlanabilir. Bu sayfadaki izinler, sitenin kendi
+        izin isteğiyle verilmiş kararlarla birlikte geçerlidir.
+      </div>
+
+      <div class="section-title">Site izinleri</div>
+      <div id="list" class="list"></div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="permissions.js"></script>
+  </body>
+</html>

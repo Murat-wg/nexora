@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Çoklu işlem ve güvenlik</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="processes.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>Çoklu işlem ve güvenlik</h2>
+          <p>Tarayıcı süreçlerini, sekme başına renderer ayrımını ve güvenlik ayarlarını inceleyin.</p>
+        </div>
+        <button class="btn" id="refreshBtn">Yenile</button>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Güvenlik durumu</h3>
+            <p>Yeşil rozet, ayarın beklenen değerde olduğunu gösterir.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="security-grid" id="securityGrid"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Süreçler</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Süreçler</h3>
+            <p id="processCount">Yükleniyor…</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="proc-table">
+              <thead>
+                <tr>
+                  <th>Tür</th>
+                  <th>PID</th>
+                  <th>Ad</th>
+                  <th>CPU</th>
+                  <th>Bellek</th>
+                </tr>
+              </thead>
+              <tbody id="processBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Sekme süreçleri</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Sekme süreçleri</h3>
+            <p id="tabCount">Yükleniyor…</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="tabList" class="list tab-list"></div>
+        </div>
+      </div>
+
+      <div class="card utility-card">
+        <div class="card-head">
+          <div>
+            <h3>Yardımcı süreçler</h3>
+            <p id="utilityCount">Yükleniyor…</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="utilityList" class="list"></div>
+        </div>
+      </div>
+
+      <div class="notice warn proc-note">
+        Chromium her sekmeyi ayrı renderer sürecinde çalıştırır. Site izolasyonu ayarı yeniden başlatma gerektirir.
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="processes.js"></script>
+  </body>
+</html>

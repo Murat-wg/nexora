@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Eklenti Mağazası</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="store.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+
+    <section class="store-hero">
+      <div class="store-hero-inner">
+        <h2>Nexora Eklenti Mağazası</h2>
+        <p>Tarayıcınızı kişiselleştiren eklentileri tek tıkla kurun. Tüm eklentiler yerel olarak paketlenir.</p>
+        <label class="store-search">
+          <span id="searchIcon"></span>
+          <input id="searchInput" type="search" placeholder="Eklenti ara…" autocomplete="off" spellcheck="false" />
+        </label>
+      </div>
+    </section>
+
+    <main class="store-wrap">
+      <div id="status" class="notice store-status" hidden></div>
+      <div class="store-toolbar">
+        <div class="chips" id="chips"></div>
+        <button class="btn" id="manageBtn">Yüklü eklentiler</button>
+      </div>
+      <div id="grid" class="store-grid"></div>
+      <div id="empty" hidden></div>
+    </main>
+
+    <div id="detail" class="detail-backdrop" hidden>
+      <div class="detail-card" id="detailCard"></div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="store.js"></script>
+  </body>
+</html>

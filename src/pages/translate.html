@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Çeviri</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Çeviri</h2>
+          <p id="pageDesc">Sayfaları çevir ve çeviri tercihlerini yönet.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Metin çevir</h3>
+            <p>Çevrilecek metni yazın, hedef dili seçin ve sonucu aşağıda görün.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <label class="row-sub" for="sourceText">Kaynak metin</label>
+          <textarea class="input" id="sourceText" data-no-i18n rows="6" spellcheck="false" style="width:100%;height:auto;padding:10px;margin:6px 0 12px" placeholder="Çevrilecek metni buraya yazın"></textarea>
+          <div class="toolbar" style="margin-bottom:12px">
+            <select class="select" id="targetLang" aria-label="Hedef dil" data-no-i18n></select>
+            <button class="btn" id="detectBtn" type="button">Dili algıla</button>
+            <button class="btn primary" id="translateBtn" type="button">Çevir</button>
+          </div>
+          <label class="row-sub" for="resultText">Sonuç</label>
+          <textarea class="input" id="resultText" data-no-i18n rows="6" readonly spellcheck="false" style="width:100%;height:auto;padding:10px;margin:6px 0 12px"></textarea>
+          <button class="btn" id="copyResultBtn" type="button">Sonucu kopyala</button>
+          <p class="hint">Uç nokta ayarlanmazsa çeviri yerel sözlükle, çevrimdışı olarak yapılır.</p>
+        </div>
+      </div>
+
+      <div class="section-title">Çeviri servisi</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>İsteğe bağlı HTTPS uç noktası</h3>
+            <p>OpenAI uyumlu bir servis kullanmak için adres, model ve API anahtarını girin.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" id="endpointInput" type="text" placeholder="https://ornek.com/v1/chat/completions" aria-label="Çeviri uç noktası" autocomplete="off" spellcheck="false" style="flex:1 1 300px" />
+            <input class="input" id="modelInput" type="text" placeholder="Model (ör. gpt-4o-mini)" aria-label="Model" autocomplete="off" style="flex:0 1 200px" />
+            <input class="input" id="keyInput" type="password" placeholder="API anahtarı (isteğe bağlı)" aria-label="API anahtarı" autocomplete="new-password" style="flex:0 1 220px" />
+            <button class="btn primary" id="saveSettingsBtn" type="button">Ayarları kaydet</button>
+          </div>
+          <div id="settingsNotice" class="notice" data-no-i18n hidden></div>
+          <p class="hint">Boş uç nokta yerel çeviriyi kullanır. API anahtarı yalnızca bu cihazda saklanır ve günlüğe yazılmaz.</p>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="translate.js"></script>
+  </body>
+</html>

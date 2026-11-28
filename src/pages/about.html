@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Nexora hakkında</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <style>
+      .hero-card {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 24px;
+      }
+      .hero-logo {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 62px;
+        height: 62px;
+        border-radius: 18px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+      }
+      .hero-logo svg {
+        width: 42px;
+        height: 42px;
+      }
+      .hero-text h2 {
+        margin: 0 0 4px;
+        font-size: 20px;
+        letter-spacing: -0.2px;
+      }
+      .hero-text p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .feature-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px;
+        padding: 0 20px 18px;
+      }
+      .feature {
+        padding: 13px 14px;
+        border-radius: 11px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+      }
+      .feature strong {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 3px;
+      }
+      .feature span {
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .kbd-table {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 9px 20px;
+        padding: 4px 20px 20px;
+        font-size: 13px;
+      }
+      .kbd-table .k {
+        color: var(--muted);
+        text-align: right;
+        font-family: 'Cascadia Mono', Consolas, monospace;
+        font-size: 12px;
+      }
+      kbd {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border-strong);
+        font-family: inherit;
+        font-size: 11.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="card" style="margin-bottom: 16px">
+        <div class="hero-card">
+          <div class="hero-logo" id="logo"></div>
+          <div class="hero-text">
+            <h2>Nexora</h2>
+            <p>Blink (Chromium) motoru üzerine kurulu, hızlı ve modern web tarayıcısı</p>
+          </div>
+        </div>
+        <div class="feature-grid">
+          <div class="feature"><strong>Çoklu sekme</strong><span>Sürükle-bırak sıralama, ses kontrolü, gizli pencere</span></div>
+          <div class="feature"><strong>Akıllı adres çubuğu</strong><span>Geçmiş ve yer imlerinden öneriler, arama motoru seçimi</span></div>
+          <div class="feature"><strong>Yer imleri ve geçmiş</strong><span>Kalıcı kayıt, arama, tek tıkla temizleme</span></div>
+          <div class="feature"><strong>İndirme yöneticisi</strong><span>İlerleme, hız, duraklatma ve klasörde gösterme</span></div>
+          <div class="feature"><strong>Geliştirici araçları</strong><span>Chromium DevTools, sayfa kaynağı, konsol</span></div>
+          <div class="feature"><strong>Gizlilik</strong><span>Gizli pencereler, çerez/önbellek temizleme, DNT</span></div>
+        </div>
+      </div>
+
+      <div class="section-title">Sürüm bilgileri</div>
+      <div class="card">
+        <div class="card-body" style="padding-top: 14px">
+          <dl class="kv" id="info"></dl>
+        </div>
+      </div>
+
+      <div class="section-title">Klavye kısayolları</div>
+      <div class="card">
+        <div class="kbd-table">
+          <span>Yeni sekme / pencere</span><span class="k"><kbd>Ctrl</kbd> <kbd>T</kbd> / <kbd>Ctrl</kbd> <kbd>N</kbd></span>
+          <span>Gizli pencere</span><span class="k"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd></span>
+          <span>Sekmeyi kapat</span><span class="k"><kbd>Ctrl</kbd> <kbd>W</kbd></span>
+          <span>Kapatılan sekmeyi geri aç</span><span class="k"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd></span>
+          <span>Adres çubuğuna git</span><span class="k"><kbd>Ctrl</kbd> <kbd>L</kbd></span>
+          <span>Sayfada bul</span><span class="k"><kbd>Ctrl</kbd> <kbd>F</kbd></span>
+          <span>Yer imlerine ekle</span><span class="k"><kbd>Ctrl</kbd> <kbd>D</kbd></span>
+          <span>Geçmiş / indirmeler</span><span class="k"><kbd>Ctrl</kbd> <kbd>H</kbd> / <kbd>Ctrl</kbd> <kbd>J</kbd></span>
+          <span>Yakınlaştır / uzaklaştır</span><span class="k"><kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>−</kbd></span>
+          <span>Geliştirici araçları</span><span class="k"><kbd>F12</kbd></span>
+          <span>Tam ekran</span><span class="k"><kbd>F11</kbd></span>
+        </div>
+      </div>
+    </div>
+    <script src="shared/pages.js"></script>
+    <script src="about.js"></script>
+  </body>
+</html>

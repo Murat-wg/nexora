@@ -1,0 +1,224 @@
+'use strict'
+
+/**
+ * Ortak yardımcılar: arama motorları, adres çözümleme, öneriler.
+ */
+
+const SEARCH_ENGINES = {
+  google: {
+    name: 'Google',
+    search: 'https://www.google.com/search?q=%s',
+    suggest: 'https://suggestqueries.google.com/complete/search?client=firefox&q=%s'
+  },
+  bing: {
+    name: 'Bing',
+    search: 'https://www.bing.com/search?q=%s',
+    suggest: 'https://www.bing.com/osjson.aspx?query=%s'
+  },
+  duckduckgo: {
+    name: 'DuckDuckGo',
+    search: 'https://duckduckgo.com/?q=%s',
+    suggest: 'https://duckduckgo.com/ac/?q=%s&type=list'
+  },
+  yandex: {
+    name: 'Yandex',
+    search: 'https://yandex.com.tr/search/?text=%s',
+    suggest: 'https://suggest.yandex.com.tr/suggest-ff.cgi?part=%s'
+  },
+  brave: {
+    name: 'Brave',
+    search: 'https://search.brave.com/search?q=%s',
+    suggest: 'https://search.brave.com/api/suggest?q=%s&source=web'
+  },
+  ecosia: {
+    name: 'Ecosia',
+    search: 'https://www.ecosia.org/search?q=%s',
+    suggest: 'https://ac.ecosia.org/autocomplete?q=%s&type=list'
+  }
+}
+
+const INTERNAL_HOSTS = new Set([
+  'newtab',
+  'settings',
+  'history',
+  'bookmarks',
+  'downloads',
+  'extensions',
+  'store',
+  'archives',
+  'file',
+  'adblock',
+  'ai',
+  'sync',
+  'apps',
+  'devtools',
+  'processes',
+  'error',
+  'about',
+  'profiles',
+  'import',
+  'passwords',
+  'permissions',
+  'sessions',
+  'translate',
+  'shortcuts',
+  'diagnostics'
+])
+
+function engineInfo(key) {
+  return SEARCH_ENGINES[key] || SEARCH_ENGINES.google
+}
+
+function buildSearchURL(query, engineKey) {
+  const engine = engineInfo(engineKey)
+  return engine.search.replace('%s', encodeURIComponent(query))
+}
+
+function isInternalURL(url) {
+  if (typeof url !== 'string') return false
+  if (!url.startsWith('nexora://')) return false
+  try {
+    return INTERNAL_HOSTS.has(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
+
+function looksLikeHost(text) {
+  if (/\s/.test(text)) return false
+  if (/^localhost(:\d{1,5})?([/?#].*)?$/i.test(text)) return true
+  if (/^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?([/?#].*)?$/.test(text)) return true
+  // en az bir nokta + geçerli TLD benzeri bitiş
+  return /^[^\s/?#@]+\.[a-z]{2,}(:\d{1,5})?([/?#].*)?$/i.test(text)
+}
+
+/**
+ * Kullanıcının adres çubuğuna yazdığını gerçek bir URL'ye dönüştürür.
+ */
+function normalizeInput(raw, engineKey) {
+  const text = String(raw || '').trim()
+  if (!text) return null
+
+  if (/^nexora:\/\//i.test(text)) {
+    try {
+      const u = new URL(text)
+      if (!INTERNAL_HOSTS.has(u.hostname)) return 'nexora://newtab'
+      return text
+    } catch {
+      return 'nexora://newtab'
+    }
+  }
+  if (/^(https?|file|ftp|mailto|tel):/i.test(text)) return text
+  if (/^about:blank$/i.test(text)) return 'about:blank'
+
+  if (looksLikeHost(text)) return 'https://' + text
+
+  return buildSearchURL(text, engineKey)
+}
+
+function hostOf(url) {
+  try {
+    const u = new URL(url)
+    if (u.protocol === 'nexora:') return 'nexora'
+    if (u.protocol === 'file:') return 'dosya'
+    return u.hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+function prettyURL(url) {
+  if (!url) return ''
+  if (isInternalURL(url)) {
+    try {
+      const u = new URL(url)
+      return 'nexora://' + u.hostname
+    } catch {
+      return url
+    }
+  }
+  let out = url.replace(/^https?:\/\//i, '').replace(/\/$/, '')
+  return out
+}
+
+function displayPath(url) {
+  try {
+    const u = new URL(url)
+    const p = decodeURIComponent(u.pathname || '/')
+    return p === '/' ? '' : p
+  } catch {
+    return ''
+  }
+}
+
+/** Farklı motorların autocomplete yanıtlarından önerileri çıkarır. */
+function extractSuggestions(payload, query) {
+  const out = []
+  const seen = new Set()
+  const q = String(query || '').toLowerCase()
+
+  const walk = (node, depth) => {
+    if (out.length >= 10 || depth > 6 || node == null) return
+    if (typeof node === 'string') {
+      const s = node.trim()
+      if (s && s.toLowerCase() !== q && !/^https?:/i.test(s) && s.length < 140) {
+        const key = s.toLowerCase()
+        if (!seen.has(key)) {
+          seen.add(key)
+          out.push(s)
+        }
+      }
+      return
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1)
+      return
+    }
+    if (typeof node === 'object') {
+      if (typeof node.phrase === 'string') {
+        walk(node.phrase, depth + 1)
+        return
+      }
+      for (const key of ['suggestions', 'results', 'data', 'items', 'queries']) {
+        if (node[key]) walk(node[key], depth + 1)
+      }
+      if (!out.length) {
+        for (const v of Object.values(node)) {
+          if (typeof v === 'string' || Array.isArray(v)) walk(v, depth + 1)
+        }
+      }
+    }
+  }
+
+  try {
+    walk(payload, 0)
+  } catch {
+    /* yoksay */
+  }
+  return out.slice(0, 8)
+}
+
+function faviconURLFor(url) {
+  try {
+    const u = new URL(url)
+    if (u.protocol === 'nexora:') return null
+    return `${u.protocol}//${u.host}/favicon.ico`
+  } catch {
+    return null
+  }
+}
+
+module.exports = {
+  SEARCH_ENGINES,
+  INTERNAL_HOSTS,
+  engineInfo,
+  buildSearchURL,
+  normalizeInput,
+  isInternalURL,
+  hostOf,
+  prettyURL,
+  displayPath,
+  extractSuggestions,
+  faviconURLFor,
+  looksLikeHost
+}

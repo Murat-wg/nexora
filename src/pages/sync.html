@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Bulut senkronizasyonu</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="sync.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>Bulut senkronizasyonu</h2>
+          <p>Yer imlerinizi, geçmişinizi ve ayarlarınızı cihazlar arasında yedekleyin.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Senkronizasyon durumu</h3>
+            <p id="stateLine">Yükleniyor…</p>
+          </div>
+          <span class="badge-state" id="stateBadge">—</span>
+        </div>
+        <div class="card-body">
+          <dl class="kv" id="statusKV"></dl>
+          <div class="notice fail sync-error" id="errorNotice" hidden></div>
+        </div>
+      </div>
+
+      <div class="section-title">Bağlantı</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Senkronizasyon sağlayıcısı</h3>
+            <p>Verilerinizin saklanacağı yeri seçin.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <span class="field-label" id="providerLabel">Yöntem</span>
+            <div class="segmented" id="providerSeg" role="group" aria-labelledby="providerLabel">
+              <button type="button" data-provider="folder">Yerel klasör</button>
+              <button type="button" data-provider="webdav">WebDAV</button>
+            </div>
+          </div>
+
+          <div class="field" id="folderField">
+            <label class="field-label" for="folderInput">Klasör</label>
+            <div class="field-row">
+              <input class="input grow-input" id="folderInput" type="text" placeholder="Senkronizasyon klasörü" autocomplete="off" spellcheck="false" />
+              <button class="btn" id="pickFolderBtn" type="button">Klasör seç</button>
+            </div>
+          </div>
+
+          <div id="webdavFields" hidden>
+            <div class="field">
+              <label class="field-label" for="urlInput">WebDAV adresi</label>
+              <input class="input grow-input" id="urlInput" type="text" placeholder="https://ornek.com/webdav" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field-row two">
+              <div class="field">
+                <label class="field-label" for="userInput">Kullanıcı adı</label>
+                <input class="input" id="userInput" type="text" placeholder="Kullanıcı adı" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="passInput">Parola</label>
+                <input class="input" id="passInput" type="password" placeholder="Değiştirmek için yazın" autocomplete="new-password" />
+              </div>
+            </div>
+            <p class="hint-inline" id="passHint"></p>
+          </div>
+
+          <div class="field save-row">
+            <button class="btn primary" id="saveBtn" type="button">Bağlantıyı kaydet</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Otomatik senkronizasyon</div>
+      <div class="card">
+        <div class="setting">
+          <div class="setting-main">
+            <div class="label">Senkronizasyon</div>
+            <div class="desc">Seçilen konumla veri alışverişine izin verir.</div>
+          </div>
+          <div class="setting-control">
+            <button class="switch" id="enabledSwitch" type="button" role="switch" aria-checked="false" aria-label="Senkronizasyonu aç/kapat"></button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-main">
+            <div class="label">Otomatik senkron</div>
+            <div class="desc">Nexora açıkken veriler belirlenen aralıklarla gönderilir.</div>
+          </div>
+          <div class="setting-control">
+            <select class="select" id="intervalSelect" aria-label="Senkronizasyon aralığı">
+              <option value="5">5 dakika</option>
+              <option value="15">15 dakika</option>
+              <option value="30">30 dakika</option>
+              <option value="60">60 dakika</option>
+            </select>
+            <button class="switch" id="autoSwitch" type="button" role="switch" aria-checked="false" aria-label="Otomatik senkronizasyonu aç/kapat"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">İşlemler</div>
+      <div class="toolbar sync-actions">
+        <button class="btn primary" id="runBtn" type="button">Şimdi senkronize et</button>
+        <button class="btn" id="exportBtn" type="button">Yedek dışa aktar</button>
+        <button class="btn" id="importBtn" type="button">Yedek içe aktar</button>
+      </div>
+
+      <div class="section-title">Çakışmalar</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Senkronizasyon çakışmaları</h3>
+            <p id="conflictHint" data-no-i18n></p>
+          </div>
+          <button class="btn" id="refreshConflictsBtn" type="button">Yenile</button>
+        </div>
+        <div class="card-body"><div id="conflictList" data-no-i18n></div></div>
+      </div>
+
+      <div class="section-title">Şifreli yedek</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Parola ile yedekleme</h3>
+            <p>Yedek dosyası verilen parola ile şifrelenir; parola saklanmaz veya günlüğe yazılmaz.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="field-row">
+            <input class="input" id="backupPassInput" type="password" placeholder="Yedek parolası" aria-label="Yedek parolası" autocomplete="new-password" style="min-width:220px" />
+            <button class="btn" id="exportEncryptedBtn" type="button">Şifreli dışa aktar</button>
+            <button class="btn" id="importEncryptedBtn" type="button">Şifreli içe aktar</button>
+          </div>
+          <div id="backupNotice" class="notice" data-no-i18n hidden style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div class="notice warn privacy-note">
+        Parolalar yalnızca bu cihazda saklanır. Senkron paketinde parolalar ve API anahtarları gönderilmez;
+        yalnızca yer imleri, geçmiş ve ayarlar gibi tarama verileri yer alır.
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="sync.js"></script>
+  </body>
+</html>

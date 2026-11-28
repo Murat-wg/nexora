@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>AI Asistanı</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="ai.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>AI Asistanı</h2>
+          <p>Sayfayı özetleyin, başlıkları çıkarın veya yerel analizle sorular sorun.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Sağlayıcı ayarları</h3>
+            <p>Yerel mod çevrimdışı çalışır; OpenAI için API anahtarı gerekir.</p>
+          </div>
+          <span id="providerBadge" class="badge-state">Yükleniyor</span>
+        </div>
+        <div class="card-body">
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Sağlayıcı</div>
+              <div class="desc">Yerel analiz veya OpenAI uyumlu API</div>
+            </div>
+            <div class="setting-control">
+              <div class="segmented" id="providerSeg">
+                <button type="button" data-provider="local">Yerel</button>
+                <button type="button" data-provider="openai">OpenAI</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">API endpointi</div>
+              <div class="desc">OpenAI uyumlu sohbet tamamlama adresi</div>
+            </div>
+            <div class="setting-control">
+              <input class="input config-input" id="endpointInput" type="text" spellcheck="false" placeholder="https://api.openai.com/v1/chat/completions" />
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Model</div>
+              <div class="desc">Kullanılacak modelin adı</div>
+            </div>
+            <div class="setting-control">
+              <input class="input config-input" id="modelInput" type="text" spellcheck="false" placeholder="gpt-4o-mini" />
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">API anahtarı</div>
+              <div class="desc">Yalnızca OpenAI modunda kullanılır; kaydedildikten sonra tekrar gösterilmez.</div>
+            </div>
+            <div class="setting-control">
+              <input class="input config-input" id="keyInput" type="password" autocomplete="off" placeholder="API anahtarı" />
+            </div>
+          </div>
+
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">AI asistanını aç</div>
+              <div class="desc">Kapalıyken sorular gönderilemez.</div>
+            </div>
+            <div class="setting-control">
+              <span id="enabledLabel" class="muted">Kapalı</span>
+              <button class="switch" id="enableSwitch" type="button" role="switch" aria-checked="false" aria-label="AI asistanını aç veya kapat"></button>
+            </div>
+          </div>
+
+          <div class="notice warn ai-note">Yerel mod tamamen çevrimdışı çalışır; sayfa metni üzerinde basit özetleme ve başlık çıkarma yapar.</div>
+          <div class="provider-actions">
+            <button class="btn primary" id="saveBtn" type="button">Ayarları kaydet</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title">Sohbet</div>
+      <div class="card chat-card">
+        <div class="card-head">
+          <div>
+            <h3>Sohbet</h3>
+            <p id="chatHint">Hızlı işlemleri kullanabilir veya kendi sorunuzu yazabilirsiniz.</p>
+          </div>
+          <button class="iconbtn" id="clearChatBtn" type="button" title="Sohbeti temizle" aria-label="Sohbeti temizle"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.4 4.6h9.2M6.2 4.6V3.2h3.6v1.4M4.6 4.6l.5 8.2h5.8l.5-8.2" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="card-body">
+          <div class="quick-actions">
+            <button class="btn" type="button" data-mode="summary">Sayfayı özetle</button>
+            <button class="btn" type="button" data-mode="headings">Başlıkları çıkar</button>
+            <button class="btn" type="button" id="askPageBtn" data-mode="chat">Bu sayfaya sor</button>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" id="usePageCheck" />
+            <span>Sayfa bağlamını kullan</span>
+          </label>
+
+          <div id="messages" class="messages" aria-live="polite"></div>
+
+          <form class="ask-form" id="askForm">
+            <input class="input" id="promptInput" type="text" autocomplete="off" placeholder="Bir soru sorun…" aria-label="Soru" />
+            <button class="btn primary" id="sendBtn" type="submit">Gönder</button>
+          </form>
+
+          <div class="ai-footer">
+            <div class="ai-footer-item">
+              <span class="muted">Kaynak</span>
+              <span id="sourceBadge" class="badge-state">—</span>
+            </div>
+            <div class="ai-footer-item ai-page-info">
+              <span class="muted">Sayfa</span>
+              <span id="pageTitle">—</span>
+              <span id="pageUrl" class="muted"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="ai.js"></script>
+  </body>
+</html>

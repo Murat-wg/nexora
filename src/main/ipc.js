@@ -1,0 +1,1333 @@
+'use strict'
+
+const fs = require('node:fs')
+const path = require('node:path')
+const crypto = require('node:crypto')
+const { ipcMain, app, shell, dialog, session, nativeTheme } = require('electron')
+const { isInternalURL, hostOf, prettyURL, buildSearchURL, normalizeInput, engineInfo } = require('./util')
+const { openWithStatus, applyOpenWith } = require('./file-assoc')
+const updater = require('./updater')
+
+function registerIpc(ctx) {
+  const winFor = (event) => ctx.windowForWebContents(event.sender)
+
+  const internal = (event) => {
+    try {
+      const frameUrl = event.senderFrame ? event.senderFrame.url : event.sender.getURL()
+      const u = new URL(frameUrl)
+      return u.protocol === 'nexora:' ? u.hostname : null
+    } catch {
+      return null
+    }
+  }
+
+  const httpOrigin = (value) => {
+    try {
+      const u = new URL(String(value == null ? '' : value).trim())
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+      return u.origin
+    } catch {
+      return ''
+    }
+  }
+
+  const senderOrigin = (event) => {
+    try {
+      const url = event.senderFrame ? event.senderFrame.url : event.sender.getURL()
+      return httpOrigin(url)
+    } catch {
+      return ''
+    }
+  }
+
+  const okOrThrow = (result, message) => {
+    if (!result || result.ok === false) {
+      const detail = result && result.error ? result.error : message
+      throw new Error(detail)
+    }
+    return result
+  }
+
+  /* ----------------------------- chrome ----------------------------- */
+
+  ipcMain.on('chrome:ready', (e) => {
+    const win = winFor(e)
+    if (win) win.pushState(true)
+  })
+
+  ipcMain.on('chrome:height', (e, height) => {
+    const win = winFor(e)
+    if (win && Number.isFinite(height)) {
+      win.chromeHeight = Math.round(height)
+      win.updateLayout()
+    }
+  })
+
+  ipcMain.on('chrome:tab-create', (e, arg) => {
+    const win = winFor(e)
+    if (!win) return
+    if (typeof arg === 'object' && arg) win.createTab(arg.url || undefined, { index: arg.index })
+    else win.createTab()
+  })
+
+  ipcMain.on('chrome:tab-close', (e, id) => {
+    const win = winFor(e)
+    if (win) win.closeTab(Number(id))
+  })
+
+  ipcMain.on('chrome:tab-select', (e, id) => {
+    const win = winFor(e)
+    if (win) win.selectTab(Number(id))
+  })
+
+  ipcMain.on('chrome:tab-reorder', (e, ids) => {
+    const win = winFor(e)
+    if (win) win.reorderTabs(ids)
+  })
+
+  ipcMain.on('chrome:tab-context', (e, arg) => {
+    const win = winFor(e)
+    if (win) win.showTabMenu(Number(arg.id), arg.rect)
+  })
+
+  ipcMain.on('chrome:tab-mute', (e, id) => {
+    const win = winFor(e)
+    if (win) win.toggleMute(Number(id))
+  })
+
+  ipcMain.on('chrome:group-create', (e, arg) => {
+    const win = winFor(e)
+    if (win) win.createGroup(arg && arg.tabId, arg || {})
+  })
+
+  ipcMain.on('chrome:group-assign', (e, arg) => {
+    const win = winFor(e)
+    if (win && arg) win.assignTabGroup(arg.tabId, arg.groupId)
+  })
+
+  ipcMain.on('chrome:group-update', (e, arg) => {
+    const win = winFor(e)
+    if (win && arg) win.updateGroup(arg.id, arg.patch || {})
+  })
+
+  ipcMain.on('chrome:group-remove', (e, arg) => {
+    const win = winFor(e)
+    if (win && arg) win.removeGroup(arg.id, !!arg.closeTabs)
+  })
+
+  ipcMain.on('chrome:group-menu', (e, arg) => {
+    const win = winFor(e)
+    if (win && arg) win.showGroupMenu(arg.id, arg.rect)
+  })
+
+  ipcMain.on('chrome:split-toggle', (e) => {
+    const win = winFor(e)
+    if (win) win.toggleSplit()
+  })
+
+  ipcMain.on('chrome:extensions-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('extensions')
+  })
+
+  ipcMain.on('chrome:adblock-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('adblock')
+  })
+
+  ipcMain.on('chrome:ai-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('ai')
+  })
+
+  ipcMain.on('chrome:sync-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('sync')
+  })
+
+  ipcMain.on('chrome:apps-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('apps')
+  })
+
+  ipcMain.on('chrome:devtools-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('devtools')
+  })
+
+  ipcMain.on('chrome:processes-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('processes')
+  })
+
+  ipcMain.on('chrome:diagnostics-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('diagnostics')
+  })
+
+  /* --------------------------- güncelleme --------------------------- */
+
+  ipcMain.on('update:check', (e) => {
+    const win = winFor(e)
+    if (win && win.chromeWc && !win.chromeWc.isDestroyed()) {
+      win.chromeWc.send('update-status', updater.getStatus())
+    }
+    updater.check(true)
+  })
+
+  ipcMain.on('update:download', () => updater.download())
+
+  ipcMain.on('update:install', () => {
+    if (!updater.install()) return
+  })
+
+  ipcMain.on('update:status', (e) => {
+    const win = winFor(e)
+    if (win && win.chromeWc && !win.chromeWc.isDestroyed()) {
+      win.chromeWc.send('update-status', updater.getStatus())
+    }
+  })
+
+  ipcMain.on('chrome:nav', (e, action) => {
+    const win = winFor(e)
+    if (!win) return
+    switch (action) {
+      case 'back': win.goBack(); break
+      case 'forward': win.goForward(); break
+      case 'reload': win.reload(); break
+      case 'hard-reload': win.reload(true); break
+      case 'stop': win.stop(); break
+      case 'home': win.goHome(); break
+    }
+  })
+
+  ipcMain.on('chrome:go', (e, input) => {
+    const win = winFor(e)
+    if (win) win.navigateActive(input)
+  })
+
+  ipcMain.on('chrome:focus-omnibox', (e) => {
+    const win = winFor(e)
+    if (win) win.focusOmnibox(false)
+  })
+
+  ipcMain.on('chrome:omnibox-query', (e, arg) => {
+    const win = winFor(e)
+    if (win) win.querySuggestions(arg.text, arg.rect)
+  })
+
+  ipcMain.on('chrome:omnibox-select', (e, index) => {
+    const win = winFor(e)
+    if (win) win.selectSuggestion(Number(index))
+  })
+
+  ipcMain.on('chrome:omnibox-accept', (e, arg) => {
+    const win = winFor(e)
+    if (!win) return
+    if (arg && typeof arg.url === 'string' && arg.url) {
+      win.hideSuggestions()
+      win.navigateActive(arg.url)
+    } else if (arg && Number.isInteger(arg.index)) {
+      win.acceptSuggestion(arg.index)
+    }
+  })
+
+  ipcMain.on('chrome:omnibox-hide', (e) => {
+    const win = winFor(e)
+    if (win) win.hideSuggestions()
+  })
+
+  ipcMain.on('chrome:bookmark-toggle', (e) => {
+    const win = winFor(e)
+    if (win) win.toggleBookmark()
+  })
+
+  ipcMain.on('chrome:bookmarks-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('bookmarks')
+  })
+
+  ipcMain.on('chrome:history-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('history')
+  })
+
+  ipcMain.on('chrome:downloads-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('downloads')
+  })
+
+  ipcMain.on('chrome:archives-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('archives')
+  })
+
+  ipcMain.on('chrome:archive-open', (e, filePath) => {
+    const win = winFor(e)
+    if (!win || typeof filePath !== 'string') return
+    try {
+      const info = ctx.archives.addRecent(filePath)
+      win.openArchive(info.path)
+    } catch (err) {
+      win.toast('Arşiv açılamadı: ' + err.message)
+    }
+  })
+
+  ipcMain.on('chrome:menu', (e, rect) => {
+    const win = winFor(e)
+    if (win) win.showMenu(rect)
+  })
+
+  ipcMain.on('chrome:window', (e, action) => {
+    const win = winFor(e)
+    if (!win) return
+    if (action === 'minimize') win.base.minimize()
+    else if (action === 'maximize') {
+      if (win.base.isMaximized()) win.base.unmaximize()
+      else win.base.maximize()
+    } else if (action === 'close') win.base.close()
+    else if (action === 'fullscreen') win.base.setFullScreen(!win.base.isFullScreen())
+  })
+
+  ipcMain.on('chrome:find', (e, arg) => {
+    const win = winFor(e)
+    if (!win) return
+    const { action } = arg || {}
+    if (action === 'open') win.openFind()
+    else if (action === 'close') win.closeFind()
+    else if (action === 'query') {
+      win.findQuery = arg.text || ''
+      win.find(arg.text || '', arg.forward !== false, false)
+    } else if (action === 'next') {
+      win.find(win.findQuery || arg.text || '', true, true)
+    } else if (action === 'prev') {
+      win.find(win.findQuery || arg.text || '', false, true)
+    }
+  })
+
+  ipcMain.on('chrome:zoom', (e, dir) => {
+    const win = winFor(e)
+    if (win) win.zoom(dir === 'reset' ? 0 : Number(dir) || 0)
+  })
+
+  ipcMain.on('chrome:set-setting', (e, arg) => {
+    const win = winFor(e)
+    if (win && arg && typeof arg.key === 'string') win.setSetting(arg.key, arg.value)
+  })
+
+  ipcMain.on('chrome:settings-open', (e) => {
+    const win = winFor(e)
+    if (win) win.openInternal('settings')
+  })
+
+  const openPage = (host) => (event) => {
+    const win = winFor(event)
+    if (win) win.openInternal(host)
+  }
+
+  ipcMain.on('chrome:profiles-open', openPage('profiles'))
+  ipcMain.on('chrome:import-open', openPage('import'))
+  ipcMain.on('chrome:passwords-open', openPage('passwords'))
+  ipcMain.on('chrome:permissions-open', openPage('permissions'))
+  ipcMain.on('chrome:sessions-open', openPage('sessions'))
+  ipcMain.on('chrome:translate-open', openPage('translate'))
+  ipcMain.on('chrome:shortcuts-open', openPage('shortcuts'))
+
+  ipcMain.on('chrome:reader-toggle', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.toggleReader === 'function') win.toggleReader()
+  })
+
+  ipcMain.on('chrome:print-preview', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.printPreview === 'function') win.printPreview()
+  })
+
+  ipcMain.on('chrome:workspace-save', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.saveWorkspace === 'function') win.saveWorkspace()
+  })
+
+  ipcMain.on('chrome:session-open', (e, id) => {
+    const win = winFor(e)
+    if (win && typeof win.openSavedSession === 'function') win.openSavedSession(id)
+  })
+
+  ipcMain.on('chrome:tab-open-urls', (e, urls) => {
+    const win = winFor(e)
+    if (win && typeof win.openUrlsInTabs === 'function') win.openUrlsInTabs(urls)
+  })
+
+  ipcMain.on('chrome:extensions-install', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.installExtension === 'function') win.installExtension()
+  })
+
+  ipcMain.on('chrome:extensions-updates', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.checkExtensionUpdates === 'function') win.checkExtensionUpdates()
+  })
+
+  ipcMain.on('chrome:pwa-updates', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.checkPwaUpdates === 'function') win.checkPwaUpdates()
+  })
+
+  ipcMain.on('chrome:pwa-precache', (e) => {
+    const win = winFor(e)
+    if (win && typeof win.precachePwa === 'function') win.precachePwa()
+  })
+
+  ipcMain.on('chrome:pwa-install-url', async (e, url) => {
+    const win = winFor(e)
+    if (!win || !ctx.pwa || typeof ctx.pwa.install !== 'function') return
+    try {
+      const result = await ctx.pwa.install(url)
+      if (result && result.ok) win.toast((result.name || 'Uygulama') + ' kuruldu')
+      else win.toast('Uygulama kurulamadı: ' + ((result && result.error) || 'bilinmeyen hata'))
+    } catch (err) {
+      win.toast('Uygulama kurulamadı: ' + err.message)
+    }
+  })
+
+  /* ---------------------------- internal ---------------------------- */
+
+  const requireInternal = (event) => {
+    if (!internal(event)) throw new Error('yetkisiz')
+  }
+
+  ipcMain.handle('internal:settings', (event) => {
+    requireInternal(event)
+    return ctx.store.get('settings')
+  })
+
+  ipcMain.handle('internal:set-setting', (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (win && arg) win.setSetting(arg.key, arg.value)
+    return ctx.store.get('settings')
+  })
+
+  /* --------------------- dosya ilişkilendirme onayı ------------------- */
+
+  ipcMain.handle('internal:file-assoc:status', (event) => {
+    requireInternal(event)
+    return openWithStatus()
+  })
+
+  ipcMain.handle('internal:file-assoc:set', (event, enabled) => {
+    requireInternal(event)
+    const value = !!enabled
+    const win = winFor(event)
+    if (win) win.setSetting('fileAssociations', value)
+    return applyOpenWith(value)
+  })
+
+  /* ----------------------- tanılama ve telemetri ---------------------- */
+
+  ipcMain.handle('internal:telemetry:status', (event) => {
+    requireInternal(event)
+    return ctx.telemetry.status()
+  })
+
+  ipcMain.handle('internal:telemetry:logs', (event, limit) => {
+    requireInternal(event)
+    return ctx.telemetry.logs(limit)
+  })
+
+  ipcMain.handle('internal:telemetry:reports', (event) => {
+    requireInternal(event)
+    return ctx.telemetry.reports()
+  })
+
+  ipcMain.handle('internal:telemetry:send', async (event) => {
+    requireInternal(event)
+    return ctx.telemetry.flushQueue()
+  })
+
+  ipcMain.handle('internal:telemetry:clear-logs', (event) => {
+    requireInternal(event)
+    return ctx.telemetry.clearLogs()
+  })
+
+  ipcMain.handle('internal:telemetry:clear-reports', (event) => {
+    requireInternal(event)
+    return ctx.telemetry.clearReports()
+  })
+
+  /* ----------------------------- profiller --------------------------- */
+
+  ipcMain.handle('internal:profiles:list', (event) => {
+    requireInternal(event)
+    return ctx.profiles.list()
+  })
+
+  ipcMain.handle('internal:profiles:current', (event) => {
+    requireInternal(event)
+    return ctx.profiles.current()
+  })
+
+  ipcMain.handle('internal:profiles:create', (event, name) => {
+    requireInternal(event)
+    return okOrThrow(ctx.profiles.create(name), 'Profil oluşturulamadı')
+  })
+
+  ipcMain.handle('internal:profiles:rename', (event, arg) => {
+    requireInternal(event)
+    return okOrThrow(ctx.profiles.rename(arg && arg.id, arg && arg.name), 'Profil yeniden adlandırılamadı')
+  })
+
+  ipcMain.handle('internal:profiles:remove', (event, id) => {
+    requireInternal(event)
+    return okOrThrow(ctx.profiles.remove(id), 'Profil kaldırılamadı')
+  })
+
+  ipcMain.handle('internal:profiles:activate', (event, id) => {
+    requireInternal(event)
+    const result = okOrThrow(ctx.profiles.setActive(id), 'Profil etkinleştirilemedi')
+    setTimeout(() => {
+      try { ctx.store.flush() } catch { /* yoksay */ }
+      app.relaunch()
+      app.exit(0)
+    }, 350)
+    return { ok: true, restart: !!result.restart, profile: result.profile }
+  })
+
+  /* --------------------------- içe aktarma --------------------------- */
+
+  const providerOf = (value) => (value === 'edge' ? 'edge' : 'chrome')
+
+  ipcMain.handle('internal:import:detect', async (event, provider) => {
+    requireInternal(event)
+    return ctx.importer.detectProfiles(providerOf(provider))
+  })
+
+  ipcMain.handle('internal:import:bookmarks', (event, provider) => {
+    requireInternal(event)
+    return ctx.importer.pickAndImportBookmarks(providerOf(provider))
+  })
+
+  ipcMain.handle('internal:import:history', (event, provider) => {
+    requireInternal(event)
+    return ctx.importer.pickAndImportHistory(providerOf(provider))
+  })
+
+  ipcMain.handle('internal:import:sessions', (event, provider) => {
+    requireInternal(event)
+    return ctx.importer.pickAndImportSessions(providerOf(provider))
+  })
+
+  ipcMain.handle('internal:import:apply-sessions', (event, urls) => {
+    requireInternal(event)
+    const list = Array.isArray(ctx.store.get('bookmarks', [])) ? ctx.store.get('bookmarks', []) : []
+    const seen = new Set()
+    for (const item of list) {
+      const url = httpOrigin(item && item.url) ? String(item.url) : ''
+      if (url) seen.add(url)
+    }
+    let added = 0
+    for (const value of Array.isArray(urls) ? urls.slice(0, 1000) : []) {
+      const url = typeof value === 'string' ? value.trim() : value && typeof value.url === 'string' ? value.url.trim() : ''
+      if (!httpOrigin(url) || seen.has(url)) continue
+      seen.add(url)
+      let title = ''
+      try { title = hostOf(url) || new URL(url).hostname } catch { title = '' }
+      list.push({ id: crypto.randomUUID(), url, title: title || url, time: Date.now() })
+      added++
+    }
+    ctx.store.set('bookmarks', list.slice(-5000))
+    ctx.refreshChrome()
+    return { ok: true, added, error: null }
+  })
+
+  /* ----------------------------- şifreler ---------------------------- */
+
+  ipcMain.handle('internal:passwords:available', (event) => {
+    requireInternal(event)
+    return ctx.passwords.available()
+  })
+
+  ipcMain.handle('internal:passwords:list', (event) => {
+    requireInternal(event)
+    return ctx.passwords.list()
+  })
+
+  ipcMain.handle('internal:passwords:find', (event, origin) => {
+    requireInternal(event)
+    return ctx.passwords.find(origin)
+  })
+
+  ipcMain.handle('internal:passwords:reveal', (event, id) => {
+    requireInternal(event)
+    return ctx.passwords.reveal(id)
+  })
+
+  ipcMain.handle('internal:passwords:save', (event, entry) => {
+    requireInternal(event)
+    return ctx.passwords.save(entry || {})
+  })
+
+  ipcMain.handle('internal:passwords:remove', (event, id) => {
+    requireInternal(event)
+    return ctx.passwords.remove(id)
+  })
+
+  ipcMain.handle('internal:passwords:clear', (event) => {
+    requireInternal(event)
+    return ctx.passwords.clear()
+  })
+
+  /* -------------------------- site izinleri -------------------------- */
+
+  ipcMain.handle('internal:permissions:list', (event) => {
+    requireInternal(event)
+    return ctx.permissions.list()
+  })
+
+  ipcMain.handle('internal:permissions:set', (event, arg) => {
+    requireInternal(event)
+    return ctx.permissions.set(arg && arg.origin, arg && arg.type, arg && arg.value)
+  })
+
+  ipcMain.handle('internal:permissions:remove', (event, arg) => {
+    requireInternal(event)
+    return ctx.permissions.remove(arg && arg.origin, arg && arg.type)
+  })
+
+  ipcMain.handle('internal:permissions:clear', (event) => {
+    requireInternal(event)
+    return ctx.permissions.clear()
+  })
+
+  /* ----------------------- oturumlar / çalışma alanı ------------------ */
+
+  ipcMain.handle('internal:sessions:list', (event) => {
+    requireInternal(event)
+    return ctx.sessions.list()
+  })
+
+  ipcMain.handle('internal:sessions:save', (event, name) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    return ctx.sessions.save(
+      typeof name === 'string' && name.trim() ? name.trim() : 'Oturum',
+      { tabs: win.sessionTabsPayload(), groups: win.sessionGroupsPayload() },
+      { workspace: false }
+    )
+  })
+
+  ipcMain.handle('internal:sessions:open', async (event, id) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win || typeof win.openSavedSession !== 'function') throw new Error('Pencere bulunamadı')
+    const ok = await win.openSavedSession(id)
+    if (!ok) throw new Error('Oturum açılamadı')
+    return ok
+  })
+
+  ipcMain.handle('internal:sessions:rename', (event, arg) => {
+    requireInternal(event)
+    return ctx.sessions.rename(arg && arg.id, arg && arg.name)
+  })
+
+  ipcMain.handle('internal:sessions:remove', (event, id) => {
+    requireInternal(event)
+    return ctx.sessions.remove(id)
+  })
+
+  ipcMain.handle('internal:sessions:export', (event, id) => {
+    requireInternal(event)
+    const text = ctx.sessions.export(id)
+    return text
+      ? { ok: true, text, error: null }
+      : { ok: false, text: '', error: 'Oturum bulunamadı' }
+  })
+
+  ipcMain.handle('internal:sessions:import', (event, text) => {
+    requireInternal(event)
+    return ctx.sessions.import(text)
+  })
+
+  /* ------------------------------- çeviri ---------------------------- */
+
+  ipcMain.handle('internal:translate:languages', (event) => {
+    requireInternal(event)
+    return ctx.translator.languages()
+  })
+
+  ipcMain.handle('internal:translate:detect', (event, text) => {
+    requireInternal(event)
+    return ctx.translator.detect(text)
+  })
+
+  ipcMain.handle('internal:translate:translate', async (event, arg) => {
+    requireInternal(event)
+    return ctx.translator.translate(arg && arg.text, arg && arg.target)
+  })
+
+  ipcMain.handle('internal:history:list', (event, query) => {
+    requireInternal(event)
+    const list = ctx.store.get('history', [])
+    const q = String(query || '').trim().toLowerCase()
+    const filtered = q
+      ? list.filter((h) => (h.title || '').toLowerCase().includes(q) || h.url.toLowerCase().includes(q))
+      : list
+    return filtered.slice(0, 800)
+  })
+
+  ipcMain.handle('internal:history:remove', (event, id) => {
+    requireInternal(event)
+    const list = ctx.store.get('history', []).filter((h) => h.id !== id)
+    ctx.store.set('history', list)
+    ctx.refreshChrome()
+    return true
+  })
+
+  ipcMain.handle('internal:history:remove-url', (event, url) => {
+    requireInternal(event)
+    const list = ctx.store.get('history', []).filter((h) => h.url !== url)
+    ctx.store.set('history', list)
+    ctx.refreshChrome()
+    return true
+  })
+
+  ipcMain.handle('internal:history:clear', (event) => {
+    requireInternal(event)
+    ctx.store.set('history', [])
+    ctx.refreshChrome()
+    return true
+  })
+
+  ipcMain.handle('internal:bookmarks:list', (event) => {
+    requireInternal(event)
+    return ctx.store.get('bookmarks', [])
+  })
+
+  ipcMain.handle('internal:bookmarks:add', (event, arg) => {
+    requireInternal(event)
+    const list = ctx.store.get('bookmarks', [])
+    const url = String(arg && arg.url ? arg.url : '')
+    if (!url) return list
+    if (list.some((b) => b.url === url)) return list
+    list.unshift({ id: crypto.randomUUID(), url, title: arg.title || prettyURL(url), time: Date.now() })
+    ctx.store.set('bookmarks', list)
+    ctx.refreshChrome()
+    return list
+  })
+
+  ipcMain.handle('internal:bookmarks:update', (event, arg) => {
+    requireInternal(event)
+    const list = ctx.store.get('bookmarks', [])
+    const item = list.find((b) => b.id === arg.id)
+    if (item && typeof arg.title === 'string') item.title = arg.title
+    ctx.store.set('bookmarks', list)
+    ctx.refreshChrome()
+    return list
+  })
+
+  ipcMain.handle('internal:bookmarks:remove', (event, id) => {
+    requireInternal(event)
+    const list = ctx.store.get('bookmarks', []).filter((b) => b.id !== id)
+    ctx.store.set('bookmarks', list)
+    ctx.refreshChrome()
+    return list
+  })
+
+  ipcMain.handle('internal:downloads:list', (event) => {
+    requireInternal(event)
+    return ctx.downloads.list()
+  })
+
+  ipcMain.handle('internal:downloads:action', async (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { action, id } = arg || {}
+    switch (action) {
+      case 'archive': {
+        const rec = ctx.downloads.get(id)
+        if (rec && rec.path) {
+          try {
+            const info = ctx.archives.addRecent(rec.path)
+            if (win) win.openArchive(info.path)
+          } catch (err) {
+            if (win) win.toast('Arşiv açılamadı: ' + err.message)
+          }
+        } else if (win) {
+          win.toast('İndirme dosyası bulunamadı')
+        }
+        break
+      }
+      case 'open': await ctx.downloads.open(id); break
+      case 'show': ctx.downloads.showInFolder(id); break
+      case 'pause': ctx.downloads.pause(id); break
+      case 'resume': ctx.downloads.resume(id); break
+      case 'cancel': ctx.downloads.cancel(id); break
+      case 'remove': ctx.downloads.remove(id); break
+      case 'clear': ctx.downloads.clear(); break
+      case 'folder': await ctx.downloads.openFolder(); break
+    }
+    return ctx.downloads.list()
+  })
+
+  /* ----------------------------- arşivler ---------------------------- */
+
+  ipcMain.handle('internal:archives:list', (event) => {
+    requireInternal(event)
+    return ctx.archives.list()
+  })
+
+  ipcMain.handle('internal:archives:open', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const result = await ctx.archives.open(win ? win.base : null)
+    if (result.ok && win) win.openArchive(result.info.path)
+    return result
+  })
+
+  ipcMain.handle('internal:archives:inspect', async (event, filePath) => {
+    requireInternal(event)
+    return ctx.archives.inspect(filePath)
+  })
+
+  ipcMain.handle('internal:archives:read', async (event, arg) => {
+    requireInternal(event)
+    return ctx.archives.read(arg && arg.path, arg && arg.entry)
+  })
+
+  ipcMain.handle('internal:archives:extract', async (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return ctx.archives.extract(arg && arg.path, arg && arg.entries, win ? win.base : null)
+  })
+
+  ipcMain.handle('internal:archives:reveal', (event, filePath) => {
+    requireInternal(event)
+    return ctx.archives.reveal(filePath)
+  })
+
+  ipcMain.handle('internal:archives:remove', (event, filePath) => {
+    requireInternal(event)
+    return ctx.archives.remove(filePath)
+  })
+
+  ipcMain.handle('internal:archives:clear', (event) => {
+    requireInternal(event)
+    return ctx.archives.clear()
+  })
+
+  /* ----------------------- "Birlikte aç" dosyaları ---------------------- */
+
+  ipcMain.handle('internal:file:info', (event, filePath) => {
+    requireInternal(event)
+    const resolved = path.resolve(String(filePath || ''))
+    if (!fs.existsSync(resolved)) return { error: 'Dosya bulunamadı', path: resolved }
+    try {
+      const stat = fs.statSync(resolved)
+      return {
+        path: resolved,
+        name: path.basename(resolved),
+        ext: path.extname(resolved).slice(1).toLowerCase(),
+        size: stat.size,
+        modified: stat.mtimeMs
+      }
+    } catch (err) {
+      return { error: err.message || String(err), path: resolved }
+    }
+  })
+
+  ipcMain.handle('internal:file:show', (event, filePath) => {
+    requireInternal(event)
+    shell.showItemInFolder(path.resolve(String(filePath || '')))
+    return { ok: true }
+  })
+
+  ipcMain.handle('internal:file:system', async (event, filePath) => {
+    requireInternal(event)
+    const resolved = path.resolve(String(filePath || ''))
+    if (/\.exe$/i.test(resolved)) return { error: 'Yürütülebilir dosyalar Nexora tarafından çalıştırılmaz' }
+    const err = await shell.openPath(resolved)
+    return err ? { error: err } : { ok: true }
+  })
+
+  ipcMain.handle('internal:extensions:list', (event) => {
+    requireInternal(event)
+    return ctx.extensions.list()
+  })
+
+  ipcMain.handle('internal:extensions:catalog', (event) => {
+    requireInternal(event)
+    return ctx.extensions.catalog()
+  })
+
+  ipcMain.handle('internal:extensions:install-store', async (event, id) => {
+    requireInternal(event)
+    const result = await ctx.extensions.installStore(id)
+    ctx.broadcastInternal('internal:extensions', result.items)
+    ctx.broadcastInternal('internal:extensions-catalog', result.catalog)
+    return result
+  })
+
+  ipcMain.handle('internal:extensions:remove-store', async (event, id) => {
+    requireInternal(event)
+    const result = await ctx.extensions.removeStore(id)
+    ctx.broadcastInternal('internal:extensions', result.items)
+    ctx.broadcastInternal('internal:extensions-catalog', result.catalog)
+    return result
+  })
+
+  ipcMain.handle('internal:extensions:add', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const result = await ctx.extensions.add(win ? win.base : null)
+    if (result.ok || result.error) ctx.broadcastInternal('internal:extensions', ctx.extensions.list())
+    return result
+  })
+
+  ipcMain.handle('internal:extensions:remove', async (event, id) => {
+    requireInternal(event)
+    const items = await ctx.extensions.remove(id)
+    ctx.broadcastInternal('internal:extensions', items)
+    return items
+  })
+
+  ipcMain.handle('internal:extensions:reload', async (event, id) => {
+    requireInternal(event)
+    const items = await ctx.extensions.reload(id)
+    ctx.broadcastInternal('internal:extensions', items)
+    return items
+  })
+
+  ipcMain.handle('internal:extensions:toggle', async (event, arg) => {
+    requireInternal(event)
+    const items = await ctx.extensions.setEnabled(arg && arg.id, !!(arg && arg.enabled))
+    ctx.broadcastInternal('internal:extensions', items)
+    return items
+  })
+
+  ipcMain.handle('internal:extensions:reveal', (event, id) => {
+    requireInternal(event)
+    return ctx.extensions.reveal(id)
+  })
+
+  ipcMain.handle('internal:extensions:install-file', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'CRX veya ZIP eklenti dosyası seç',
+      properties: ['openFile'],
+      filters: [{ name: 'CRX/ZIP eklenti', extensions: ['crx', 'zip'] }]
+    })
+    if (canceled || !filePaths.length) return { ok: false, cancelled: true, error: null }
+    const result = await ctx.extensions.installFromFile(filePaths[0])
+    ctx.broadcastInternal('internal:extensions', ctx.extensions.list())
+    return result
+  })
+
+  ipcMain.handle('internal:extensions:check-updates', async (event) => {
+    requireInternal(event)
+    return ctx.extensions.checkUpdates()
+  })
+
+  ipcMain.handle('internal:extensions:install-update', async (event, id) => {
+    requireInternal(event)
+    const result = await ctx.extensions.installUpdate(id)
+    ctx.broadcastInternal('internal:extensions', ctx.extensions.list())
+    return result
+  })
+
+  ipcMain.handle('internal:ntp', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const incognito = !!(win && win.incognito)
+    const bookmarks = ctx.store.get('bookmarks', [])
+    const key = ctx.store.get('settings').searchEngine
+    const info = engineInfo(key)
+    return {
+      bookmarks: incognito ? [] : bookmarks.slice(0, 8),
+      engine: { key, name: info.name, search: info.search },
+      incognito
+    }
+  })
+
+  ipcMain.handle('internal:open', (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return false
+    const url = typeof arg === 'string' ? arg : arg && arg.url
+    if (!url) return false
+    if (arg && arg.newTab) win.createTab(url)
+    else win.navigateActive(url)
+    return true
+  })
+
+  ipcMain.handle('internal:normalize', (event, text) => {
+    requireInternal(event)
+    return normalizeInput(text, ctx.store.get('settings').searchEngine)
+  })
+
+  ipcMain.handle('internal:clear-data', async (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const sess = win ? win.session : session.defaultSession
+    const opts = arg || {}
+    if (opts.history) {
+      ctx.store.set('history', [])
+      ctx.refreshChrome()
+    }
+    if (opts.cookies) {
+      await sess.clearStorageData({
+        storages: ['cookies', 'localstorage', 'indexdb', 'websql', 'serviceworkers', 'cachestorage', 'shadercache']
+      })
+    }
+    if (opts.cache) {
+      await sess.clearCache()
+      await sess.clearCodeCaches({})
+    }
+    return true
+  })
+
+  ipcMain.handle('internal:shell', async (event, arg) => {
+    requireInternal(event)
+    const { action, target } = arg || {}
+    if (action === 'open-external' && typeof target === 'string') {
+      if (/^(https?|mailto):/i.test(target)) await shell.openExternal(target)
+      return true
+    }
+    if (action === 'open-folder') {
+      await ctx.downloads.openFolder()
+      return true
+    }
+    if (action === 'app-info') {
+      return {
+        name: 'Nexora',
+        version: app.getVersion(),
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        node: process.versions.node,
+        platform: process.platform,
+        arch: process.arch,
+        userData: app.getPath('userData')
+      }
+    }
+    return null
+  })
+
+  ipcMain.handle('internal:pick-json', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'Yer imlerini içe aktar',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile']
+    })
+    if (canceled || !filePaths.length) return null
+    try {
+      const fs = require('node:fs')
+      const data = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'))
+      return data
+    } catch {
+      return null
+    }
+  })
+
+  ipcMain.handle('internal:pick-path', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'Dosya seç',
+      properties: ['openFile']
+    })
+    return canceled || !filePaths.length ? null : filePaths[0]
+  })
+
+  ipcMain.handle('internal:pick-folder', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'Klasör seç',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    return canceled || !filePaths.length ? null : filePaths[0]
+  })
+
+  /* ------------------------- reklam engelleyici ------------------------ */
+
+  ipcMain.handle('internal:adblock:status', (event) => {
+    requireInternal(event)
+    return ctx.adblock.status()
+  })
+
+  ipcMain.handle('internal:adblock:set', (event, value) => {
+    requireInternal(event)
+    return ctx.adblock.setEnabled(value)
+  })
+
+  ipcMain.handle('internal:adblock:add-allow', (event, domain) => {
+    requireInternal(event)
+    return ctx.adblock.addAllow(domain)
+  })
+
+  ipcMain.handle('internal:adblock:remove-allow', (event, domain) => {
+    requireInternal(event)
+    return ctx.adblock.removeAllow(domain)
+  })
+
+  ipcMain.handle('internal:adblock:add-filter', (event, rule) => {
+    requireInternal(event)
+    return ctx.adblock.addFilter(rule)
+  })
+
+  ipcMain.handle('internal:adblock:remove-filter', (event, rule) => {
+    requireInternal(event)
+    return ctx.adblock.removeFilter(rule)
+  })
+
+  ipcMain.handle('internal:adblock:reset', (event) => {
+    requireInternal(event)
+    return ctx.adblock.resetStats()
+  })
+
+  ipcMain.handle('internal:adblock:test', (event, url) => {
+    requireInternal(event)
+    return ctx.adblock.test(url)
+  })
+
+  /* ---------------------------- AI asistanı --------------------------- */
+
+  ipcMain.handle('internal:ai:status', (event) => {
+    requireInternal(event)
+    return ctx.ai.status()
+  })
+
+  ipcMain.handle('internal:ai:configure', (event, patch) => {
+    requireInternal(event)
+    const map = {
+      enabled: 'aiEnabled',
+      provider: 'aiProvider',
+      endpoint: 'aiEndpoint',
+      key: 'aiKey',
+      model: 'aiModel'
+    }
+    const settings = {}
+    for (const [key, value] of Object.entries(patch || {})) {
+      if (Object.prototype.hasOwnProperty.call(map, key)) settings[map[key]] = value
+      else settings[key] = value
+    }
+    return ctx.ai.configure(settings)
+  })
+
+  ipcMain.handle('internal:ai:page', async (event) => {
+    requireInternal(event)
+    return ctx.ai.page(winFor(event))
+  })
+
+  ipcMain.handle('internal:ai:ask', async (event, arg) => {
+    requireInternal(event)
+    return ctx.ai.ask(arg, winFor(event))
+  })
+
+  ipcMain.handle('internal:ai:clear', (event) => {
+    requireInternal(event)
+    return ctx.ai.clear()
+  })
+
+  /* ------------------------ bulut senkronizasyonu ---------------------- */
+
+  ipcMain.handle('internal:sync:status', (event) => {
+    requireInternal(event)
+    return ctx.sync.status()
+  })
+
+  ipcMain.handle('internal:sync:configure', (event, patch) => {
+    requireInternal(event)
+    const map = {
+      enabled: 'syncEnabled',
+      provider: 'syncProvider',
+      folder: 'syncFolder',
+      url: 'syncUrl',
+      user: 'syncUser',
+      pass: 'syncPass',
+      auto: 'syncAuto',
+      interval: 'syncInterval'
+    }
+    const settings = {}
+    for (const [key, value] of Object.entries(patch || {})) {
+      if (Object.prototype.hasOwnProperty.call(map, key)) settings[map[key]] = value
+      else settings[key] = value
+    }
+    return ctx.sync.configure(settings)
+  })
+
+  ipcMain.handle('internal:sync:run', async (event) => {
+    requireInternal(event)
+    return ctx.sync.run()
+  })
+
+  ipcMain.handle('internal:sync:pick-folder', async (event) => {
+    requireInternal(event)
+    return ctx.sync.pickFolder()
+  })
+
+  ipcMain.handle('internal:sync:export', async (event) => {
+    requireInternal(event)
+    return ctx.sync.exportBackup()
+  })
+
+  ipcMain.handle('internal:sync:import', async (event) => {
+    requireInternal(event)
+    return ctx.sync.importBackup()
+  })
+
+  ipcMain.handle('internal:sync:conflicts', (event) => {
+    requireInternal(event)
+    return ctx.sync.conflicts()
+  })
+
+  ipcMain.handle('internal:sync:resolve', (event, arg) => {
+    requireInternal(event)
+    return ctx.sync.resolve(arg && arg.id, arg && arg.choice)
+  })
+
+  ipcMain.handle('internal:sync:export-encrypted', (event, password) => {
+    requireInternal(event)
+    return ctx.sync.exportEncrypted(password)
+  })
+
+  ipcMain.handle('internal:sync:import-encrypted', (event, password) => {
+    requireInternal(event)
+    return ctx.sync.importEncrypted(password)
+  })
+
+  /* ----------------------------- PWA uygulamaları --------------------- */
+
+  ipcMain.handle('internal:pwa:list', (event) => {
+    requireInternal(event)
+    return ctx.pwa.list()
+  })
+
+  ipcMain.handle('internal:pwa:install', async (event, url) => {
+    requireInternal(event)
+    return ctx.pwa.install(url)
+  })
+
+  ipcMain.handle('internal:pwa:remove', (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.remove(id)
+  })
+
+  ipcMain.handle('internal:pwa:launch', (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.launch(id)
+  })
+
+  ipcMain.handle('internal:pwa:check-updates', async (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.checkUpdates(id)
+  })
+
+  ipcMain.handle('internal:pwa:apply-update', async (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.applyUpdate(id)
+  })
+
+  ipcMain.handle('internal:pwa:precache', async (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.precache(id)
+  })
+
+  ipcMain.handle('internal:pwa:cache-status', (event, id) => {
+    requireInternal(event)
+    return ctx.pwa.cacheStatus(id)
+  })
+
+  /* ---------------------- web otomatik doldurma ----------------------- */
+
+  ipcMain.handle('web:credentials:find', (event, requestedOrigin) => {
+    const origin = httpOrigin(requestedOrigin)
+    const sender = senderOrigin(event)
+    if (!origin || !sender || origin !== sender) return []
+    if (ctx.store.get('settings').passwordManager === false) return []
+    if (!ctx.passwords || !ctx.passwords.available()) return []
+    try {
+      return ctx.passwords.find(origin)
+        .slice(0, 3)
+        .map((row) => {
+          const record = ctx.passwords.get(row.id, origin)
+          return record && typeof record.password === 'string'
+            ? { id: row.id, username: row.username, password: record.password }
+            : null
+        })
+        .filter(Boolean)
+    } catch {
+      return []
+    }
+  })
+
+  ipcMain.handle('web:credentials:save', (event, arg) => {
+    const origin = senderOrigin(event)
+    if (!origin || ctx.store.get('settings').passwordManager === false) {
+      return { ok: false, error: 'Şifre kaydedilemedi' }
+    }
+    const input = arg && typeof arg === 'object' ? arg : {}
+    const password = typeof input.password === 'string' ? input.password : ''
+    const username = typeof input.username === 'string' ? input.username.slice(0, 200) : ''
+    if (!password) return { ok: false, error: 'Şifre gerekli' }
+    try {
+      return ctx.passwords.save({ origin, username, password })
+    } catch {
+      return { ok: false, error: 'Şifre kaydedilemedi' }
+    }
+  })
+
+  /* -------------------------- geliştirici araçları -------------------- */
+
+  ipcMain.handle('internal:devtools:logs', (event) => {
+    requireInternal(event)
+    return ctx.devtools.list()
+  })
+
+  ipcMain.handle('internal:devtools:clear', (event) => {
+    requireInternal(event)
+    return ctx.devtools.clear()
+  })
+
+  ipcMain.handle('internal:devtools:open', (event) => {
+    requireInternal(event)
+    return ctx.devtools.open(winFor(event))
+  })
+
+  ipcMain.handle('internal:devtools:clear-cache', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return ctx.devtools.clearCache(win ? win.session : session.defaultSession)
+  })
+
+  ipcMain.handle('internal:devtools:gpu', async (event) => {
+    requireInternal(event)
+    return ctx.devtools.gpu(winFor(event))
+  })
+
+  /* ------------------------- süreçler ve güvenlik --------------------- */
+
+  ipcMain.handle('internal:processes:list', (event) => {
+    requireInternal(event)
+    return ctx.processList()
+  })
+
+  ipcMain.handle('internal:processes:security', (event) => {
+    requireInternal(event)
+    return ctx.securityStatus()
+  })
+
+  ipcMain.handle('internal:processes:reload', (event, id) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const tab = win && win.tabs.get(Number(id))
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return false
+    try { tab.wc.reload() } catch { return false }
+    return true
+  })
+}
+
+module.exports = { registerIpc }

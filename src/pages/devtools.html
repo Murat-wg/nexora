@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: blob: nexora: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Geliştirici araçları</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="devtools.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container wide">
+      <div class="page-head">
+        <div>
+          <h2>Geliştirici araçları</h2>
+          <p>Aktif sekmenin DevTools'unu açın, önbelleği temizleyin ve konsol olaylarını izleyin.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Hızlı işlemler</h3>
+            <p>Geliştirici araçları ve tarayıcı durumu için kısayollar.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="action-grid">
+            <button class="btn" id="openDevtoolsBtn" type="button">DevTools'u aç</button>
+            <button class="btn danger" id="clearCacheBtn" type="button">Önbelleği temizle</button>
+            <button class="btn" id="gpuBtn" type="button">WebGPU/WebGL durumunu kontrol et</button>
+          </div>
+          <div id="gpuResult" class="gpu-result" hidden></div>
+        </div>
+      </div>
+
+      <div class="section-title">Konsol</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Konsol logları</h3>
+            <p id="logCount">Yükleniyor…</p>
+          </div>
+          <div class="log-actions">
+            <div class="segmented" id="levelFilter">
+              <button type="button" data-level="all" class="on">Tümü</button>
+              <button type="button" data-level="error">Hata</button>
+              <button type="button" data-level="warning">Uyarı</button>
+              <button type="button" data-level="info">Bilgi</button>
+            </div>
+            <button class="btn danger" id="clearLogsBtn" type="button">Temizle</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table class="log-table">
+              <thead>
+                <tr>
+                  <th>Zaman</th>
+                  <th>Seviye</th>
+                  <th>Mesaj</th>
+                  <th>Kaynak URL</th>
+                </tr>
+              </thead>
+              <tbody id="logBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="devtools.js"></script>
+  </body>
+</html>

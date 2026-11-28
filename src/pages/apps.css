@@ -1,0 +1,137 @@
+/* PWA uygulamaları sayfasına özel düzen. */
+
+.install-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.install-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.app-grid .empty {
+  grid-column: 1 / -1;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.app-card:hover {
+  border-color: var(--border-strong);
+  background: var(--card-hover);
+}
+
+.app-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.app-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 11px;
+  background: var(--hover);
+  color: var(--muted);
+  overflow: hidden;
+}
+
+.app-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.app-icon img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.app-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-url {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-meta {
+  grid-template-columns: 68px 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.theme-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.app-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.app-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.apps-note {
+  margin-top: 18px;
+}
+
+@media (max-width: 640px) {
+  .install-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .install-row .input {
+    width: 100%;
+  }
+}

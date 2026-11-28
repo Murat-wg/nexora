@@ -1,0 +1,68 @@
+/* Bulut senkronizasyonu sayfasına özel düzen. */
+
+.field {
+  margin-bottom: 14px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.field-row.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field-row.two .field {
+  margin-bottom: 0;
+}
+
+.grow-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.save-row {
+  margin: 16px 0 0;
+}
+
+.hint-inline {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sync-error {
+  margin: 12px 0 0;
+}
+
+.sync-actions {
+  margin-bottom: 0;
+}
+
+.privacy-note {
+  margin-top: 18px;
+}
+
+@media (max-width: 640px) {
+  .field-row.two {
+    grid-template-columns: 1fr;
+  }
+
+  .grow-input {
+    min-width: 0;
+    width: 100%;
+  }
+}

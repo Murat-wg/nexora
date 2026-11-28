@@ -1,0 +1,134 @@
+name: Nexora CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Statik denetimler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci --ignore-scripts
+
+      - name: IPC kanal paritesi
+        run: node scripts/check-parity.js
+
+      - name: JS sözdizimi denetimi
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const { execFileSync } = require('node:child_process')
+
+          const files = []
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name)
+              if (entry.isDirectory()) walk(full)
+              else if (entry.isFile() && full.endsWith('.js')) files.push(full)
+            }
+          }
+          for (const root of ['src', 'scripts']) {
+            if (fs.existsSync(root)) walk(root)
+          }
+          for (const file of files) {
+            execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' })
+          }
+          console.log(`${files.length} JS dosyası sözdizimi açısından geçerli`)
+          NODE
+
+  windows-regression:
+    name: Windows regresyon ve profil
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Dağıtım paketini oluştur
+        run: npm run dist
+
+      - name: Sessiz kurulum duman testi
+        run: npm run dist:smoke
+
+      - name: CDP duman testi
+        run: npm run dist:smoke:cdp
+
+      - name: Performans profili
+        run: npm run perf:profile
+        env:
+          NEXORA_PERF_TABS: '20'
+          NEXORA_PERF_SECONDS: '10'
+
+      - name: Çıktıları yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-windows-artifacts
+          path: |
+            dist/*.exe
+            artifacts/performance/**
+            artifacts/cdp/**
+            artifacts/logs/**
+          if-no-files-found: warn
+
+  installer-contract:
+    name: Yükleyici sözleşmesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Paket ve kaldırma sözleşmesini denetle
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const fs = require('node:fs')
+
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+          const build = pkg.build || {}
+          const nsis = build.nsis || {}
+
+          assert.ok(
+            !Object.prototype.hasOwnProperty.call(build, 'fileAssociations'),
+            'build.fileAssociations tanımlanmamalı'
+          )
+          assert.equal(nsis.perMachine, false, 'nsis.perMachine false olmalı')
+          assert.equal(nsis.oneClick, false, 'nsis.oneClick false olmalı')
+          assert.ok(nsis.include, 'nsis.include belirtilmeli')
+
+          const cleanup = fs.readFileSync(nsis.include, 'utf8')
+          const macro = /!macro customUnInstall([\s\S]*?)!macroend/.exec(cleanup)
+          assert.ok(macro, 'customUnInstall makrosu bulunamadı')
+          assert.match(macro[1], /\bHKCU\b/, 'kaldırma HKCU kayıtlarını temizlemeli')
+          assert.match(macro[1], /\bHKLM\b/, 'kaldırma HKLM kayıtlarını temizlemeli')
+          assert.match(cleanup, /DeleteReg(?:Key|Value)/, 'kaldırma kayıt silme komutu içermeli')
+
+          console.log('Yükleyici sözleşmesi geçti')
+          NODE

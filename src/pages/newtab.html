@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Yeni sekme</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="newtab.css" />
+  </head>
+  <body class="ntp">
+    <div class="sky" aria-hidden="true">
+      <span class="blob b1"></span>
+      <span class="blob b2"></span>
+      <span class="blob b3"></span>
+      <span class="grid-noise"></span>
+    </div>
+
+    <main class="ntp-wrap">
+      <div class="ntp-brand" id="brand"></div>
+
+      <div class="ntp-private" id="privateNote" hidden>
+        <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2.2 8s2.2-4 5.8-4 5.8 4 5.8 4-2.2 4-5.8 4S2.2 8 2.2 8z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="8" r="1.7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 13L13 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>Gizli pencere — geçmiş, çerezler ve site verileri bu pencere kapatılınca silinir.</span>
+      </div>
+
+      <section class="hero">
+        <div class="clock" id="clock">--:--</div>
+        <div class="date" id="date"></div>
+      </section>
+
+      <form class="searchbox" id="searchForm" autocomplete="off">
+        <span class="search-icon" id="searchIcon"></span>
+        <input id="q" type="text" placeholder="Nexora'da ara veya bir adres yaz" spellcheck="false" autofocus />
+        <span class="engine" id="engine">Google</span>
+      </form>
+
+      <section class="bookmark-strip" id="bookmarks"></section>
+    </main>
+
+    <footer class="ntp-foot">
+      <span class="foot-brand">Nexora</span>
+      <nav>
+        <a href="nexora://bookmarks">Yer imleri</a>
+        <a href="nexora://history">Geçmiş</a>
+        <a href="nexora://downloads">İndirmeler</a>
+        <a href="nexora://settings">Ayarlar</a>
+      </nav>
+    </footer>
+
+    <script src="shared/pages.js"></script>
+    <script src="newtab.js"></script>
+  </body>
+</html>

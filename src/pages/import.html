@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>İçe aktarma</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">İçe aktarma</h2>
+          <p id="pageDesc">Tarayıcı verilerini bir dosyadan veya başka bir tarayıcıdan içe aktar.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Tarayıcı ve profil</h3>
+            <p>Chrome veya Edge profillerini algılayın; içe aktarma seçili tarayıcıya uygulanır.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="toolbar" style="margin-bottom:12px">
+            <div class="segmented" id="providerSeg" role="group" aria-label="Tarayıcı">
+              <button type="button" data-provider="chrome" class="on">Chrome</button>
+              <button type="button" data-provider="edge">Edge</button>
+            </div>
+            <button class="btn" id="detectBtn" type="button">Profilleri algıla</button>
+          </div>
+          <label class="row-sub" for="profileSelect">Algılanan profiller</label>
+          <select class="select" id="profileSelect" data-no-i18n style="width:100%;max-width:420px;margin-top:6px">
+            <option value="">Varsayılan profil</option>
+          </select>
+          <p class="hint" id="profileHint" data-no-i18n></p>
+        </div>
+      </div>
+
+      <div class="section-title">Veriler</div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Yer imleri</h3>
+            <p>Seçili tarayıcının yer imlerini Nexora'ya kopyalar.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="toolbar" style="margin-bottom:0">
+            <button class="btn primary" id="bookmarksBtn" type="button">Yer imlerini içe aktar</button>
+            <span class="row-meta" id="bookmarksCount" data-no-i18n></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Geçmiş</h3>
+            <p>Ziyaret edilen adresleri geçmişe ekler.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="toolbar" style="margin-bottom:0">
+            <button class="btn primary" id="historyBtn" type="button">Geçmişi içe aktar</button>
+            <span class="row-meta" id="historyCount" data-no-i18n></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Oturumlar</h3>
+            <p>Açık sekmeleri bulur ve isterseniz yer imlerine ekler.</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="toolbar" style="margin-bottom:12px">
+            <button class="btn primary" id="sessionsBtn" type="button">Oturumları algıla</button>
+            <span class="row-meta" id="sessionsCount" data-no-i18n></span>
+          </div>
+          <div id="sessionPreview" data-no-i18n></div>
+          <div class="toolbar" style="margin:12px 0 0">
+            <button class="btn" id="applySessionsBtn" type="button" disabled>Yer imlerine ekle</button>
+            <span class="row-meta" id="applyCount" data-no-i18n></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="import.js"></script>
+  </body>
+</html>
