@@ -32,8 +32,11 @@ jobs:
       - name: Kritik güvenlik denetimi
         run: node scripts/test-security.js
 
+      - name: Kritik bağımlılık açığı denetimi
+        run: npm run test:audit
+
       - name: Eklenti güncelleme denetimi
-        run: node scripts/test-extensions.js
+        run: node scripts/test-extension-update.js
 
       - name: JS sözdizimi denetimi
         run: |

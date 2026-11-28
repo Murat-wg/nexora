@@ -644,6 +644,16 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   saptanırsa arka planda güncelleme denetimi yapılmaz.
 - **İmza:** Inno Setup çıktısı imzasız üretilir; imzalı dağıtım için NSIS
   artifact'i kullanılır.
+- **Bağımlılık denetimi:** `npm audit` şu an 6 yüksek önem uyarısı veriyor;
+  critical `tar` açığı ve derleme araç zincirindeki diğer yüksek açıklar hedefli
+  `overrides` ile kapatıldı. Kalanların dördü electron-builder 25'in
+  `app-builder-lib` zinciri (AppImage arama yolu; Windows NSIS/portable
+  hedeflerinde kullanılmaz), ikisi
+  Electron 33'ün kendi sürümü ve `extract-zip` geçişli bağımlılığıdır.
+  `npm audit fix --force` electron-builder 26 ve Electron 45 ister; Electron 33
+  ve `BaseWindow` + `WebContentsView` gereksinimi korunduğu için uygulanmaz. Bu
+  paketler yalnızca derleme/geliştirme sırasında bulunur, dağıtılan uygulamaya
+  girmez.
 
 ## Teknik notlar
 

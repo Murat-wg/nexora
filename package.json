@@ -23,6 +23,7 @@
     "test:parity": "node scripts/check-parity.js",
     "test:security": "node scripts/test-security.js",
     "test:extensions": "node scripts/test-extension-update.js",
+    "test:audit": "npm audit --audit-level=critical",
     "perf:profile": "node scripts/profile-performance.js",
     "dist:signed": "node scripts/signed-build.js",
     "cert:dev": "node scripts/make-dev-cert.js",
@@ -33,6 +34,15 @@
   "devDependencies": {
     "electron": "^33.4.11",
     "electron-builder": "^25.1.8"
+  },
+  "overrides": {
+    "builder-util-runtime": "9.7.1",
+    "tar": "7.5.24",
+    "node-gyp": "13.1.0",
+    "minimatch": "11.0.9",
+    "config-file-ts": {
+      "glob": "14.0.6"
+    }
   },
   "build": {
     "appId": "com.nexora.browser",
