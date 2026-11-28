@@ -16,6 +16,8 @@
     "dist:dir": "electron-builder --win --dir",
     "dist:publish": "electron-builder --win --publish never && node scripts/prepare-feed.js && node scripts/publish-feed.js",
     "dist:smoke": "node scripts/smoke-install.js",
+    "dist:inno": "node scripts/build-inno.js",
+    "test:inno": "node scripts/smoke-inno.js",
     "dist:smoke:cdp": "node scripts/smoke-cdp.js",
     "test:cdp": "node scripts/smoke-cdp.js",
     "test:parity": "node scripts/check-parity.js",

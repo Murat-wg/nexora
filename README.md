@@ -341,6 +341,7 @@ npm run dist
 | Dosya | Açıklama |
 | --- | --- |
 | `Nexora Setup 1.3.0.exe` | NSIS kurulum dosyası (kullanıcı başına kurulum) |
+| `NexoraSetup-1.3.0.exe` | Inno Setup kurulum dosyası (Türkçe sihirbaz) |
 | `Nexora 1.3.0.exe` | Taşınabilir sürüm |
 | `latest.yml` | Otomatik güncelleme sürüm bildirimi |
 | `Nexora Setup 1.3.0.exe.blockmap` | Artımlı güncelleme haritası |
@@ -372,6 +373,32 @@ npm run dist:smoke
 Test, Setup dosyasını geçici bir klasöre `/S` ile kurar, sürümü doğrular,
 sessiz kaldırıcıyı çalıştırır ve temizliği kontrol eder. Gerçek bir kurulum
 varsa kaldırıcı kaydını ezmemek için çalışmayı reddeder.
+
+### Inno Setup ile kurulum
+
+Inno Setup 6/7 kuruluysa ikinci bir kurulum dosyası üretilebilir:
+
+```powershell
+npm run dist:inno        # gerekirse dist:dir + ISCC derlemesi
+npm run test:inno        # sessiz kurulum/kaldırma duman testi
+```
+
+Çıktı: `dist\NexoraSetup-1.3.0.exe` (Türkçe sihirbaz, kullanıcı başına kurulum).
+ISCC.exe özel bir dizindeyse `$env:INNO_SETUP_ISCC = "C:\...\ISCC.exe"`
+değişkeniyle yol verilebilir.
+
+Sessiz kurulum ve kaldırma:
+
+```powershell
+.\dist\NexoraSetup-1.3.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=C:\Nexora
+.\C:\Nexora\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+```
+
+Kurulum varsayılan dosya ilişkilendirmelerini değiştirmez; kaldırma yalnızca
+`OpenWithProgids` altındaki Nexora kayıtlarını temizler ve `%APPDATA%\Nexora`
+içindeki kullanıcı verisine dokunmaz. NSIS artifact'leri ve
+`electron-updater` feed'i değişmediği için otomatik güncelleme hattı aynen
+çalışır; Inno Setup çıktısı bağımsız bir kurulum seçeneğidir.
 
 ### Kod imzalama
 
