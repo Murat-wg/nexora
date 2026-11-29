@@ -1,10 +1,19 @@
 # Nexora
 
 Blink (Chromium) motoru üzerinde çalışan, sıfırdan yazılmış bir Windows web tarayıcısı.
-Nexora; Edge / Chrome / Firefox seviyesinde bir günlük tarayıcı deneyimi hedefler:
-özel arayüz (frameless), sekmeler, renkli sekme grupları, adres çubuğu önerileri,
-yer imleri, geçmiş, indirmeler, gizli pencereler, sayfa içi arama ve
-karanlık/aydınlık tema.
+Nexora, **Chrome’un kopyası olmak için değil**; Türkçe konuşan, yerel dosya ve oturum
+iş akışına alışkın, telemetri istemeyen kullanıcı için daha iyi bir günlük tarayıcı
+olmak için tasarlandı. Özel arayüz (frameless), sekmeler, renkli sekme grupları,
+adres çubuğu önerileri, yer imleri, geçmiş, indirmeler, gizli pencereler, sayfa içi
+arama ve karanlık/aydınlık tema gibi temel günlük deneyim eksiksizdir; fark motorda
+değil, kullanıcının iş akışındadır.
+
+## Konumlandırma
+
+Hedef kitle, saniyeler içinde geri kurulan çok pencereli bir oturum, yerel
+PDF/Office/arşiv dosyalarının güvenli açılışı, hesap gerektirmeyen klasör/WebDAV
+senkronizasyonu ve varsayılan kapalı telemetri isteyen Windows kullanıcısıdır.
+Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md).
 
 ## Teknoloji
 

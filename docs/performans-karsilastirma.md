@@ -40,6 +40,7 @@ Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici 
 - Sekme başına en düşük renderer belleği: **Microsoft Edge** (61.41 MiB).
 - Sabit yükte en düşük CPU: **Nexora (paketli)** (3% tek çekirdek).
 - Nexora, aynı Blink motorunu kullandığı için saf sayfa işleme performansı benzerdir; farklar kabuk, arayüz ve arka plan servislerinden kaynaklanır.
+- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; bellek farkı iyileştirme alanı olarak açıkça durur.
 - Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.
 - Bu makinede bulunamayan tarayıcı: Google Chrome.
 
@@ -50,4 +51,4 @@ Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici 
 - Gerçek günlük kullanımda eklentiler, senkronizasyon, uzantı servisleri, GPU sürücüsü ve ağ koşulları sonuçları değiştirir.
 - Ölçüm sırasında arka plan güncellemeleri ve telemetri devre dışı bırakıldı; Nexora’da güncelleme denetimi zaten yalnızca geçerli HTTPS feed varsa çalışır.
 
-Ham veri: [`performans-karsilastirma.json`](performans-karsilastirma.json) · betik: [`scripts/compare-browsers.js`](../scripts/compare-browsers.js)
+Ham veri: [`performans-karsilastirma.json`](performans-karsilastirma.json) · betik: [`scripts/compare-browsers.js`](../scripts/compare-browsers.js) · konumlandırma: [`konumlandirma.md`](konumlandirma.md)

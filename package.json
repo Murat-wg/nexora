@@ -2,7 +2,7 @@
   "name": "nexora",
   "productName": "Nexora",
   "version": "1.3.0",
-  "description": "Nexora - Blink (Chromium) tabanli modern web tarayicisi",
+  "description": "Nexora - Türkçe, gizlilik ve yerel iş akışı odaklı Blink tarayıcı",
   "main": "src/main/index.js",
   "author": {
     "name": "Nexora",

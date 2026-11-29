@@ -665,6 +665,7 @@ function markdownReport(report) {
   if (leanest) lines.push(`- Sekme başına en düşük renderer belleği: **${leanest.label}** (${leanest.workload.memory.rendererPerTabMiB} MiB).`)
   if (coolest) lines.push(`- Sabit yükte en düşük CPU: **${coolest.label}** (${coolest.workload.cpu.percentOfOneCore}% tek çekirdek).`)
   lines.push('- Nexora, aynı Blink motorunu kullandığı için saf sayfa işleme performansı benzerdir; farklar kabuk, arayüz ve arka plan servislerinden kaynaklanır.')
+  lines.push('- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; bellek farkı iyileştirme alanı olarak açıkça durur.')
   lines.push('- Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.')
   if (missing.length) lines.push(`- Bu makinede bulunamayan tarayıcı: ${missing.join(', ')}.`)
   lines.push('')
@@ -675,7 +676,7 @@ function markdownReport(report) {
   lines.push('- Gerçek günlük kullanımda eklentiler, senkronizasyon, uzantı servisleri, GPU sürücüsü ve ağ koşulları sonuçları değiştirir.')
   lines.push('- Ölçüm sırasında arka plan güncellemeleri ve telemetri devre dışı bırakıldı; Nexora’da güncelleme denetimi zaten yalnızca geçerli HTTPS feed varsa çalışır.')
   lines.push('')
-  lines.push('Ham veri: [`performans-karsilastirma.json`](performans-karsilastirma.json) · betik: [`scripts/compare-browsers.js`](../scripts/compare-browsers.js)')
+  lines.push('Ham veri: [`performans-karsilastirma.json`](performans-karsilastirma.json) · betik: [`scripts/compare-browsers.js`](../scripts/compare-browsers.js) · konumlandırma: [`konumlandirma.md`](konumlandirma.md)')
   lines.push('')
   return lines.join('\n')
 }
