@@ -1,6 +1,6 @@
 {
   "environment": {
-    "measuredAt": "2026-11-29T15:47:06.917Z",
+    "measuredAt": "2026-11-29T20:33:40.452Z",
     "os": "win32 10.0.26200 (x64)",
     "cpuModel": "AMD Ryzen 3 2200G with Radeon Vega Graphics",
     "logicalCores": 4,
@@ -11,6 +11,12 @@
   },
   "config": {
     "startupRuns": 3,
+    "workloadRuns": 5,
+    "memorySamples": 4,
+    "memoryTargetMiB": 90,
+    "memoryToleranceMiB": 4,
+    "privateTargetMiB": 24,
+    "privateToleranceMiB": 2,
     "tabs": 20,
     "holdSeconds": 10,
     "fixture": "yerel HTTP, no-store, 60 düğüm + 1 sn setInterval",
@@ -46,50 +52,328 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 524,
-            "startupMs": 1154,
+            "cdpMs": 547,
+            "startupMs": 1021,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 2,
-            "cdpMs": 462,
-            "startupMs": 834,
+            "cdpMs": 460,
+            "startupMs": 917,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 3,
-            "cdpMs": 463,
-            "startupMs": 732,
+            "cdpMs": 448,
+            "startupMs": 892,
             "browser": "Chrome/156.0.8078.109"
           }
         ],
-        "startupMsMedian": 834,
-        "startupMsMin": 732,
-        "startupMsMax": 1154
+        "startupMsMedian": 917,
+        "startupMsMin": 892,
+        "startupMsMax": 1021
       },
       "workload": {
+        "run": 1,
         "tabs": 20,
         "openedTabs": 20,
         "creationMode": "bridge",
         "memory": {
           "classification": "cdp-process-info",
-          "processCount": 24,
-          "rendererProcessCount": 21,
-          "totalWorkingSetMiB": 2095.65,
-          "rendererWorkingSetMiB": 1782.39,
-          "rendererPerTabMiB": 89.12,
-          "jsHeapPerTabMedianMiB": 0.85,
-          "jsHeapPerTabMaxMiB": 0.86
+          "processCount": 25,
+          "rendererProcessCount": 22,
+          "totalWorkingSetMiB": 2363.48,
+          "rendererWorkingSetMiB": 2041.36,
+          "rendererPerTabMiB": 93.57,
+          "memorySamplesMiB": [
+            94.08,
+            94.01,
+            93.12,
+            93.13
+          ],
+          "grossRendererPerTabMiB": 102.07,
+          "grossMemorySamplesMiB": [
+            102.58,
+            102.51,
+            101.62,
+            101.63
+          ],
+          "privateRendererPerTabMiB": 23.17,
+          "privateMemorySamplesMiB": [
+            23.72,
+            23.65,
+            22.7,
+            22.7
+          ],
+          "idleRendererPrivateMiB": 50.45,
+          "idleRendererMiB": 169.96,
+          "idleRendererProcessCount": 2,
+          "jsHeapPerTabMedianMiB": 0.86,
+          "jsHeapPerTabMaxMiB": 0.86,
+          "rendererPerTabMedianMiB": 93.57,
+          "rendererPerTabMinMiB": 93.49,
+          "rendererPerTabMaxMiB": 94.19,
+          "rendererPerTabSpreadMiB": 0.7,
+          "runsWithinTarget": 0,
+          "runsWithinTolerance": 3,
+          "privateRendererPerTabMedianMiB": 23.17,
+          "privateRendererPerTabMinMiB": 22.93,
+          "privateRendererPerTabMaxMiB": 23.81,
+          "privateRendererPerTabSpreadMiB": 0.88,
+          "runsWithinPrivateTarget": 5,
+          "runsWithinPrivateTolerance": 5
         },
         "cpu": {
-          "holdSeconds": 10.01,
-          "cpuSeconds": 0.09,
-          "percentOfOneCore": 0.9,
-          "percentOfAllCores": 0.22,
+          "holdSeconds": 12.72,
+          "cpuSeconds": 0.13,
+          "percentOfOneCore": 1.02,
+          "percentOfAllCores": 0.26,
           "logicalCores": 4,
-          "taskDurationMs": 9.27,
-          "scriptDurationMs": 1.37
-        }
+          "taskDurationMs": 8.59,
+          "scriptDurationMs": 1.48
+        },
+        "runs": [
+          {
+            "run": 1,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "bridge",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 25,
+              "rendererProcessCount": 22,
+              "totalWorkingSetMiB": 2363.48,
+              "rendererWorkingSetMiB": 2041.36,
+              "rendererPerTabMiB": 93.57,
+              "memorySamplesMiB": [
+                94.08,
+                94.01,
+                93.12,
+                93.13
+              ],
+              "grossRendererPerTabMiB": 102.07,
+              "grossMemorySamplesMiB": [
+                102.58,
+                102.51,
+                101.62,
+                101.63
+              ],
+              "privateRendererPerTabMiB": 23.17,
+              "privateMemorySamplesMiB": [
+                23.72,
+                23.65,
+                22.7,
+                22.7
+              ],
+              "idleRendererPrivateMiB": 50.45,
+              "idleRendererMiB": 169.96,
+              "idleRendererProcessCount": 2,
+              "jsHeapPerTabMedianMiB": 0.86,
+              "jsHeapPerTabMaxMiB": 0.86
+            },
+            "cpu": {
+              "holdSeconds": 12.72,
+              "cpuSeconds": 0.13,
+              "percentOfOneCore": 1.02,
+              "percentOfAllCores": 0.26,
+              "logicalCores": 4,
+              "taskDurationMs": 8.59,
+              "scriptDurationMs": 1.48
+            }
+          },
+          {
+            "run": 2,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "bridge",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 25,
+              "rendererProcessCount": 22,
+              "totalWorkingSetMiB": 2374.53,
+              "rendererWorkingSetMiB": 2053.59,
+              "rendererPerTabMiB": 94.19,
+              "memorySamplesMiB": [
+                94.68,
+                94.62,
+                93.74,
+                93.75
+              ],
+              "grossRendererPerTabMiB": 102.68,
+              "grossMemorySamplesMiB": [
+                103.17,
+                103.12,
+                102.23,
+                102.24
+              ],
+              "privateRendererPerTabMiB": 23.81,
+              "privateMemorySamplesMiB": [
+                24.32,
+                24.26,
+                23.35,
+                23.35
+              ],
+              "idleRendererPrivateMiB": 50.31,
+              "idleRendererMiB": 169.89,
+              "idleRendererProcessCount": 2,
+              "jsHeapPerTabMedianMiB": 0.86,
+              "jsHeapPerTabMaxMiB": 0.86
+            },
+            "cpu": {
+              "holdSeconds": 12.64,
+              "cpuSeconds": 0.02,
+              "percentOfOneCore": 0.16,
+              "percentOfAllCores": 0.04,
+              "logicalCores": 4,
+              "taskDurationMs": 7.4,
+              "scriptDurationMs": 0.7
+            }
+          },
+          {
+            "run": 3,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "bridge",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 25,
+              "rendererProcessCount": 22,
+              "totalWorkingSetMiB": 2363.09,
+              "rendererWorkingSetMiB": 2038.71,
+              "rendererPerTabMiB": 93.52,
+              "memorySamplesMiB": [
+                94,
+                93.93,
+                93.09,
+                93.1
+              ],
+              "grossRendererPerTabMiB": 101.94,
+              "grossMemorySamplesMiB": [
+                102.42,
+                102.35,
+                101.51,
+                101.52
+              ],
+              "privateRendererPerTabMiB": 22.93,
+              "privateMemorySamplesMiB": [
+                23.44,
+                23.37,
+                22.49,
+                22.49
+              ],
+              "idleRendererPrivateMiB": 50.29,
+              "idleRendererMiB": 168.39,
+              "idleRendererProcessCount": 2,
+              "jsHeapPerTabMedianMiB": 0.86,
+              "jsHeapPerTabMaxMiB": 0.86
+            },
+            "cpu": {
+              "holdSeconds": 12.64,
+              "cpuSeconds": 0.06,
+              "percentOfOneCore": 0.47,
+              "percentOfAllCores": 0.12,
+              "logicalCores": 4,
+              "taskDurationMs": 7.43,
+              "scriptDurationMs": 0.78
+            }
+          },
+          {
+            "run": 4,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "bridge",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 25,
+              "rendererProcessCount": 22,
+              "totalWorkingSetMiB": 2375.52,
+              "rendererWorkingSetMiB": 2054.37,
+              "rendererPerTabMiB": 94.11,
+              "memorySamplesMiB": [
+                94.58,
+                94.53,
+                93.68,
+                93.69
+              ],
+              "grossRendererPerTabMiB": 102.72,
+              "grossMemorySamplesMiB": [
+                103.19,
+                103.14,
+                102.29,
+                102.3
+              ],
+              "privateRendererPerTabMiB": 23.69,
+              "privateMemorySamplesMiB": [
+                24.19,
+                24.13,
+                23.24,
+                23.24
+              ],
+              "idleRendererPrivateMiB": 52.97,
+              "idleRendererMiB": 172.24,
+              "idleRendererProcessCount": 2,
+              "jsHeapPerTabMedianMiB": 0.86,
+              "jsHeapPerTabMaxMiB": 0.86
+            },
+            "cpu": {
+              "holdSeconds": 12.62,
+              "cpuSeconds": 0.14,
+              "percentOfOneCore": 1.11,
+              "percentOfAllCores": 0.28,
+              "logicalCores": 4,
+              "taskDurationMs": 8.42,
+              "scriptDurationMs": 0.78
+            }
+          },
+          {
+            "run": 5,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "bridge",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 25,
+              "rendererProcessCount": 22,
+              "totalWorkingSetMiB": 2362.88,
+              "rendererWorkingSetMiB": 2042.13,
+              "rendererPerTabMiB": 93.49,
+              "memorySamplesMiB": [
+                93.98,
+                93.93,
+                93.04,
+                93.05
+              ],
+              "grossRendererPerTabMiB": 102.11,
+              "grossMemorySamplesMiB": [
+                102.6,
+                102.55,
+                101.66,
+                101.67
+              ],
+              "privateRendererPerTabMiB": 23.11,
+              "privateMemorySamplesMiB": [
+                23.61,
+                23.55,
+                22.66,
+                22.66
+              ],
+              "idleRendererPrivateMiB": 53.15,
+              "idleRendererMiB": 172.39,
+              "idleRendererProcessCount": 2,
+              "jsHeapPerTabMedianMiB": 0.86,
+              "jsHeapPerTabMaxMiB": 0.86
+            },
+            "cpu": {
+              "holdSeconds": 12.62,
+              "cpuSeconds": 0.09,
+              "percentOfOneCore": 0.71,
+              "percentOfAllCores": 0.18,
+              "logicalCores": 4,
+              "taskDurationMs": 8.02,
+              "scriptDurationMs": 0.99
+            }
+          }
+        ]
       }
     },
     {
@@ -101,50 +385,328 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 749,
-            "startupMs": 967,
+            "cdpMs": 612,
+            "startupMs": 1068,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 2,
-            "cdpMs": 627,
-            "startupMs": 1047,
+            "cdpMs": 626,
+            "startupMs": 1123,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 3,
-            "cdpMs": 631,
-            "startupMs": 1248,
+            "cdpMs": 624,
+            "startupMs": 1280,
             "browser": "Edg/158.0.4370.45"
           }
         ],
-        "startupMsMedian": 1047,
-        "startupMsMin": 967,
-        "startupMsMax": 1248
+        "startupMsMedian": 1123,
+        "startupMsMin": 1068,
+        "startupMsMax": 1280
       },
       "workload": {
+        "run": 2,
         "tabs": 20,
         "openedTabs": 20,
         "creationMode": "cdp",
         "memory": {
           "classification": "cdp-process-info",
-          "processCount": 32,
+          "processCount": 31,
           "rendererProcessCount": 25,
-          "totalWorkingSetMiB": 1541.14,
-          "rendererWorkingSetMiB": 1141.76,
-          "rendererPerTabMiB": 57.09,
+          "totalWorkingSetMiB": 1619.25,
+          "rendererWorkingSetMiB": 1238.09,
+          "rendererPerTabMiB": 42.75,
+          "memorySamplesMiB": [
+            47.63,
+            47.53,
+            37.96,
+            37.96
+          ],
+          "grossRendererPerTabMiB": 61.91,
+          "grossMemorySamplesMiB": [
+            66.78,
+            66.69,
+            57.12,
+            57.12
+          ],
+          "privateRendererPerTabMiB": 17.99,
+          "privateMemorySamplesMiB": [
+            20.54,
+            20.36,
+            15.61,
+            15.61
+          ],
+          "idleRendererPrivateMiB": 192.8,
+          "idleRendererMiB": 383.12,
+          "idleRendererProcessCount": 9,
           "jsHeapPerTabMedianMiB": 0.55,
-          "jsHeapPerTabMaxMiB": 0.55
+          "jsHeapPerTabMaxMiB": 0.55,
+          "rendererPerTabMedianMiB": 42.75,
+          "rendererPerTabMinMiB": 42.51,
+          "rendererPerTabMaxMiB": 43.08,
+          "rendererPerTabSpreadMiB": 0.57,
+          "runsWithinTarget": 5,
+          "runsWithinTolerance": 5,
+          "privateRendererPerTabMedianMiB": 17.99,
+          "privateRendererPerTabMinMiB": 17.62,
+          "privateRendererPerTabMaxMiB": 18.06,
+          "privateRendererPerTabSpreadMiB": 0.44,
+          "runsWithinPrivateTarget": 5,
+          "runsWithinPrivateTolerance": 5
         },
         "cpu": {
-          "holdSeconds": 10.01,
-          "cpuSeconds": 0.88,
-          "percentOfOneCore": 8.79,
-          "percentOfAllCores": 2.2,
+          "holdSeconds": 12.7,
+          "cpuSeconds": 0.53,
+          "percentOfOneCore": 4.17,
+          "percentOfAllCores": 1.04,
           "logicalCores": 4,
-          "taskDurationMs": 9.88,
-          "scriptDurationMs": 2.12
-        }
+          "taskDurationMs": 7.06,
+          "scriptDurationMs": 0.65
+        },
+        "runs": [
+          {
+            "run": 1,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 31,
+              "rendererProcessCount": 25,
+              "totalWorkingSetMiB": 1615.7,
+              "rendererWorkingSetMiB": 1238.16,
+              "rendererPerTabMiB": 42.58,
+              "memorySamplesMiB": [
+                47.52,
+                47.44,
+                37.71,
+                37.71
+              ],
+              "grossRendererPerTabMiB": 61.91,
+              "grossMemorySamplesMiB": [
+                66.85,
+                66.77,
+                57.04,
+                57.04
+              ],
+              "privateRendererPerTabMiB": 17.71,
+              "privateMemorySamplesMiB": [
+                20.31,
+                20.14,
+                15.28,
+                15.28
+              ],
+              "idleRendererPrivateMiB": 195.49,
+              "idleRendererMiB": 386.65,
+              "idleRendererProcessCount": 9,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.72,
+              "cpuSeconds": 0.34,
+              "percentOfOneCore": 2.67,
+              "percentOfAllCores": 0.67,
+              "logicalCores": 4,
+              "taskDurationMs": 7.8,
+              "scriptDurationMs": 1.1
+            }
+          },
+          {
+            "run": 2,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 31,
+              "rendererProcessCount": 25,
+              "totalWorkingSetMiB": 1619.25,
+              "rendererWorkingSetMiB": 1238.09,
+              "rendererPerTabMiB": 42.75,
+              "memorySamplesMiB": [
+                47.63,
+                47.53,
+                37.96,
+                37.96
+              ],
+              "grossRendererPerTabMiB": 61.91,
+              "grossMemorySamplesMiB": [
+                66.78,
+                66.69,
+                57.12,
+                57.12
+              ],
+              "privateRendererPerTabMiB": 17.99,
+              "privateMemorySamplesMiB": [
+                20.54,
+                20.36,
+                15.61,
+                15.61
+              ],
+              "idleRendererPrivateMiB": 192.8,
+              "idleRendererMiB": 383.12,
+              "idleRendererProcessCount": 9,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.7,
+              "cpuSeconds": 0.53,
+              "percentOfOneCore": 4.17,
+              "percentOfAllCores": 1.04,
+              "logicalCores": 4,
+              "taskDurationMs": 7.06,
+              "scriptDurationMs": 0.65
+            }
+          },
+          {
+            "run": 3,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 31,
+              "rendererProcessCount": 25,
+              "totalWorkingSetMiB": 1626.79,
+              "rendererWorkingSetMiB": 1243.97,
+              "rendererPerTabMiB": 43.08,
+              "memorySamplesMiB": [
+                47.94,
+                47.88,
+                38.28,
+                38.28
+              ],
+              "grossRendererPerTabMiB": 62.2,
+              "grossMemorySamplesMiB": [
+                67.06,
+                67,
+                57.4,
+                57.4
+              ],
+              "privateRendererPerTabMiB": 18.06,
+              "privateMemorySamplesMiB": [
+                20.6,
+                20.44,
+                15.68,
+                15.68
+              ],
+              "idleRendererPrivateMiB": 191.5,
+              "idleRendererMiB": 382.37,
+              "idleRendererProcessCount": 9,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.67,
+              "cpuSeconds": 0.39,
+              "percentOfOneCore": 3.08,
+              "percentOfAllCores": 0.77,
+              "logicalCores": 4,
+              "taskDurationMs": 8.46,
+              "scriptDurationMs": 1.03
+            }
+          },
+          {
+            "run": 4,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 31,
+              "rendererProcessCount": 25,
+              "totalWorkingSetMiB": 1620.82,
+              "rendererWorkingSetMiB": 1240.64,
+              "rendererPerTabMiB": 42.93,
+              "memorySamplesMiB": [
+                47.74,
+                47.69,
+                38.17,
+                38.17
+              ],
+              "grossRendererPerTabMiB": 62.03,
+              "grossMemorySamplesMiB": [
+                66.84,
+                66.79,
+                57.27,
+                57.27
+              ],
+              "privateRendererPerTabMiB": 18.05,
+              "privateMemorySamplesMiB": [
+                20.52,
+                20.38,
+                15.71,
+                15.71
+              ],
+              "idleRendererPrivateMiB": 191.89,
+              "idleRendererMiB": 381.99,
+              "idleRendererProcessCount": 9,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.77,
+              "cpuSeconds": 0.3,
+              "percentOfOneCore": 2.35,
+              "percentOfAllCores": 0.59,
+              "logicalCores": 4,
+              "taskDurationMs": 8.78,
+              "scriptDurationMs": 0.82
+            }
+          },
+          {
+            "run": 5,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 31,
+              "rendererProcessCount": 25,
+              "totalWorkingSetMiB": 1624.78,
+              "rendererWorkingSetMiB": 1242.05,
+              "rendererPerTabMiB": 42.51,
+              "memorySamplesMiB": [
+                47.58,
+                47.48,
+                37.54,
+                37.54
+              ],
+              "grossRendererPerTabMiB": 62.11,
+              "grossMemorySamplesMiB": [
+                67.17,
+                67.08,
+                57.13,
+                57.13
+              ],
+              "privateRendererPerTabMiB": 17.62,
+              "privateMemorySamplesMiB": [
+                20.33,
+                20.16,
+                15.08,
+                15.08
+              ],
+              "idleRendererPrivateMiB": 200.57,
+              "idleRendererMiB": 391.84,
+              "idleRendererProcessCount": 9,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.74,
+              "cpuSeconds": 0.53,
+              "percentOfOneCore": 4.16,
+              "percentOfAllCores": 1.04,
+              "logicalCores": 4,
+              "taskDurationMs": 6.82,
+              "scriptDurationMs": 0.66
+            }
+          }
+        ]
       }
     },
     {
@@ -156,51 +718,353 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 495,
-            "startupMs": 628,
+            "cdpMs": 491,
+            "startupMs": 663,
             "browser": "Chrome/158.0.8127.89"
           },
           {
             "run": 2,
-            "cdpMs": 472,
-            "startupMs": 621,
+            "cdpMs": 595,
+            "startupMs": 833,
             "browser": "Chrome/158.0.8127.89"
           },
           {
             "run": 3,
-            "cdpMs": 477,
-            "startupMs": 696,
+            "cdpMs": 606,
+            "startupMs": 754,
             "browser": "Chrome/158.0.8127.89"
           }
         ],
-        "startupMsMedian": 628,
-        "startupMsMin": 621,
-        "startupMsMax": 696
+        "startupMsMedian": 754,
+        "startupMsMin": 663,
+        "startupMsMax": 833
       },
       "workload": {
+        "run": 5,
         "tabs": 20,
         "openedTabs": 20,
         "creationMode": "cdp",
         "memory": {
           "classification": "cdp-process-info",
-          "processCount": 31,
+          "processCount": 35,
           "rendererProcessCount": 26,
-          "totalWorkingSetMiB": 1534.97,
-          "rendererWorkingSetMiB": 1214.58,
-          "rendererPerTabMiB": 60.73,
+          "totalWorkingSetMiB": 1544.02,
+          "rendererWorkingSetMiB": 1225.31,
+          "rendererPerTabMiB": 47.44,
+          "memorySamplesMiB": [
+            47.77,
+            47.63,
+            47.25,
+            47.25
+          ],
+          "grossRendererPerTabMiB": 61.27,
+          "grossMemorySamplesMiB": [
+            61.6,
+            61.46,
+            61.07,
+            61.07
+          ],
+          "privateRendererPerTabMiB": 17.67,
+          "privateMemorySamplesMiB": [
+            18.09,
+            17.93,
+            17.4,
+            17.4
+          ],
+          "idleRendererPrivateMiB": 139.63,
+          "idleRendererMiB": 276.47,
+          "idleRendererProcessCount": 6,
           "jsHeapPerTabMedianMiB": 0.55,
-          "jsHeapPerTabMaxMiB": 0.55
+          "jsHeapPerTabMaxMiB": 0.55,
+          "rendererPerTabMedianMiB": 47.44,
+          "rendererPerTabMinMiB": 46.96,
+          "rendererPerTabMaxMiB": 47.64,
+          "rendererPerTabSpreadMiB": 0.68,
+          "runsWithinTarget": 5,
+          "runsWithinTolerance": 5,
+          "privateRendererPerTabMedianMiB": 17.67,
+          "privateRendererPerTabMinMiB": 17.02,
+          "privateRendererPerTabMaxMiB": 17.74,
+          "privateRendererPerTabSpreadMiB": 0.72,
+          "runsWithinPrivateTarget": 5,
+          "runsWithinPrivateTolerance": 5
         },
         "cpu": {
-          "holdSeconds": 10.01,
-          "cpuSeconds": 3.02,
-          "percentOfOneCore": 30.18,
-          "percentOfAllCores": 7.55,
+          "holdSeconds": 13.01,
+          "cpuSeconds": 4.56,
+          "percentOfOneCore": 35.04,
+          "percentOfAllCores": 8.76,
           "logicalCores": 4,
-          "taskDurationMs": 9.29,
-          "scriptDurationMs": 1.9
-        }
+          "taskDurationMs": 9.79,
+          "scriptDurationMs": 1.69
+        },
+        "runs": [
+          {
+            "run": 1,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 35,
+              "rendererProcessCount": 26,
+              "totalWorkingSetMiB": 1547.08,
+              "rendererWorkingSetMiB": 1227.47,
+              "rendererPerTabMiB": 47.61,
+              "memorySamplesMiB": [
+                47.93,
+                47.8,
+                47.43,
+                47.43
+              ],
+              "grossRendererPerTabMiB": 61.38,
+              "grossMemorySamplesMiB": [
+                61.69,
+                61.56,
+                61.19,
+                61.19
+              ],
+              "privateRendererPerTabMiB": 17.69,
+              "privateMemorySamplesMiB": [
+                18.1,
+                17.96,
+                17.42,
+                17.42
+              ],
+              "idleRendererPrivateMiB": 138.05,
+              "idleRendererMiB": 275.12,
+              "idleRendererProcessCount": 6,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.98,
+              "cpuSeconds": 4.64,
+              "percentOfOneCore": 35.75,
+              "percentOfAllCores": 8.94,
+              "logicalCores": 4,
+              "taskDurationMs": 11.9,
+              "scriptDurationMs": 2.51
+            }
+          },
+          {
+            "run": 2,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 35,
+              "rendererProcessCount": 26,
+              "totalWorkingSetMiB": 1544.94,
+              "rendererWorkingSetMiB": 1226.8,
+              "rendererPerTabMiB": 47.64,
+              "memorySamplesMiB": [
+                47.94,
+                47.81,
+                47.46,
+                47.46
+              ],
+              "grossRendererPerTabMiB": 61.34,
+              "grossMemorySamplesMiB": [
+                61.65,
+                61.51,
+                61.17,
+                61.17
+              ],
+              "privateRendererPerTabMiB": 17.74,
+              "privateMemorySamplesMiB": [
+                18.14,
+                17.99,
+                17.48,
+                17.48
+              ],
+              "idleRendererPrivateMiB": 135.58,
+              "idleRendererMiB": 274.06,
+              "idleRendererProcessCount": 6,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 13.2,
+              "cpuSeconds": 4.47,
+              "percentOfOneCore": 33.86,
+              "percentOfAllCores": 8.46,
+              "logicalCores": 4,
+              "taskDurationMs": 10.41,
+              "scriptDurationMs": 1.42
+            }
+          },
+          {
+            "run": 3,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 35,
+              "rendererProcessCount": 26,
+              "totalWorkingSetMiB": 1530.27,
+              "rendererWorkingSetMiB": 1210.63,
+              "rendererPerTabMiB": 46.96,
+              "memorySamplesMiB": [
+                47.26,
+                47.13,
+                46.78,
+                46.79
+              ],
+              "grossRendererPerTabMiB": 60.53,
+              "grossMemorySamplesMiB": [
+                60.83,
+                60.7,
+                60.36,
+                60.36
+              ],
+              "privateRendererPerTabMiB": 17.02,
+              "privateMemorySamplesMiB": [
+                17.42,
+                17.27,
+                16.77,
+                16.77
+              ],
+              "idleRendererPrivateMiB": 135.34,
+              "idleRendererMiB": 271.43,
+              "idleRendererProcessCount": 6,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 13.06,
+              "cpuSeconds": 4.84,
+              "percentOfOneCore": 37.06,
+              "percentOfAllCores": 9.26,
+              "logicalCores": 4,
+              "taskDurationMs": 8.4,
+              "scriptDurationMs": 0.72
+            }
+          },
+          {
+            "run": 4,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 35,
+              "rendererProcessCount": 26,
+              "totalWorkingSetMiB": 1539.7,
+              "rendererWorkingSetMiB": 1218.9,
+              "rendererPerTabMiB": 47.36,
+              "memorySamplesMiB": [
+                47.67,
+                47.55,
+                47.18,
+                47.18
+              ],
+              "grossRendererPerTabMiB": 60.95,
+              "grossMemorySamplesMiB": [
+                61.25,
+                61.13,
+                60.76,
+                60.76
+              ],
+              "privateRendererPerTabMiB": 17.57,
+              "privateMemorySamplesMiB": [
+                17.97,
+                17.83,
+                17.31,
+                17.31
+              ],
+              "idleRendererPrivateMiB": 134.17,
+              "idleRendererMiB": 271.61,
+              "idleRendererProcessCount": 6,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 12.97,
+              "cpuSeconds": 4.52,
+              "percentOfOneCore": 34.84,
+              "percentOfAllCores": 8.71,
+              "logicalCores": 4,
+              "taskDurationMs": 9.2,
+              "scriptDurationMs": 0.93
+            }
+          },
+          {
+            "run": 5,
+            "tabs": 20,
+            "openedTabs": 20,
+            "creationMode": "cdp",
+            "memory": {
+              "classification": "cdp-process-info",
+              "processCount": 35,
+              "rendererProcessCount": 26,
+              "totalWorkingSetMiB": 1544.02,
+              "rendererWorkingSetMiB": 1225.31,
+              "rendererPerTabMiB": 47.44,
+              "memorySamplesMiB": [
+                47.77,
+                47.63,
+                47.25,
+                47.25
+              ],
+              "grossRendererPerTabMiB": 61.27,
+              "grossMemorySamplesMiB": [
+                61.6,
+                61.46,
+                61.07,
+                61.07
+              ],
+              "privateRendererPerTabMiB": 17.67,
+              "privateMemorySamplesMiB": [
+                18.09,
+                17.93,
+                17.4,
+                17.4
+              ],
+              "idleRendererPrivateMiB": 139.63,
+              "idleRendererMiB": 276.47,
+              "idleRendererProcessCount": 6,
+              "jsHeapPerTabMedianMiB": 0.55,
+              "jsHeapPerTabMaxMiB": 0.55
+            },
+            "cpu": {
+              "holdSeconds": 13.01,
+              "cpuSeconds": 4.56,
+              "percentOfOneCore": 35.04,
+              "percentOfAllCores": 8.76,
+              "logicalCores": 4,
+              "taskDurationMs": 9.79,
+              "scriptDurationMs": 1.69
+            }
+          }
+        ]
       }
     }
-  ]
+  ],
+  "stability": {
+    "targetMiB": 24,
+    "toleranceMiB": 2,
+    "metric": "renderer özel baytı (commit) / sekme",
+    "runs": 5,
+    "medianMiB": 23.17,
+    "minMiB": 22.93,
+    "maxMiB": 23.81,
+    "spreadMiB": 0.88,
+    "runsWithinTarget": 5,
+    "runsWithinTolerance": 5,
+    "verdict": "hedef kararlı",
+    "workingSet": {
+      "targetMiB": 90,
+      "toleranceMiB": 4,
+      "metric": "renderer çalışma kümesi artışı / sekme",
+      "medianMiB": 93.57,
+      "minMiB": 93.49,
+      "maxMiB": 94.19,
+      "spreadMiB": 0.7,
+      "runsWithinTarget": 0,
+      "runsWithinTolerance": 3
+    }
+  }
 }

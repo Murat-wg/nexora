@@ -28,6 +28,15 @@ const jsonPath = path.join(docDir, 'performans-karsilastirma.json')
 const startupRuns = positiveInt(process.env.NEXORA_COMPARE_STARTUP_RUNS, 3, 1, 10)
 const tabCount = positiveInt(process.env.NEXORA_COMPARE_TABS, 20, 1, 100)
 const holdSeconds = positiveInt(process.env.NEXORA_COMPARE_SECONDS, 10, 1, 120)
+const workloadRuns = positiveInt(process.env.NEXORA_COMPARE_WORKLOAD_RUNS, 3, 1, 10)
+const memoryTargetMiB = positiveInt(process.env.NEXORA_MEMORY_TARGET_MIB, 90, 1, 1024)
+const memoryToleranceMiB = positiveInt(process.env.NEXORA_MEMORY_TOLERANCE_MIB, 4, 0, 64)
+/* Çalışma kümesi işletim sistemi tarafından kırpılıp önbelleklendiği için
+   tekrarlar arası ±4 MiB kayıyor. Özel bayt (commit) bu gürültüden etkilenmez;
+   90 MiB çalışma kümesinin yaklaşık %25'i olan 24 MiB eşik kullanılır. */
+const privateTargetMiB = positiveInt(process.env.NEXORA_PRIVATE_TARGET_MIB, 24, 1, 1024)
+const privateToleranceMiB = positiveInt(process.env.NEXORA_PRIVATE_TOLERANCE_MIB, 2, 0, 64)
+const writeDocs = process.env.NEXORA_COMPARE_NO_DOCS !== '1'
 const launchTimeoutMs = 30000
 const sockets = []
 let fixtureServer = null
@@ -328,7 +337,7 @@ function stop(instance) {
 async function processTree(rootPid) {
   const script = `
 $ErrorActionPreference = 'SilentlyContinue'
-$all = @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,WorkingSetSize)
+$all = @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,WorkingSetSize,PageFileUsage)
 $map = @{}
 foreach ($p in $all) { $map[[int]$p.ProcessId] = $p }
 $queue = New-Object 'System.Collections.Generic.Queue[int]'
@@ -345,6 +354,7 @@ while ($queue.Count -gt 0) {
     parent = [int]$p.ParentProcessId
     name = [string]$p.Name
     ws = [int64]$p.WorkingSetSize
+    private = [int64]([int64]$p.PageFileUsage * 1024)
     cpu100ns = [int64]([int64]$p.KernelModeTime + [int64]$p.UserModeTime)
   }
   foreach ($c in $all) { if ([int]$c.ParentProcessId -eq $id) { $queue.Enqueue([int]$c.ProcessId) } }
@@ -432,9 +442,21 @@ async function waitForFixtures(instance, count) {
 }
 
 async function readMetric(ws, name) {
-  const result = await call(ws, 'Performance.getMetrics')
-  const item = ((result && result.metrics) || []).find((entry) => entry && entry.name === name)
-  return item && Number.isFinite(item.value) ? item.value : null
+  /* Tek bir yavaş CDP yanıtı tüm karşılaştırmayı düşürmesin. */
+  let last = null
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const result = await call(ws, 'Performance.getMetrics', {}, 8000)
+      const item = ((result && result.metrics) || []).find((entry) => entry && entry.name === name)
+      return item && Number.isFinite(item.value) ? item.value : null
+    } catch (error) {
+      last = error
+      if (ws.readyState !== WebSocket.OPEN) break
+      await sleep(250 * attempt)
+    }
+  }
+  console.warn(`  uyarı: ${name} okunamadı (${last && last.message ? last.message : last})`)
+  return null
 }
 
 async function waitForBridgePage(instance) {
@@ -525,21 +547,25 @@ async function processInfoMap(instance) {
   }
 }
 
-async function measureWorkload(browser) {
-  const instance = await launch(browser, 'yuk')
+async function measureWorkload(browser, label = 'yuk') {
+  const instance = await launch(browser, label)
   let sampleWS = null
   try {
+    /* Nexora'nın kendi arayüz renderer'ları sekme sayısına karışmasın: aynı
+       örnekte, sekmeler açılmadan önceki boş durum ayrıca ölçülür. */
+    await sleep(1500)
+    const idleRows = await processTree(instance.child.pid)
     const opened = await openTabs(instance)
     await sleep(2000)
     const targets = await waitForFixtures(instance, tabCount)
     sampleWS = await connect(targets[0].webSocketDebuggerUrl)
-    await call(sampleWS, 'Performance.enable')
+    try { await call(sampleWS, 'Performance.enable', {}, 8000) } catch { /* ölçüm yine de sürer */ }
 
     const jsHeaps = []
     for (const target of targets) {
       const ws = await connect(target.webSocketDebuggerUrl)
       try {
-        await call(ws, 'Performance.enable')
+        try { await call(ws, 'Performance.enable', {}, 8000) } catch { /* heap atlanır */ }
         const heap = await readMetric(ws, 'JSHeapUsedSize')
         if (Number.isFinite(heap)) jsHeaps.push(heap)
       } finally {
@@ -547,24 +573,57 @@ async function measureWorkload(browser) {
       }
     }
 
+    const types = await processInfoMap(instance)
+    const rootPid = Number(instance.child.pid)
+    const classified = types.size > 0
+    const rowsFor = (rows) => classified
+      ? rows.filter((row) => types.get(Number(row.pid)) === 'renderer')
+      : rows.filter((row) => Number(row.pid) !== rootPid)
+    const rendererBytes = (rows) => sumRows(rowsFor(rows), (row) => row.ws)
+    const idleRendererBytes = rendererBytes(idleRows)
+    const rendererPrivateBytes = (rows) => sumRows(rowsFor(rows), (row) => row.private)
+    const idleRendererPrivateBytes = rendererPrivateBytes(idleRows)
+    const dividedByTabs = (bytes) => mib(bytes / Math.max(1, targets.length))
+    const perTabOf = (rows) => dividedByTabs(rendererBytes(rows))
+    const incrementalPerTabOf = (rows) => dividedByTabs(rendererBytes(rows) - idleRendererBytes)
+    const incrementalPrivatePerTabOf = (rows) => dividedByTabs(rendererPrivateBytes(rows) - idleRendererPrivateBytes)
+    const totalOf = (rows) => mib(sumRows(rows, (row) => row.ws))
+    const rendererOf = (rows) => mib(rendererBytes(rows))
+
     const before = await processTree(instance.child.pid)
     const taskBefore = await readMetric(sampleWS, 'TaskDuration')
     const scriptBefore = await readMetric(sampleWS, 'ScriptDuration')
     const wallStarted = Date.now()
-    await sleep(holdSeconds * 1000)
+    /* Tek örneklem çöp toplama ve süreç birleştirmeden etkileniyor; sabit yük
+       boyunca birden fazla örnek alıp medyanı kullanıyoruz. */
+    const rounds = Math.max(2, Math.min(4, Math.round(holdSeconds / 3)))
+    const stepMs = Math.max(500, Math.floor((holdSeconds * 1000) / rounds))
+    const samples = []
+    for (let index = 0; index < rounds; index += 1) {
+      await sleep(stepMs)
+      samples.push(await processTree(instance.child.pid))
+    }
     const wallSeconds = (Date.now() - wallStarted) / 1000
-    const after = await processTree(instance.child.pid)
+    const after = samples[samples.length - 1] || before
     const taskAfter = await readMetric(sampleWS, 'TaskDuration')
     const scriptAfter = await readMetric(sampleWS, 'ScriptDuration')
-
-    const types = await processInfoMap(instance)
-    const rootPid = Number(instance.child.pid)
-    const rendererRows = after.filter((row) => types.get(Number(row.pid)) === 'renderer')
-    const classified = types.size > 0
-    const memoryRows = classified ? rendererRows : after.filter((row) => Number(row.pid) !== rootPid)
-    const cpuBefore = sumRows(before, (row) => row.cpu100ns)
-    const cpuAfter = sumRows(after, (row) => row.cpu100ns)
-    const cpuSeconds = round((cpuAfter - cpuBefore) / 1e7)
+    const allRows = [before, ...samples]
+    const perTabSamples = allRows.map(incrementalPerTabOf).filter(Number.isFinite)
+    const grossPerTabSamples = allRows.map(perTabOf).filter(Number.isFinite)
+    const privatePerTabSamples = allRows.map(incrementalPrivatePerTabOf).filter(Number.isFinite)
+    /* Süreç açılıp kapandığı için kümülatif toplamlar karşılaştırılamaz;
+       ardışık örneklerde aynı PID'inCPU artışlarını topluyoruz. */
+    const cpuDeltas = []
+    for (let index = 1; index < allRows.length; index += 1) {
+      const prior = new Map(allRows[index - 1].map((row) => [Number(row.pid), Number(row.cpu100ns) || 0]))
+      for (const row of allRows[index]) {
+        const beforeCpu = prior.get(Number(row.pid))
+        if (!Number.isFinite(beforeCpu)) continue
+        const delta = (Number(row.cpu100ns) || 0) - beforeCpu
+        if (delta >= 0) cpuDeltas.push(delta)
+      }
+    }
+    const cpuSeconds = round(cpuDeltas.reduce((total, value) => total + value, 0) / 1e7)
     const cores = os.cpus().length || 1
     const result = {
       tabs: tabCount,
@@ -573,10 +632,18 @@ async function measureWorkload(browser) {
       memory: {
         classification: classified ? 'cdp-process-info' : 'non-root-approx',
         processCount: after.length,
-        rendererProcessCount: rendererRows.length || null,
-        totalWorkingSetMiB: mib(sumRows(after, (row) => row.ws)),
-        rendererWorkingSetMiB: mib(sumRows(memoryRows, (row) => row.ws)),
-        rendererPerTabMiB: mib(sumRows(memoryRows, (row) => row.ws) / Math.max(1, targets.length)),
+        rendererProcessCount: rowsFor(after).length || null,
+        totalWorkingSetMiB: median(allRows.map(totalOf)),
+        rendererWorkingSetMiB: median(allRows.map(rendererOf)),
+        rendererPerTabMiB: median(perTabSamples),
+        memorySamplesMiB: perTabSamples,
+        grossRendererPerTabMiB: median(grossPerTabSamples),
+        grossMemorySamplesMiB: grossPerTabSamples,
+        privateRendererPerTabMiB: median(privatePerTabSamples),
+        privateMemorySamplesMiB: privatePerTabSamples,
+        idleRendererPrivateMiB: mib(idleRendererPrivateBytes),
+        idleRendererMiB: mib(idleRendererBytes),
+        idleRendererProcessCount: rowsFor(idleRows).length || null,
         jsHeapPerTabMedianMiB: mib(median(jsHeaps)),
         jsHeapPerTabMaxMiB: mib(max(jsHeaps))
       },
@@ -600,6 +667,74 @@ async function measureWorkload(browser) {
   } finally {
     if (sampleWS) closeWS(sampleWS)
     stop(instance)
+  }
+}
+
+async function measureWorkloadRepeated(browser) {
+  const runs = []
+  for (let index = 1; index <= workloadRuns; index += 1) {
+    console.log(`  ${browser.label}: bellek tekrarı ${index}/${workloadRuns}`)
+    runs.push({ run: index, ...await measureWorkload(browser, `yuk-${index}`) })
+  }
+  const perTab = runs.map((item) => item.memory.rendererPerTabMiB).filter(Number.isFinite)
+  const privatePerTab = runs.map((item) => item.memory.privateRendererPerTabMiB).filter(Number.isFinite)
+  const medianMiB = median(perTab)
+  const representative = runs.find((item) => item.memory.rendererPerTabMiB === medianMiB) || runs[0]
+  return {
+    ...representative,
+    runs,
+    memory: {
+      ...representative.memory,
+      rendererPerTabMedianMiB: medianMiB,
+      rendererPerTabMinMiB: min(perTab),
+      rendererPerTabMaxMiB: max(perTab),
+      rendererPerTabSpreadMiB: round((max(perTab) ?? 0) - (min(perTab) ?? 0)),
+      runsWithinTarget: perTab.filter((value) => value <= memoryTargetMiB).length,
+      runsWithinTolerance: perTab.filter((value) => value <= memoryTargetMiB + memoryToleranceMiB).length,
+      privateRendererPerTabMedianMiB: median(privatePerTab),
+      privateRendererPerTabMinMiB: min(privatePerTab),
+      privateRendererPerTabMaxMiB: max(privatePerTab),
+      privateRendererPerTabSpreadMiB: round((max(privatePerTab) ?? 0) - (min(privatePerTab) ?? 0)),
+      runsWithinPrivateTarget: privatePerTab.filter((value) => value <= privateTargetMiB).length,
+      runsWithinPrivateTolerance: privatePerTab.filter((value) => value <= privateTargetMiB + privateToleranceMiB).length
+    }
+  }
+}
+
+function stabilityOf(report) {
+  const nexora = report.results.find((item) => item.id === 'nexora' && item.available)
+  const memory = nexora && nexora.workload && nexora.workload.memory
+  if (!memory || !Number.isFinite(memory.privateRendererPerTabMedianMiB)) return null
+  const medianMiB = memory.privateRendererPerTabMedianMiB
+  const maxMiB = memory.privateRendererPerTabMaxMiB
+  const verdict = medianMiB <= privateTargetMiB && maxMiB <= privateTargetMiB + privateToleranceMiB
+    ? 'hedef kararlı'
+    : medianMiB <= privateTargetMiB + privateToleranceMiB
+      ? 'hedef bandında'
+      : 'hedef üstünde'
+  return {
+    targetMiB: privateTargetMiB,
+    toleranceMiB: privateToleranceMiB,
+    metric: 'renderer özel baytı (commit) / sekme',
+    runs: workloadRuns,
+    medianMiB,
+    minMiB: memory.privateRendererPerTabMinMiB,
+    maxMiB,
+    spreadMiB: memory.privateRendererPerTabSpreadMiB,
+    runsWithinTarget: memory.runsWithinPrivateTarget,
+    runsWithinTolerance: memory.runsWithinPrivateTolerance,
+    verdict,
+    workingSet: {
+      targetMiB: memoryTargetMiB,
+      toleranceMiB: memoryToleranceMiB,
+      metric: 'renderer çalışma kümesi artışı / sekme',
+      medianMiB: memory.rendererPerTabMedianMiB,
+      minMiB: memory.rendererPerTabMinMiB,
+      maxMiB: memory.rendererPerTabMaxMiB,
+      spreadMiB: memory.rendererPerTabSpreadMiB,
+      runsWithinTarget: memory.runsWithinTarget,
+      runsWithinTolerance: memory.runsWithinTolerance
+    }
   }
 }
 
@@ -635,7 +770,7 @@ function markdownReport(report) {
   lines.push('## Yöntem')
   lines.push('')
   lines.push(`- **Açılış:** Her tarayıcı ${report.config.startupRuns} kez yeni profille soğuk başlatıldı; ilk sayfanın \`document.readyState === 'complete'\` olmasına kadar geçen süre ölçüldü. Tablo medyan, en iyi ve en kötü değeri gösterir.`)
-  lines.push(`- **Bellek:** Aynı yerel HTML örneğinden ${report.config.tabs} sekme açıldı; Windows işlem ağacının toplam çalışma kümesi ve CDP işlem türüne göre renderer çalışma kümesi kaydedildi. Sekme başına değer renderer toplamı / açık sekmedir.`)
+  lines.push(`- **Bellek:** Aynı yerel HTML örneğinden ${report.config.tabs} sekme açıldı; Windows işlem ağacının toplam çalışma kümesi ve CDP işlem türüne göre renderer çalışma kümesi kaydedildi. Sekme başına değer, aynı örnekte sekmeler açılmadan önceki renderer tabanı çıkarılarak bulunan **artış** / açık sekmedir; uygulamanın kendi arayüz renderer'ları sekme maliyeti sayılmaz. Brüt renderer/sekme değeri de raporda tutulur. Her yük ${report.config.workloadRuns} kez tekrarlandı; her tekrarda sabit yük boyunca ${report.config.memorySamples} örnek alınıp medyan kullanıldı.`)
   lines.push(`- **CPU:** ${report.config.tabs} sekme saniyede bir DOM güncellerken ${report.config.holdSeconds} sn boyunca tüm tarayıcı süreçlerinin kullanıcı+çekirdek CPU zamanı ölçüldü. Yüzde, tek çekirdeği 100 kabul eder.`)
   lines.push('- **JS yığını:** Her sekmede CDP `Performance.getMetrics` ile `JSHeapUsedSize` okundu; medyan sekme başına değer verildi.')
   lines.push('')
@@ -669,6 +804,24 @@ function markdownReport(report) {
     lines.push(`| ${item.label} | ${mem.totalWorkingSetMiB} MiB | ${mem.rendererWorkingSetMiB} MiB | ${mem.rendererPerTabMiB} MiB (${ratio}) | ${mem.jsHeapPerTabMedianMiB} MiB | ${mem.processCount} |`)
   }
   lines.push('')
+  const stability = report.stability
+  if (stability) {
+    lines.push('### Bellek hedefi kararlılığı')
+    lines.push('')
+    const ws = stability.workingSet
+    lines.push(`- Doğrulama ölçütü: **≤ ${stability.targetMiB} MiB/sekme özel bayt (commit)**, tolerans **±${stability.toleranceMiB} MiB**, **${stability.runs}** bağımsız yük tekrarı. Çalışma kümesi işletim sistemi tarafından kırpılıp önbelleklendiği için karar ölçütü olarak kullanılmaz.`)
+    lines.push(`- Sonuç: **${stability.verdict}** — özel bayt medyanı ${stability.medianMiB} MiB, aralık ${stability.minMiB}–${stability.maxMiB} MiB (yayılım ${stability.spreadMiB} MiB).`)
+    lines.push(`- Tekrarların ${stability.runsWithinTarget}/${stability.runs} tanesi özel bayt hedefinin altında, ${stability.runsWithinTolerance}/${stability.runs} tanesi tolerans bandında.`)
+    lines.push(`- Çalışma kümesi artışı: medyan ${ws.medianMiB} MiB, aralık ${ws.minMiB}–${ws.maxMiB} MiB (yayılım ${ws.spreadMiB} MiB); ${ws.runsWithinTolerance}/${stability.runs} tekrar ${ws.targetMiB} MiB hedefinin ${ws.toleranceMiB} MiB tolerans bandında.`)
+    lines.push('')
+    lines.push('| Tekrar | Özel bayt/sekme | Çalışma kümesi/sekme | Brüt/sekme | Örnekler (MiB) |')
+    lines.push('| --- | ---: | ---: | ---: | --- |')
+    const nexora = report.results.find((item) => item.id === 'nexora' && item.available)
+    for (const run of nexora.workload.runs) {
+      lines.push(`| ${run.run} | ${run.memory.privateRendererPerTabMiB} MiB | ${run.memory.rendererPerTabMiB} MiB | ${run.memory.grossRendererPerTabMiB} MiB | ${(run.memory.memorySamplesMiB || []).join(', ')} |`)
+    }
+    lines.push('')
+  }
   lines.push('### CPU (sabit yük)')
   lines.push('')
   lines.push('| Tarayıcı | CPU zamanı | Tek çekirdek | Tüm çekirdekler | CDP görev süresi | Grafik |')
@@ -733,6 +886,12 @@ async function main() {
     },
     config: {
       startupRuns,
+      workloadRuns,
+      memorySamples: Math.max(2, Math.min(4, Math.round(holdSeconds / 3))) + 1,
+      memoryTargetMiB,
+      memoryToleranceMiB,
+      privateTargetMiB,
+      privateToleranceMiB,
       tabs: tabCount,
       holdSeconds,
       fixture: 'yerel HTTP, no-store, 60 düğüm + 1 sn setInterval',
@@ -753,7 +912,7 @@ async function main() {
     const startup = await measureStartup(browser)
     console.log(`  ${browser.label}: açılış medyan ${startup.startupMsMedian} ms`)
     console.log(`  ${browser.label}: ${tabCount} sekme yükü ölçülüyor`)
-    const workload = await measureWorkload(browser)
+    const workload = await measureWorkloadRepeated(browser)
     report.results.push({
       id: browser.id,
       label: browser.label,
@@ -763,6 +922,7 @@ async function main() {
       workload
     })
   }
+  report.stability = stabilityOf(report)
 
   for (const browser of list.filter((item) => !item.available)) {
     report.results.push({
@@ -773,10 +933,15 @@ async function main() {
     })
   }
 
-  fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n', 'utf8')
-  fs.writeFileSync(mdPath, markdownReport(report), 'utf8')
   const stamp = report.environment.measuredAt.replace(/[:.]/g, '-')
-  fs.writeFileSync(path.join(artifactDir, `comparison-${stamp}.json`), JSON.stringify(report, null, 2) + '\n', 'utf8')
+  const artifactPath = writeDocs
+    ? path.join(artifactDir, `comparison-${stamp}.json`)
+    : path.join(artifactDir, 'memory-target.json')
+  fs.writeFileSync(artifactPath, JSON.stringify(report, null, 2) + '\n', 'utf8')
+  if (writeDocs) {
+    fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n', 'utf8')
+    fs.writeFileSync(mdPath, markdownReport(report), 'utf8')
+  }
 
   console.log('\nNexora tarayıcı karşılaştırması')
   for (const item of report.results) {
@@ -786,8 +951,16 @@ async function main() {
     }
     console.log(`  ${item.label}: açılış ${item.startup.startupMsMedian} ms · renderer/sekme ${item.workload.memory.rendererPerTabMiB} MiB · CPU ${item.workload.cpu.percentOfOneCore}%`)
   }
-  console.log(`Rapor: ${path.relative(root, mdPath)}`)
-  console.log(`Veri: ${path.relative(root, jsonPath)}`)
+  if (writeDocs) {
+    console.log(`Rapor: ${path.relative(root, mdPath)}`)
+    console.log(`Veri: ${path.relative(root, jsonPath)}`)
+  } else {
+    console.log(`Veri: ${path.relative(root, artifactPath)}`)
+  }
+  if (report.stability) {
+    const s = report.stability
+    console.log(`Kararlılık özeti (özel bayt): ${s.verdict} — medyan ${s.medianMiB} MiB, aralık ${s.minMiB}–${s.maxMiB} MiB (${s.runs} tekrar)`)
+  }
 }
 
 async function cleanup() {

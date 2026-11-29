@@ -15,10 +15,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Node 22 kur
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -80,10 +80,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Node 22 kur
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -100,6 +100,12 @@ jobs:
       - name: CDP duman testi
         run: npm run dist:smoke:cdp
 
+      - name: İçe aktarma raporu görsel doğrulaması
+        run: npm run test:visual
+
+      - name: Bellek hedefi (24 MiB özel bayt, 5 tekrar)
+        run: npm run test:memory-target
+
       - name: Gizlilik kanıtı (dış ağ isteği 0)
         run: npm run test:privacy
 
@@ -111,7 +117,7 @@ jobs:
 
       - name: Çıktıları yükle
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-windows-artifacts
           path: |
@@ -119,6 +125,7 @@ jobs:
             artifacts/performance/**
             artifacts/privacy/**
             artifacts/cdp/**
+            artifacts/visual/**
             artifacts/logs/**
           if-no-files-found: warn
 
@@ -128,7 +135,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Depoyu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Paket ve kaldırma sözleşmesini denetle
         run: |

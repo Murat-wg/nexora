@@ -44,17 +44,41 @@ function check(name, ok, detail) {
 /* CI artefaktında adım adım kanıt bırak; loglar girişsiz okunamadığında
    hangi kontrolün düştüğü bu dosyadan görülebilir. */
 function writeReport(status, error) {
+  const payload = {
+    status,
+    step: stepLabel,
+    error: error ? { message: error.message || String(error), stack: error.stack || '' } : null,
+    results,
+    capturedAt: new Date().toISOString()
+  }
   const dir = path.join(root, 'artifacts', 'cdp')
   try {
     fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, 'smoke-cdp.json'), JSON.stringify({
-      status,
-      step: stepLabel,
-      error: error ? { message: error.message || String(error), stack: error.stack || '' } : null,
-      results,
-      capturedAt: new Date().toISOString()
-    }, null, 2) + '\n')
+    fs.writeFileSync(path.join(dir, 'smoke-cdp.json'), JSON.stringify(payload, null, 2) + '\n')
   } catch { /* rapor yazılamazsa test sonucunu etkilemez */ }
+
+  /* Job log'una girişsiz erişilemediğinde bile sonuç iş sayfasında görünsün. */
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (!summaryPath) return
+  try {
+    const failed = results.filter((item) => !item.ok)
+    const lines = [
+      '### CDP duman testi',
+      '',
+      `- Durum: **${status}**`,
+      `- Son adım: ${stepLabel}`,
+      `- Kontroller: ${results.length - failed.length}/${results.length} geçti`,
+      error ? `- Hata: \`${error.message || String(error)}\`` : null,
+      ''
+    ]
+    if (failed.length) {
+      lines.push('#### Başarısız kontroller', '')
+      for (const item of failed) lines.push(`- ${item.name} — ${item.detail}`)
+      lines.push('')
+    }
+    lines.push('Ayrıntı: `artifacts/cdp/smoke-cdp.json`', '', '')
+    fs.appendFileSync(summaryPath, lines.filter((line) => line !== null).join('\n'))
+  } catch { /* summary yazılamazsa test sonucunu etkilemez */ }
 }
 
 async function getTargets() {

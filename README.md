@@ -256,14 +256,17 @@ Doğrudan çalıştırma:
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
+- `npm run test:visual`: içe aktarma raporunu paketli uygulamada CDP ile doğrular; ekran görüntüsü `artifacts/visual/import-skipped.png`, rapor `artifacts/visual/import-skipped.json`
+- `npm run test:memory-target`: 20 sekme yükünü 5 kez tekrarlar, sekme başına renderer özel baytını **24 MiB** eşik ve ±2 MiB toleransla doğrular; ham veri `artifacts/performance/memory-target.json`
 - Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
-- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, performans profili ve yükleyici sözleşmesi
-- CI çıktıları `dist/*.exe` ve `artifacts/performance/**` olarak yüklenir
+- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, görsel doğrulama, bellek hedefi, performans profili ve yükleyici sözleşmesi
+- CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,visual,logs}/**` olarak yüklenir; CDP, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
 - `npm run perf:compare`: Nexora, Edge ve varsa Chrome için soğuk açılış, sekme belleği ve CPU karşılaştırması yapar; sonuçlar [`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) dosyasına yazılır
-- `NEXORA_COMPARE_TABS` (varsayılan 20) ve `NEXORA_COMPARE_SECONDS` (varsayılan 10) ile yük ayarlanır; `NEXORA_COMPARE_BROWSERS=nexora` tek tarayıcıya odaklanır
+- `NEXORA_COMPARE_TABS` (varsayılan 20), `NEXORA_COMPARE_SECONDS` (varsayılan 10) ve `NEXORA_COMPARE_WORKLOAD_RUNS` (varsayılan 3) ile yük ayarlanır; `NEXORA_COMPARE_BROWSERS=nexora` tek tarayıcıya odaklanır
+- Çalışma kümesi işletim sistemi önbelleğine göre kaydığı için bellek kararı özel bayt üzerinden verilir; 90 MiB çalışma kümesi değeri raporda bilgi olarak kalır
 - Arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin/bölünmüş görünümler kompozitör yüzeyi tutar, sayfa durumu korunur
 - JSON raporu `artifacts/performance/nexora-perf-<zaman>.json` yoluna yazılır; JS yığını, düğüm sayısı, layout/style ve görev süreleri karşılaştırılır
 - Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır

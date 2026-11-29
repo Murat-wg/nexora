@@ -35,6 +35,7 @@
     "test:audit": "npm audit --audit-level=critical",
     "perf:profile": "node scripts/profile-performance.js",
     "perf:compare": "node scripts/compare-browsers.js",
+    "test:memory-target": "node scripts/check-memory-target.js",
     "dist:signed": "node scripts/signed-build.js",
     "cert:dev": "node scripts/make-dev-cert.js",
     "feed:prepare": "node scripts/prepare-feed.js",

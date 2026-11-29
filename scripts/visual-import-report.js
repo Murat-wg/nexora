@@ -21,6 +21,8 @@ const outDir = path.join(root, 'artifacts', 'visual')
 const sockets = []
 let child = null
 let seq = 1
+let launchError = null
+let visualReport = null
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -89,6 +91,7 @@ async function evaluate(ws, expression) {
 async function waitForServer() {
   const until = Date.now() + 25000
   while (Date.now() < until) {
+    if (launchError) throw launchError
     try { await targets(); return } catch { await sleep(250) }
   }
   throw new Error('CDP sunucusu başlamadı')
@@ -109,13 +112,25 @@ async function waitForTarget(match, timeout = 15000) {
 async function startApp() {
   const testData = path.join(os.tmpdir(), 'opencode', `nexora-visual-import-${process.pid}`)
   fs.mkdirSync(testData, { recursive: true })
-  const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+  /* CDP duman testiyle aynı sırayı izle: dağıtım paketi varsa onu kullan. */
+  const packaged = path.join(root, 'dist', 'win-unpacked', process.platform === 'win32' ? 'Nexora.exe' : 'Nexora')
+  const dev = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+  const app = fs.existsSync(packaged) ? packaged : dev
+  if (!fs.existsSync(app)) throw new Error(`Başlatılacak uygulama bulunamadı: ${app}`)
+  const args = app === packaged
+    ? [`--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
+    : ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
   const env = { ...process.env, APPDATA: testData, ELECTRON_ENABLE_LOGGING: '1' }
-  child = spawn(electron, ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr'], {
+  console.log(`  uygulama: ${path.relative(root, app)}`)
+  child = spawn(app, args, {
     cwd: root,
     env,
     windowsHide: true,
     stdio: 'ignore'
+  })
+  child.on('error', (err) => {
+    launchError = err
+    console.error(`::error::Görsel doğrulama uygulaması başlatılamadı: ${err.message}`)
   })
   await waitForServer()
 }
@@ -168,11 +183,16 @@ async function main() {
     while (Date.now() < due && document.readyState !== 'complete') {
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
-    return document.readyState === 'complete' &&
-      !!(window.nexora && typeof window.nexora.import.applySessions === 'function') &&
-      typeof renderSkipped === 'function'
+    return {
+      ready: document.readyState === 'complete',
+      bridge: !!(window.nexora && window.nexora.import && typeof window.nexora.import.applySessions === 'function'),
+      renderer: typeof renderSkipped,
+      url: location.href
+    }
   })()`)
-  if (!pageReady) throw new Error('İçe aktarma sayfası köprüsü hazır olmadı')
+  if (!pageReady || !pageReady.ready || !pageReady.bridge || pageReady.renderer !== 'function') {
+    throw new Error('İçe aktarma sayfası köprüsü hazır olmadı: ' + JSON.stringify(pageReady))
+  }
 
   const report = await evaluate(ws, `(async () => {
     const sample = ${JSON.stringify(SAMPLE)};
@@ -217,6 +237,7 @@ async function main() {
   const jsonPath = path.join(outDir, 'import-skipped.json')
   fs.writeFileSync(pngPath, Buffer.from(shot.data, 'base64'))
   fs.writeFileSync(jsonPath, JSON.stringify({ port, report, capturedAt: new Date().toISOString() }, null, 2) + '\n')
+  visualReport = report
   console.log('Görsel doğrulama tamam:')
   console.log(`  kart: ${report.groups} neden · ${report.total} öğe · gizli=${report.hidden}`)
   console.log(`  png : ${pngPath}`)
@@ -224,11 +245,33 @@ async function main() {
   console.log('\n' + report.text.split('\n').map((line) => '  ' + line).join('\n'))
 }
 
+function writeSummary(status, report, error) {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (!summaryPath) return
+  try {
+    const lines = [
+      '### İçe aktarma raporu görsel doğrulaması',
+      '',
+      `- Durum: **${status}**`,
+      report ? `- Kart: ${report.groups} neden · ${report.total} öğe · gizli=${report.hidden}` : null,
+      error ? `- Hata: \`${error.message || String(error)}\`` : null,
+      '',
+      'Ekran görüntüsü: `artifacts/visual/import-skipped.png`',
+      '',
+      ''
+    ]
+    fs.appendFileSync(summaryPath, lines.filter((line) => line !== null).join('\n'))
+  } catch { /* summary yazılamazsa sonucu etkilemez */ }
+}
+
 main()
-  .then(() => stopApp())
+  .then(() => { writeSummary('PASS', visualReport, null); return stopApp() })
   .then(() => { process.exit(0) })
   .catch(async (error) => {
-    console.error('Görsel doğrulama hatası:', error && error.message ? error.message : error)
+    const message = error && error.message ? error.message : String(error)
+    console.error('Görsel doğrulama hatası:', message)
+    console.error(`::error::Görsel doğrulama başarısız: ${message}`)
+    writeSummary('FAIL', visualReport, error)
     await stopApp()
     process.exit(1)
   })
