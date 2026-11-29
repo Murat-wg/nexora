@@ -35,6 +35,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 function check(name, ok, detail) {
   results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) })
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail === undefined ? '' : ' — ' + detail}`)
+  /* GitHub Actions bu satırı check annotation olarak gösterir; girişsiz
+     log erişimi olmadığında bile hangi kontrolün düştüğü okunabilir. */
+  if (!ok) console.error(`::error::CDP kontrolü başarısız: ${name}${detail === undefined ? '' : ' — ' + detail}`)
+}
+
+/* CI artefaktında adım adım kanıt bırak; loglar girişsiz okunamadığında
+   hangi kontrolün düştüğü bu dosyadan görülebilir. */
+function writeReport(status, error) {
+  const dir = path.join(root, 'artifacts', 'cdp')
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'smoke-cdp.json'), JSON.stringify({
+      status,
+      step: stepLabel,
+      error: error ? { message: error.message || String(error), stack: error.stack || '' } : null,
+      results,
+      capturedAt: new Date().toISOString()
+    }, null, 2) + '\n')
+  } catch { /* rapor yazılamazsa test sonucunu etkilemez */ }
 }
 
 async function getTargets() {
@@ -67,9 +86,10 @@ function evaluate(ws, expression, attempts = 6) {
       ws.removeEventListener('message', onMessage)
       if (msg.error) {
         const text = JSON.stringify(msg.error)
-        /* İlk sayfa yüklenirken CDP bağlamı yeniden oluşabilir; bu durumda
-           ifade çalıştırılmadan döner. Kısa süre bekleyip yeniden dene. */
-        if (attempts > 1 && /Execution context was destroyed|Cannot find context with specified id/.test(text)) {
+        /* İlk sayfa yüklenirken CDP bağlamı yeniden oluşabilir veya hedef
+           yeniden yayınlanabilir; komut çalıştırılmadan döner. Kısa süre
+           bekleyip yeniden dene. */
+        if (attempts > 1 && /Execution context was destroyed|Cannot find context with specified id|Inspected target navigated or closed|Target closed|WebSocket is not open/.test(text)) {
           setTimeout(() => { evaluate(ws, expression, attempts - 1).then(resolve, reject) }, 250)
           return
         }
@@ -706,11 +726,17 @@ async function main() {
 
   const failed = results.filter((r) => !r.ok)
   console.log(`\nSONUÇ: ${results.length - failed.length}/${results.length} geçti`)
+  writeReport(failed.length ? 'FAIL' : 'PASS', null)
   if (failed.length) process.exitCode = 1
 }
 
 main()
-  .catch((err) => { console.error('CDP duman testi hatası:', err); process.exitCode = 1 })
+  .catch((err) => {
+    console.error('CDP duman testi hatası:', err)
+    console.error(`::error::CDP duman testi başarısız (${stepLabel}): ${err && err.message ? err.message : String(err)}`)
+    writeReport('ERROR', err)
+    process.exitCode = 1
+  })
   .finally(async () => {
     if (loginServer) {
       try { loginServer.close() } catch { /* yoksay */ }
