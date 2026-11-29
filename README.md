@@ -225,6 +225,7 @@ Doğrudan çalıştırma:
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
+- `npm run perf:compare`: Nexora, Edge ve varsa Chrome için soğuk açılış, sekme belleği ve CPU karşılaştırması yapar; sonuçlar [`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) dosyasına yazılır
 - `NEXORA_PERF_TABS` (varsayılan 20) ve `NEXORA_PERF_SECONDS` (varsayılan 10) ile yük ayarlanır
 - JSON raporu `artifacts/performance/nexora-perf-<zaman>.json` yoluna yazılır; JS yığını, düğüm sayısı, layout/style ve görev süreleri karşılaştırılır
 - Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır
