@@ -62,20 +62,59 @@ async function getTargets() {
   return res.json()
 }
 
-function connect(wsUrl) {
+const wsMatcher = new WeakMap()
+const wsNext = new WeakMap()
+
+function resolveWs(ws) {
+  let live = ws
+  const seen = new Set()
+  while (wsNext.has(live) && !seen.has(live)) {
+    seen.add(live)
+    live = wsNext.get(live)
+  }
+  return live
+}
+
+function connect(wsUrl, matcher = null) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl)
     sockets.push(ws)
+    if (matcher) wsMatcher.set(ws, matcher)
     ws.addEventListener('open', () => resolve(ws), { once: true })
     ws.addEventListener('error', (e) => reject(new Error('WebSocket açılamadı: ' + (e.message || ''))), { once: true })
   })
 }
 
+/* Sayfa bağlamı yeniden oluştuğunda CDP soketi de kapanabilir. Hedef eşleşmesini
+   saklayıp yeniden bağlanır; çağıran eski ws referansını kullanmaya devam eder. */
+async function reconnect(ws) {
+  const original = resolveWs(ws)
+  const matcher = wsMatcher.get(original) || wsMatcher.get(ws)
+  if (!matcher) throw new Error('CDP soketi için hedef eşleşmesi yok')
+  const target = await waitForTarget(matcher, 15000)
+  const next = await connect(target.webSocketDebuggerUrl, matcher)
+  wsNext.set(original, next)
+  return next
+}
+
+function retryEvaluate(ws, expression, attempts, resolve, reject) {
+  setTimeout(async () => {
+    try {
+      let live = resolveWs(ws)
+      if (!live || live.readyState !== WebSocket.OPEN) live = await reconnect(ws)
+      evaluate(live, expression, attempts - 1).then(resolve, reject)
+    } catch (err) {
+      reject(err)
+    }
+  }, 250)
+}
+
 function evaluate(ws, expression, attempts = 6) {
+  const live = resolveWs(ws)
   const id = seq++
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      ws.removeEventListener('message', onMessage)
+      live.removeEventListener('message', onMessage)
       reject(new Error(`CDP zaman aşımı (${stepLabel}) | ifade: ${expression.slice(0, 200)}`))
     }, 20000)
     const onMessage = (event) => {
@@ -83,14 +122,14 @@ function evaluate(ws, expression, attempts = 6) {
       try { msg = JSON.parse(event.data) } catch { return }
       if (!msg || msg.id !== id) return
       clearTimeout(timer)
-      ws.removeEventListener('message', onMessage)
+      live.removeEventListener('message', onMessage)
       if (msg.error) {
         const text = JSON.stringify(msg.error)
         /* İlk sayfa yüklenirken CDP bağlamı yeniden oluşabilir veya hedef
            yeniden yayınlanabilir; komut çalıştırılmadan döner. Kısa süre
            bekleyip yeniden dene. */
         if (attempts > 1 && /Execution context was destroyed|Cannot find context with specified id|Inspected target navigated or closed|Target closed|WebSocket is not open/.test(text)) {
-          setTimeout(() => { evaluate(ws, expression, attempts - 1).then(resolve, reject) }, 250)
+          retryEvaluate(live, expression, attempts, resolve, reject)
           return
         }
         return reject(new Error(text))
@@ -106,12 +145,19 @@ function evaluate(ws, expression, attempts = 6) {
       if ('description' in value) return resolve(value.description)
       resolve(null)
     }
-    ws.addEventListener('message', onMessage)
-    ws.send(JSON.stringify({
-      id,
-      method: 'Runtime.evaluate',
-      params: { expression, awaitPromise: true, returnByValue: true, userGesture: true }
-    }))
+    live.addEventListener('message', onMessage)
+    try {
+      live.send(JSON.stringify({
+        id,
+        method: 'Runtime.evaluate',
+        params: { expression, awaitPromise: true, returnByValue: true, userGesture: true }
+      }))
+    } catch (err) {
+      clearTimeout(timer)
+      live.removeEventListener('message', onMessage)
+      if (attempts > 1) retryEvaluate(live, expression, attempts, resolve, reject)
+      else reject(err)
+    }
   })
 }
 
@@ -162,8 +208,9 @@ async function stopApp() {
 
 async function chrome() {
   if (chromeWs) return chromeWs
-  const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith('file:') && /renderer\/index\.html/.test(t.url))
-  const ws = await connect(target.webSocketDebuggerUrl)
+  const matcher = (t) => t.type === 'page' && t.url.startsWith('file:') && /renderer\/index\.html/.test(t.url)
+  const target = await waitForTarget(matcher)
+  const ws = await connect(target.webSocketDebuggerUrl, matcher)
   /* Hedef URL'si yayınlandığında preload köprüsü henüz enjekte edilmemiş
      olabilir; yalnızca CDP hedefine güvenmek yerine bridge'i bekleyin. */
   const ready = await evaluate(ws, `(async () => {
@@ -181,8 +228,9 @@ async function chrome() {
 async function openInternal(host, openMethod) {
   const ws = await chrome()
   await evaluate(ws, `window.nexora.${openMethod}()`)
-  const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith(`nexora://${host}/`))
-  return connect(target.webSocketDebuggerUrl)
+  const matcher = (t) => t.type === 'page' && t.url.startsWith(`nexora://${host}/`)
+  const target = await waitForTarget(matcher)
+  return connect(target.webSocketDebuggerUrl, matcher)
 }
 
 function startLoginServer() {
