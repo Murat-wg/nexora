@@ -13,7 +13,10 @@ değil, kullanıcının iş akışındadır.
 Hedef kitle, saniyeler içinde geri kurulan çok pencereli bir oturum, yerel
 PDF/Office/arşiv dosyalarının güvenli açılışı, hesap gerektirmeyen klasör/WebDAV
 senkronizasyonu ve varsayılan kapalı telemetri isteyen Windows kullanıcısıdır.
-Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md).
+Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md). Eklentilerin destek sınırı
+[`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde; ölçüm kanıtı
+[`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) raporunda
+(Nexora / Edge / Chrome; Chrome bu makinede kurulu olmadığı için "ölçülmedi").
 
 ## İlk kurulum ve tek adımlı geçiş
 
@@ -27,6 +30,11 @@ geçebilir; seçim yapılana kadar hiçbir ana süreç verisi gönderilmez. Men�
 Şifreler, çerezler ve ödeme bilgileri okunmaz. Dosya ilişkilendirmeleri varsayılan
 kapalıdır ve açılırsa yalnızca “Birlikte aç” listesine eklenir; varsayılan
 uygulama değişmez. Senkron klasörü isteğe bağlıdır, hesap gerekmez.
+
+Geri kurulamayan öğeler olursa `nexora://import` sayfasındaki **Ne geri
+kurulamadı?** kartı nedenleri (desteklenmeyen adres, yinelenen öğe, sınır
+aşımı, okunamayan dosya vb.) ve örnek adresleri gösterir; rapor yalnızca bu
+cihazda tutulur. İlk kurulum özeti de atlanan öğe sayısını bildirir.
 
 ## Teknoloji
 
@@ -98,6 +106,7 @@ Doğrudan çalıştırma:
 - `nexora://import` içinde Chrome/Edge `Sessions`, `Tabs_*`, JSON, HTML veya metin oturum dosyaları seçilir; önizlemede pencere başlıkları ve sekme sırası gösterilir
 - **Oturumu kaydet ve aç** düğmesi ayrıştırılmış oturumu kaydeder ve sekmeleri/pencereleri geri kurar; yalnızca yer imlerine eklemek için ayrı düğme kullanılır
 - SNSS ikili akışı best-effort okunur; komut yapısı çözülemezse dosyadaki URL'ler taranır
+- Geri kurulamayan öğeler nedenleriyle birlikte **Ne geri kurulamadı?** raporunda listelenir; özet ilk kurulum ekranında da gösterilir
 
 ### Adres çubuğu
 - Canlı arama önerileri (Google/Bing/DuckDuckGo/Yandex — ayarlardan seçilir)
@@ -124,7 +133,7 @@ Doğrudan çalıştırma:
 - `update_url` bildirimi JSON veya `gupdate` XML olabilir; sürüm ve CRX adresi
   ayrı okunur (aynı adresin ikili CRX sanılması hatası giderildi)
 - Eklentiler kalıcı oturumda tutulur; gizli pencerelerde çalışmaz
-- Eklenti desteği deneyseldir ve güvenlik uyarısı içerir
+- Eklenti desteği deneyseldir ve güvenlik uyarısı içerir; desteklenenler ve kapsam dışı API'ler [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde
 
 ### Eklenti mağazası
 - `nexora://store` veya `Ctrl+Shift+E` ile yerel eklenti mağazası
@@ -240,7 +249,7 @@ Doğrudan çalıştırma:
 
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
-- `npm run test:session` / `npm run test:setup`: SNSS/JSON oturum ayrıştırmasını ve diyalogsuz profil geçişini geçici profille doğrular
+- `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
@@ -346,6 +355,7 @@ nexora/
    │  ├─ permissions.js       Eklenti izin onayı
    │  ├─ passwords.js         safeStorage parola kasası
    │  ├─ importer.js          Chrome/Edge geçmiş ve oturum içe aktarma
+    │  ├─ import-skipped.js    Atlanan öğelerin neden/örnek raporu
    │  ├─ sqlite-lite.js       Salt-okunur SQLite okuyucu
    │  ├─ profiles.js          Profil yönetimi
    │  ├─ sessions.js          Oturum kaydetme/açma
@@ -677,13 +687,13 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   desteklenir; Chromium eklenti API'lerinin tamamı (gelişmiş `chrome.*` izinleri,
   MV3 service worker yaşam döngüsü vb.) birebir karşılanmaz. Güncelleme
   bildirimleri JSON ve `gupdate` XML biçimlerinde okunur; bildirimdeki CRX
-  adresine ikinci istekle inilir.
+  adresine ikinci istekle inilir. Ayrıntılı destek sınırı: [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md).
 - **Oturum içe aktarma:** SNSS komut akışı best-effort okunur; Chrome/Edge
   sürümüne göre değişen ikili alanlar nedeniyle pencere sınırları ve grup
   detayları her zaman birebir geri kurulmaz. Komut akışı çözülemezse URL
   taraması yedek olarak kullanılır. JSON/HTML/metin dışa aktarımlarında
   pencere, sekme sırası, grup ve sabitli bilgisi korunur; sınırlar 10 pencere
-  ve 200 sekmedir.
+  ve 200 sekmedir. Geri kurulamayan her öğe `nexora://import` sayfasındaki **Ne geri kurulamadı?** raporunda nedeniyle birlikte listelenir.
 - **Güncelleme:** Depodaki feed bir yer tutucudur. Gerçek HTTPS sunucusu ve
   ticari kod imzalama sertifikası dağıtım tarafında sağlanmalıdır. Yer tutucu
   saptanırsa arka planda güncelleme denetimi yapılmaz.

@@ -26,17 +26,23 @@ try {
 
 const { readTables, chromeTime } = require('./sqlite-lite')
 const { parseSessionFile, toSessionRecord } = require('./session-import')
+const { createSkipped } = require('./import-skipped')
 
 function logError(where, err) {
   console.error(LOG, where + ':', err && err.message ? err.message : err)
 }
 
-function failure(err) {
-  return { ok: false, added: 0, error: err && err.message ? err.message : String(err) }
+function failure(err, skipped) {
+  return {
+    ok: false,
+    added: 0,
+    skipped: skipped ? skipped.result() : undefined,
+    error: err && err.message ? err.message : String(err)
+  }
 }
 
-function cancelled() {
-  return { ok: false, cancelled: true, error: null }
+function cancelled(skipped) {
+  return { ok: false, cancelled: true, skipped: skipped ? skipped.result() : undefined, error: null }
 }
 
 function label(provider) {
@@ -49,21 +55,39 @@ function count(value) {
 }
 
 /** Validate/normalize an http(s) URL; return null for anything else. */
-function cleanURL(raw) {
-  if (typeof raw !== 'string') return null
-  let text = raw.trim().replace(/[\u0000\uFFFD]+$/, '').replace(/[.,;:!?)\]"'`]+$/, '')
-  if (!text || text.length >= 2048 || !/^https?:\/\//i.test(text)) return null
+function cleanURL(raw, skipped) {
+  if (typeof raw !== 'string') {
+    if (skipped) skipped.add('empty', raw)
+    return null
+  }
+  const text = raw.trim().replace(/[\u0000\uFFFD]+$/, '').replace(/[.,;:!?)\]"'`]+$/, '')
+  if (!text) {
+    if (skipped) skipped.add('empty', raw)
+    return null
+  }
+  if (text.length >= 2048) {
+    if (skipped) skipped.add('limit', raw)
+    return null
+  }
+  if (!/^https?:\/\//i.test(text)) {
+    if (skipped) skipped.add('protocol', raw)
+    return null
+  }
   try {
     const url = new URL(text)
-    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) return null
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) {
+      if (skipped) skipped.add('empty', raw)
+      return null
+    }
     return url.href
   } catch {
+    if (skipped) skipped.add('parse', raw)
     return null
   }
 }
 
 /** Convert a Chrome/Edge Bookmarks JSON document to Nexora bookmark rows. */
-function parseBookmarksJSON(text) {
+function parseBookmarksJSON(text, skipped) {
   const data = typeof text === 'string' ? JSON.parse(text) : text
   if (!data || typeof data !== 'object' || !data.roots || typeof data.roots !== 'object') {
     throw new Error('Bookmarks JSON kökleri (roots) bulunamadı')
@@ -74,16 +98,22 @@ function parseBookmarksJSON(text) {
   function walk(node) {
     if (!node || typeof node !== 'object') return
     if (node.type !== 'folder' && (node.type === 'url' || typeof node.url === 'string')) {
-      const url = cleanURL(node.url)
-      if (url && !seen.has(url) && out.length < MAX_BOOKMARKS) {
-        seen.add(url)
-        const time = chromeTime(node.date_added)
-        out.push({
-          id: crypto.randomUUID(),
-          url,
-          title: String(node.name || url).slice(0, 500),
-          time: time === null ? Date.now() : time
-        })
+      const url = cleanURL(node.url, skipped)
+      if (url) {
+        if (seen.has(url)) {
+          if (skipped) skipped.add('duplicate', url)
+        } else if (out.length >= MAX_BOOKMARKS) {
+          if (skipped) skipped.add('cap', url)
+        } else {
+          seen.add(url)
+          const time = chromeTime(node.date_added)
+          out.push({
+            id: crypto.randomUUID(),
+            url,
+            title: String(node.name || url).slice(0, 500),
+            time: time === null ? Date.now() : time
+          })
+        }
       }
     }
     if (Array.isArray(node.children)) {
@@ -98,7 +128,7 @@ function parseBookmarksJSON(text) {
 }
 
 /** Convert a copied Chrome/Edge History SQLite file to Nexora history rows. */
-function parseHistoryDB(file) {
+function parseHistoryDB(file, skipped) {
   const tables = readTables(file, ['urls', 'visits'])
   const urlRows = Array.isArray(tables.urls) ? tables.urls : []
   const visitRows = Array.isArray(tables.visits) ? tables.visits : []
@@ -106,7 +136,7 @@ function parseHistoryDB(file) {
   const byId = new Map()
   for (const row of urlRows) {
     const id = Number(row && row.id)
-    const url = cleanURL(row && row.url)
+    const url = cleanURL(row && row.url, skipped)
     if (!Number.isFinite(id) || !url) continue
     byId.set(id, {
       id,
@@ -142,6 +172,10 @@ function parseHistoryDB(file) {
       }
       previous.visits = Math.max(previous.visits, visits)
     } else {
+      if (byUrl.size >= MAX_HISTORY) {
+        if (skipped) skipped.add('cap', key)
+        continue
+      }
       byUrl.set(key, { id: crypto.randomUUID(), url: key, title: entry.title, time, visits })
     }
   }
@@ -161,7 +195,7 @@ function httpURL(raw, base) {
 }
 
 /** Chrome content setting kayıtlarından Nexora site izinleri çıkarır. */
-function parseProfilePermissions(preferences) {
+function parseProfilePermissions(preferences, skipped) {
   const out = { entries: [], skipped: 0 }
   const content = preferences && preferences.profile && preferences.profile.content_settings
   const exceptions = content && content.exceptions
@@ -181,6 +215,7 @@ function parseProfilePermissions(preferences) {
     const origin = patternOrigin(pattern)
     if (!origin) {
       out.skipped += 1
+      if (skipped) skipped.add('permission', pattern)
       return
     }
     const key = `${origin}|${type}`
@@ -215,7 +250,7 @@ function patternOrigin(pattern) {
 }
 
 /** Web Applications/_metadata dosyalarından Nexora PWA kayıtları çıkarır. */
-function parseProfilePWAs(files) {
+function parseProfilePWAs(files, skipped) {
   const out = []
   const seen = new Set()
   for (const entry of Array.isArray(files) ? files : []) {
@@ -225,9 +260,15 @@ function parseProfilePWAs(files) {
       const base = httpURL(data.app_url)
       const manifest = data.manifest && typeof data.manifest === 'object' ? data.manifest : {}
       const startUrl = httpURL(manifest.start_url, base) || httpURL(data.app_url)
-      if (!startUrl) continue
+      if (!startUrl) {
+        if (skipped) skipped.add('empty', data.app_url)
+        continue
+      }
       const scope = httpURL(manifest.scope, startUrl) || new URL('/', startUrl).href
-      if (seen.has(startUrl)) continue
+      if (seen.has(startUrl)) {
+        if (skipped) skipped.add('duplicate', startUrl)
+        continue
+      }
       seen.add(startUrl)
       const icons = Array.isArray(manifest.icons) ? manifest.icons : []
       let icon = null
@@ -252,7 +293,11 @@ function parseProfilePWAs(files) {
       })
     } catch (err) {
       logError('PWA meta verisi ' + (entry && entry.file ? path.basename(entry.file) : ''), err)
+      if (skipped) skipped.add('file', entry && entry.file ? path.basename(entry.file) : 'PWA')
     }
+  }
+  if (out.length > 100 && skipped) {
+    for (const app of out.slice(100)) skipped.add('cap', app.startUrl)
   }
   return out.slice(0, 100)
 }
@@ -285,7 +330,8 @@ function scanSessionURLs(buffer) {
 }
 
 /** Birden fazla SNSS/Session/Tabs dosyasını tek Nexora oturum kaydına çevirir. */
-function readSessionFiles(files, sourceName) {
+function readSessionFiles(files, sourceName, skipped) {
+  const collector = skipped || createSkipped()
   const windows = []
   const tabWindow = { tabs: [], activeIndex: 0, groups: [] }
   const groups = []
@@ -293,10 +339,16 @@ function readSessionFiles(files, sourceName) {
   const stats = { files: 0, commands: 0, structured: false, fallback: false }
   let source = 'snss'
 
-  for (const file of (Array.isArray(files) ? files : []).slice(0, MAX_SESSION_FILES)) {
+  const list = Array.isArray(files) ? files : []
+  for (let index = 0; index < list.length; index += 1) {
+    const file = list[index]
     const name = path.basename(file)
+    if (index >= MAX_SESSION_FILES) {
+      collector.add('cap', name)
+      continue
+    }
     try {
-      const parsed = parseSessionFile(name, fs.readFileSync(file))
+      const parsed = parseSessionFile(name, fs.readFileSync(file), collector)
       const info = parsed && parsed.stats ? parsed.stats : {}
       source = parsed.source || source
       stats.files += 1
@@ -317,15 +369,22 @@ function readSessionFiles(files, sourceName) {
       }
     } catch (err) {
       logError('oturum dosyası ' + name, err)
+      collector.add('file', name)
     }
   }
   if (tabWindow.tabs.length) windows.push(tabWindow)
   if (!windows.length) {
-    return { ok: false, added: 0, urls: [], session: null, stats, error: 'Oturum dosyalarında sekme bulunamadı' }
+    return {
+      ok: false, added: 0, urls: [], session: null, stats,
+      skipped: collector.result(), error: 'Oturum dosyalarında sekme bulunamadı'
+    }
   }
-  const session = toSessionRecord({ source, windows, groups, activeIndex: 0, stats }, sourceName || 'İçe aktarılan oturum')
+  const session = toSessionRecord({ source, windows, groups, activeIndex: 0, stats }, sourceName || 'İçe aktarılan oturum', collector)
   const urls = session.tabs.map((tab) => tab.url)
-  return { ok: true, added: urls.length, urls, session, stats: session.stats, error: null }
+  return {
+    ok: true, added: urls.length, urls, session, stats: session.stats,
+    skipped: collector.result(), error: null
+  }
 }
 
 class Importer {
@@ -342,16 +401,17 @@ class Importer {
     return result.filePaths
   }
 
-  async pickAndImportBookmarks(provider, filesOverride) {
+  async pickAndImportBookmarks(provider, filesOverride, skipped) {
+    const collector = skipped || createSkipped()
     try {
       const files = filesOverride || await this._pick({
         title: `${label(provider)} yer imlerini içe aktar`,
         properties: ['openFile'],
         filters: [{ name: 'Bookmarks* (JSON)', extensions: ['*'] }]
       })
-      if (!files) return cancelled()
+      if (!files) return cancelled(collector)
 
-      const incoming = parseBookmarksJSON(fs.readFileSync(files[0], 'utf8').replace(/^\uFEFF/, ''))
+      const incoming = parseBookmarksJSON(fs.readFileSync(files[0], 'utf8').replace(/^\uFEFF/, ''), collector)
       const stored = this.store.get('bookmarks', [])
       const existing = Array.isArray(stored) ? stored : []
       const merged = existing.slice()
@@ -362,22 +422,30 @@ class Importer {
       }
       let added = 0
       for (const item of incoming) {
-        if (seen.has(item.url)) continue
+        if (seen.has(item.url)) {
+          collector.add('duplicate', item.url)
+          continue
+        }
         seen.add(item.url)
         merged.push(item)
         added++
       }
       const final = merged.slice(-MAX_BOOKMARKS)
+      if (merged.length > final.length) {
+        for (const item of merged.slice(0, merged.length - final.length)) collector.add('cap', item.url)
+      }
       this.store.set('bookmarks', final)
       this.store.save()
-      return { ok: true, added, total: final.length, error: null }
+      return { ok: true, added, total: final.length, skipped: collector.result(), error: null }
     } catch (err) {
       logError('yer imleri', err)
-      return failure(err)
+      collector.add('file', label(provider))
+      return failure(err, collector)
     }
   }
 
-  async pickAndImportHistory(provider, filesOverride) {
+  async pickAndImportHistory(provider, filesOverride, skipped) {
+    const collector = skipped || createSkipped()
     let temp = null
     try {
       const files = filesOverride || await this._pick({
@@ -385,12 +453,12 @@ class Importer {
         properties: ['openFile'],
         filters: [{ name: 'History (SQLite)', extensions: ['*'] }]
       })
-      if (!files) return cancelled()
+      if (!files) return cancelled(collector)
 
       // Chrome dosyayı kilitli tutar; kopya üzerinde çalış.
       temp = path.join(os.tmpdir(), `nexora-history-${process.pid}-${crypto.randomUUID()}`)
       fs.copyFileSync(files[0], temp)
-      const incoming = parseHistoryDB(temp)
+      const incoming = parseHistoryDB(temp, collector)
 
       const stored = this.store.get('history', [])
       const existing = Array.isArray(stored) ? stored : []
@@ -402,7 +470,7 @@ class Importer {
       const byUrl = new Map()
       for (const item of [...existing, ...incoming]) {
         if (!item || typeof item !== 'object') continue
-        const url = cleanURL(item.url)
+        const url = cleanURL(item.url, collector)
         if (!url) continue
         const time = Number.isFinite(Number(item.time)) ? Number(item.time) : Date.now()
         const visits = count(item.visits)
@@ -423,14 +491,17 @@ class Importer {
           })
         }
       }
-      const final = [...byUrl.values()].sort((a, b) => b.time - a.time).slice(0, MAX_HISTORY)
+      const sorted = [...byUrl.values()].sort((a, b) => b.time - a.time)
+      const final = sorted.slice(0, MAX_HISTORY)
+      for (const item of sorted.slice(MAX_HISTORY)) collector.add('cap', item.url)
       const added = incoming.filter((item) => !existingUrls.has(item.url) && byUrl.has(item.url)).length
       this.store.set('history', final)
       this.store.save()
-      return { ok: true, added, total: final.length, error: null }
+      return { ok: true, added, total: final.length, skipped: collector.result(), error: null }
     } catch (err) {
       logError('geçmiş', err)
-      return failure(err)
+      collector.add('file', label(provider))
+      return failure(err, collector)
     } finally {
       if (temp) {
         try {
@@ -442,19 +513,20 @@ class Importer {
     }
   }
 
-  async pickAndImportSessions(provider, filesOverride) {
+  async pickAndImportSessions(provider, filesOverride, skipped) {
+    const collector = skipped || createSkipped()
     try {
       const files = filesOverride || await this._pick({
         title: `${label(provider)} oturum dosyalarını seç`,
         properties: ['openFile', 'multiSelections'],
         filters: [{ name: 'SNSS / Tabs / Session / JSON', extensions: ['snss', 'session', 'tabs', 'json', '*'] }]
       })
-      if (!files) return cancelled()
+      if (!files) return cancelled(collector)
       // Oturum depoyu değiştirmez; çağıran kaydetme/açma işlemini ayrıca yapar.
-      return readSessionFiles(files, `${label(provider)} oturumu`)
+      return readSessionFiles(files, `${label(provider)} oturumu`, collector)
     } catch (err) {
       logError('oturumlar', err)
-      return failure(err)
+      return failure(err, collector)
     }
   }
 
@@ -556,24 +628,26 @@ class Importer {
     return files
   }
 
-  readProfilePermissions(profilePath) {
+  readProfilePermissions(profilePath, skipped) {
     const file = path.join(profilePath, 'Preferences')
     try {
       const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
-      return parseProfilePermissions(data)
+      return parseProfilePermissions(data, skipped)
     } catch (err) {
       logError('site izinleri', err)
+      if (skipped) skipped.add('file', 'Preferences')
       return { entries: [], skipped: 0 }
     }
   }
 
-  readProfilePWAs(profilePath) {
-    return parseProfilePWAs(this.profileFiles(profilePath).pwaMetadata)
+  readProfilePWAs(profilePath, skipped) {
+    return parseProfilePWAs(this.profileFiles(profilePath).pwaMetadata, skipped)
   }
 
   /** Önizleme için okur; hiçbir Nexora verisini değiştirmez. */
   async inspectProfile(provider, profilePath) {
     const key = provider === 'edge' ? 'edge' : 'chrome'
+    const collector = createSkipped()
     const result = {
       ok: true,
       provider: key,
@@ -588,6 +662,7 @@ class Importer {
       },
       session: null,
       warnings: [],
+      skipped: null,
       error: null
     }
     const profile = this.resolveProfile(key, profilePath)
@@ -601,9 +676,10 @@ class Importer {
 
     if (files.bookmarks) {
       try {
-        const rows = parseBookmarksJSON(fs.readFileSync(files.bookmarks, 'utf8').replace(/^\uFEFF/, ''))
+        const rows = parseBookmarksJSON(fs.readFileSync(files.bookmarks, 'utf8').replace(/^\uFEFF/, ''), collector)
         result.items.bookmarks = { available: rows.length > 0, count: rows.length }
       } catch (err) {
+        collector.add('file', 'Bookmarks')
         result.warnings.push('Yer imleri okunamadı: ' + err.message)
       }
     }
@@ -612,9 +688,10 @@ class Importer {
       try {
         temp = path.join(os.tmpdir(), `nexora-history-preview-${process.pid}-${crypto.randomUUID()}`)
         fs.copyFileSync(files.history, temp)
-        const rows = parseHistoryDB(temp)
+        const rows = parseHistoryDB(temp, collector)
         result.items.history = { available: rows.length > 0, count: rows.length }
       } catch (err) {
+        collector.add('file', 'History')
         result.warnings.push('Geçmiş okunamadı: ' + err.message)
       } finally {
         if (temp) {
@@ -623,7 +700,7 @@ class Importer {
       }
     }
     if (files.sessions.length) {
-      const parsed = readSessionFiles(files.sessions, `${label(key)} oturumu`)
+      const parsed = readSessionFiles(files.sessions, `${label(key)} oturumu`, collector)
       if (parsed.session) {
         result.session = parsed.session
         result.items.sessions = {
@@ -637,7 +714,7 @@ class Importer {
         result.warnings.push('Oturum okunamadı: ' + (parsed.error || 'sekme bulunamadı'))
       }
     }
-    const permissions = this.readProfilePermissions(profile.path)
+    const permissions = this.readProfilePermissions(profile.path, collector)
     result.items.permissions = {
       available: permissions.entries.length > 0,
       count: permissions.entries.length,
@@ -645,19 +722,22 @@ class Importer {
       entries: permissions.entries
     }
     if (permissions.skipped) result.warnings.push(`${permissions.skipped} joker origin desteklenmediği için atlandı`)
-    const pwa = this.readProfilePWAs(profile.path)
+    const pwa = this.readProfilePWAs(profile.path, collector)
     result.items.pwa = { available: pwa.length > 0, count: pwa.length, entries: pwa }
+    result.skipped = collector.result()
     return result
   }
 
   /** Seçili verileri kopyalar; site izni/PWA kayıtlarını IPC'nin uygulaması için döndürür. */
   async importFromProfile(provider, profilePath, selection) {
     const key = provider === 'edge' ? 'edge' : 'chrome'
+    const collector = createSkipped()
     const profile = this.resolveProfile(key, profilePath)
     if (!profile) {
       return {
         ok: false, provider: key, profile: null, bookmarks: null, history: null,
         session: null, permissions: [], pwa: [], warnings: [],
+        skipped: collector.result(),
         error: 'Profil bulunamadı veya izin verilmeyen yol'
       }
     }
@@ -673,31 +753,34 @@ class Importer {
       permissions: [],
       pwa: [],
       warnings: [],
+      skipped: null,
       error: null
     }
     try {
       if (pick('bookmarks') && files.bookmarks) {
-        const res = await this.pickAndImportBookmarks(key, [files.bookmarks])
+        const res = await this.pickAndImportBookmarks(key, [files.bookmarks], collector)
         if (res.ok) result.bookmarks = res
         else result.warnings.push('Yer imleri: ' + (res.error || 'aktarılamadı'))
       }
       if (pick('history') && files.history) {
-        const res = await this.pickAndImportHistory(key, [files.history])
+        const res = await this.pickAndImportHistory(key, [files.history], collector)
         if (res.ok) result.history = res
         else result.warnings.push('Geçmiş: ' + (res.error || 'aktarılamadı'))
       }
       if (pick('sessions') && files.sessions.length) {
-        const res = readSessionFiles(files.sessions, `${label(key)} oturumu`)
+        const res = readSessionFiles(files.sessions, `${label(key)} oturumu`, collector)
         if (res.ok) result.session = res.session
         else result.warnings.push('Oturum: ' + (res.error || 'aktarılamadı'))
       }
-      if (pick('permissions')) result.permissions = this.readProfilePermissions(profile.path).entries
-      if (pick('pwa')) result.pwa = this.readProfilePWAs(profile.path)
+      if (pick('permissions')) result.permissions = this.readProfilePermissions(profile.path, collector).entries
+      if (pick('pwa')) result.pwa = this.readProfilePWAs(profile.path, collector)
     } catch (err) {
       logError('profil geçişi', err)
+      collector.add('file', label(key))
       result.ok = false
       result.error = err && err.message ? err.message : String(err)
     }
+    result.skipped = collector.result()
     return result
   }
 

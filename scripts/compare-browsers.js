@@ -620,7 +620,17 @@ function markdownReport(report) {
   lines.push('')
   lines.push(`> Ölçüm tarihi: ${report.environment.measuredAt} · Nexora ${report.environment.nexoraVersion || '1.3.0'} · ${report.environment.os}`)
   lines.push('')
-  lines.push('Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici ağ ve eklenti olmadan üretilmiştir. Tüm sayılar **düşük daha iyidir**. Edge, Chromium/Blink tabanlı olduğu için Chrome erişilemediğinde Chrome karşılaştırması için vekil olarak kullanılmıştır.')
+  lines.push('Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici ağ ve eklenti olmadan üretilmiştir. Tüm sayılar **düşük daha iyidir**. Kapsam üç tarayıcıdır: Nexora, Microsoft Edge ve Google Chrome. Edge, Chromium/Blink tabanlı olduğu için Chrome ölçülemediğinde Blink vekili olarak kullanılır; vekil sonucu Chrome sonucu yerine geçmez.')
+  lines.push('')
+  lines.push('| Tarayıcı | Durum | Sürüm / not |')
+  lines.push('| --- | --- | --- |')
+  for (const item of report.results) {
+    if (item.available) {
+      lines.push(`| ${item.label} | ölçüldü | ${item.version || '-'}${item.id === 'edge' ? ' · Blink vekili' : ''} |`)
+    } else {
+      lines.push(`| ${item.label} | ölçülmedi | ${item.reason || 'yürütülebilir dosya bulunamadı'} |`)
+    }
+  }
   lines.push('')
   lines.push('## Yöntem')
   lines.push('')
@@ -635,7 +645,11 @@ function markdownReport(report) {
   lines.push('')
   lines.push('| Tarayıcı | Medyan | En iyi | En kötü | Göreli |')
   lines.push('| --- | ---: | ---: | ---: | --- |')
-  for (const item of available) {
+  for (const item of report.results) {
+    if (!item.available) {
+      lines.push(`| ${item.label} | ölçülmedi — ${item.reason || 'yürütülebilir dosya bulunamadı'} | — | — | — |`)
+      continue
+    }
     const value = item.startup.startupMsMedian
     const ratio = Number.isFinite(value) && Number.isFinite(bestStartup) ? `${round(value / bestStartup)}×` : '—'
     lines.push(`| ${item.label} | ${value} ms | ${item.startup.startupMsMin} ms | ${item.startup.startupMsMax} ms | ${ratio} |`)
@@ -645,7 +659,11 @@ function markdownReport(report) {
   lines.push('')
   lines.push('| Tarayıcı | Toplam çalışma kümesi | Renderer toplamı | Sekme başına renderer | JS yığını (medyan/sekme) | Süreç |')
   lines.push('| --- | ---: | ---: | ---: | ---: | ---: |')
-  for (const item of available) {
+  for (const item of report.results) {
+    if (!item.available) {
+      lines.push(`| ${item.label} | ölçülmedi — ${item.reason || 'yürütülebilir dosya bulunamadı'} | — | — | — | — |`)
+      continue
+    }
     const mem = item.workload.memory
     const ratio = Number.isFinite(mem.rendererPerTabMiB) && Number.isFinite(bestPerTab) ? `${round(mem.rendererPerTabMiB / bestPerTab)}×` : '—'
     lines.push(`| ${item.label} | ${mem.totalWorkingSetMiB} MiB | ${mem.rendererWorkingSetMiB} MiB | ${mem.rendererPerTabMiB} MiB (${ratio}) | ${mem.jsHeapPerTabMedianMiB} MiB | ${mem.processCount} |`)
@@ -655,7 +673,11 @@ function markdownReport(report) {
   lines.push('')
   lines.push('| Tarayıcı | CPU zamanı | Tek çekirdek | Tüm çekirdekler | CDP görev süresi | Grafik |')
   lines.push('| --- | ---: | ---: | ---: | ---: | --- |')
-  for (const item of available) {
+  for (const item of report.results) {
+    if (!item.available) {
+      lines.push(`| ${item.label} | ölçülmedi — ${item.reason || 'yürütülebilir dosya bulunamadı'} | — | — | — | — |`)
+      continue
+    }
     const cpu = item.workload.cpu
     const ratio = Number.isFinite(cpu.percentOfOneCore) && Number.isFinite(bestCPU) ? `${round(cpu.percentOfOneCore / bestCPU)}×` : '—'
     lines.push(`| ${item.label} | ${cpu.cpuSeconds} sn | ${cpu.percentOfOneCore}% (${ratio}) | ${cpu.percentOfAllCores}% | ${cpu.taskDurationMs} ms | ${bar(cpu.percentOfOneCore, Math.max(...available.map((x) => x.workload.cpu.percentOfOneCore) || [1]))} |`)
@@ -673,7 +695,7 @@ function markdownReport(report) {
   lines.push('- Sekme belleği iyileştirmesi: arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin ve bölünmüş ekrandaki görünümler kompozitör yüzeyi tutar. Sayfa durumu ve `WebContents` korunur.')
   lines.push('- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; kalan bellek farkı iyileştirme alanı olarak açıkça durur.')
   lines.push('- Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.')
-  if (missing.length) lines.push(`- Bu makinede bulunamayan tarayıcı: ${missing.join(', ')}.`)
+  if (missing.length) lines.push(`- Üçlü kapsamda ölçülmeyen tarayıcı: ${missing.join(', ')} (yürütülebilir dosya bulunamadı); Edge sonuçları Blink vekili olarak raporlanır, Chrome yerine geçmez.`)
   lines.push('')
   lines.push('## Sınırlar')
   lines.push('')

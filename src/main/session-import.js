@@ -10,6 +10,7 @@
  */
 
 const path = require('node:path')
+const { createSkipped } = require('./import-skipped')
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024
 const MAX_TABS = 200
@@ -17,16 +18,33 @@ const MAX_WINDOWS = 10
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'nexora:', 'file:'])
 const HTTP_PROTOCOLS = new Set(['http:', 'https:'])
 
-function cleanURL(raw, protocols = ALLOWED_PROTOCOLS) {
-  if (typeof raw !== 'string') return null
+function cleanURL(raw, protocols = ALLOWED_PROTOCOLS, skipped) {
+  if (typeof raw !== 'string') {
+    if (skipped) skipped.add('empty', raw)
+    return null
+  }
   const text = raw.trim().replace(/[\u0000\uFFFD]+$/, '').replace(/[.,;:!?)\]"'`]+$/, '')
-  if (!text || text.length >= 4096) return null
+  if (!text) {
+    if (skipped) skipped.add('empty', raw)
+    return null
+  }
+  if (text.length >= 4096) {
+    if (skipped) skipped.add('limit', raw)
+    return null
+  }
   try {
     const url = new URL(text)
-    if (!protocols.has(url.protocol)) return null
-    if (protocols === HTTP_PROTOCOLS && !url.hostname) return null
+    if (!protocols.has(url.protocol)) {
+      if (skipped) skipped.add('protocol', raw)
+      return null
+    }
+    if (protocols === HTTP_PROTOCOLS && !url.hostname) {
+      if (skipped) skipped.add('empty', raw)
+      return null
+    }
     return url.href
   } catch {
+    if (skipped) skipped.add('parse', raw)
     return null
   }
 }
@@ -180,19 +198,26 @@ function looksLikeTabCommand(command) {
   return positive >= 2 && small
 }
 
-function dedupe(tabs) {
+function dedupe(tabs, skipped) {
   const out = []
   const seen = new Set()
   for (const tab of tabs) {
-    if (!tab || !tab.url || seen.has(tab.url)) continue
+    if (!tab || !tab.url) continue
+    if (seen.has(tab.url)) {
+      if (skipped) skipped.add('duplicate', tab.url)
+      continue
+    }
     seen.add(tab.url)
+    if (out.length >= MAX_TABS) {
+      if (skipped) skipped.add('cap', tab.url)
+      continue
+    }
     out.push(tab)
-    if (out.length >= MAX_TABS) break
   }
   return out
 }
 
-function parseSNSS(buffer) {
+function parseSNSS(buffer, skipped) {
   const commands = walkCommands(buffer)
   const entries = commands.map((command) => navEntry(command.payload))
   const navigations = entries.filter(Boolean)
@@ -232,7 +257,7 @@ function parseSNSS(buffer) {
     tabs = scanURLs(buffer).map((url) => ({ url, title: '', pinned: false, groupId: null }))
     fallback = true
   }
-  tabs = dedupe(tabs)
+  tabs = dedupe(tabs, skipped)
   return {
     source: 'snss',
     tabs,
@@ -242,14 +267,21 @@ function parseSNSS(buffer) {
   }
 }
 
-function normalizeTabs(items) {
+function normalizeTabs(items, skipped) {
   const out = []
   for (const item of Array.isArray(items) ? items : []) {
     let raw = item
     if (typeof item === 'string') raw = { url: item }
-    if (!raw || typeof raw !== 'object') continue
-    const url = cleanURL(raw.url || raw.href || raw.address)
-    if (!url || out.length >= MAX_TABS) continue
+    if (!raw || typeof raw !== 'object') {
+      if (skipped) skipped.add('empty', item)
+      continue
+    }
+    const url = cleanURL(raw.url || raw.href || raw.address, ALLOWED_PROTOCOLS, skipped)
+    if (!url) continue
+    if (out.length >= MAX_TABS) {
+      if (skipped) skipped.add('cap', url)
+      continue
+    }
     out.push({
       url,
       title: cleanTitle(raw.title || raw.name),
@@ -260,25 +292,25 @@ function normalizeTabs(items) {
   return out
 }
 
-function parseJSONSession(text, filename) {
+function parseJSONSession(text, filename, skipped) {
   const data = typeof text === 'string' ? JSON.parse(text) : text
   if (!data || typeof data !== 'object') throw new Error('Geçersiz oturum JSON dosyası')
 
   const source = Array.isArray(data) ? { tabs: data } : data
-  const rootTabs = normalizeTabs(source.tabs || (source.session && source.session.tabs))
+  const rootTabs = source.tabs || (source.session && source.session.tabs)
   const windows = []
   if (Array.isArray(source.windows)) {
     for (const value of source.windows.slice(0, MAX_WINDOWS)) {
       const raw = Array.isArray(value) ? { tabs: value } : value
       if (!raw || typeof raw !== 'object') continue
       windows.push({
-        tabs: normalizeTabs(raw.tabs || raw.tabUrls),
+        tabs: normalizeTabs(raw.tabs || raw.tabUrls, skipped),
         activeIndex: Number(raw.activeIndex) || 0,
         groups: Array.isArray(raw.groups) ? raw.groups : []
       })
     }
   }
-  if (!windows.length) windows.push({ tabs: rootTabs, activeIndex: Number(source.activeIndex) || 0, groups: source.groups || [] })
+  if (!windows.length) windows.push({ tabs: normalizeTabs(rootTabs, skipped), activeIndex: Number(source.activeIndex) || 0, groups: source.groups || [] })
 
   const groups = []
   const seenGroups = new Set()
@@ -294,10 +326,10 @@ function parseJSONSession(text, filename) {
   collect(source.groups)
   for (const window of windows) collect(window.groups)
 
+  for (const window of windows) window.tabs = dedupe(window.tabs, skipped)
   const flat = windows.length > 1
-    ? dedupe(windows.flatMap((window) => window.tabs))
-    : dedupe(windows[0].tabs)
-  for (const window of windows) window.tabs = dedupe(window.tabs)
+    ? dedupe(windows.flatMap((window) => window.tabs), skipped)
+    : windows[0].tabs.slice()
   const total = flat.length
   let used = 0
   for (const window of windows) {
@@ -315,50 +347,52 @@ function parseJSONSession(text, filename) {
   }
 }
 
-function parseTextSession(text, filename) {
+function parseTextSession(text, filename, skipped) {
   const pattern = /https?:\/\/[^\s"'<>\\`]+/gi
   const tabs = []
   for (const line of String(text).split(/\r?\n/)) {
     const match = pattern.exec(line)
     pattern.lastIndex = 0
     if (!match) continue
-    const url = cleanURL(match[0], HTTP_PROTOCOLS)
+    const url = cleanURL(match[0], HTTP_PROTOCOLS, skipped)
     if (!url) continue
     const separator = line.indexOf(' | ')
     const title = separator > 0 ? cleanTitle(line.slice(0, separator)) : ''
     tabs.push({ url, title, pinned: false, groupId: null })
     if (tabs.length >= MAX_TABS) break
   }
+  const cleanTabs = dedupe(tabs, skipped)
   return {
     source: 'text',
-    tabs: dedupe(tabs),
-    windows: [{ tabs: dedupe(tabs), activeIndex: 0, groups: [] }],
+    tabs: cleanTabs,
+    windows: [{ tabs: cleanTabs.slice(), activeIndex: 0, groups: [] }],
     groups: [],
     stats: { commands: 0, structured: true, fallback: true }
   }
 }
 
-function parseHTMLSession(text) {
+function parseHTMLSession(text, skipped) {
   const tabs = []
   const pattern = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a>/gi
   let match
   while ((match = pattern.exec(String(text))) !== null && tabs.length < MAX_TABS) {
-    const url = cleanURL(match[1] || match[2] || match[3], HTTP_PROTOCOLS)
+    const url = cleanURL(match[1] || match[2] || match[3], HTTP_PROTOCOLS, skipped)
     if (!url) continue
     const title = cleanTitle(match[4].replace(/<[^>]+>/g, ''))
     tabs.push({ url, title, pinned: false, groupId: null })
   }
+  const cleanTabs = dedupe(tabs, skipped)
   return {
     source: 'html',
-    tabs: dedupe(tabs),
-    windows: [{ tabs: dedupe(tabs), activeIndex: 0, groups: [] }],
+    tabs: cleanTabs,
+    windows: [{ tabs: cleanTabs.slice(), activeIndex: 0, groups: [] }],
     groups: [],
     stats: { commands: 0, structured: true, fallback: true }
   }
 }
 
 /** Tek bir oturum dosyasını ayrıştırır; hata durumunda exception fırlatır. */
-function parseSessionFile(filename, buffer) {
+function parseSessionFile(filename, buffer, skipped) {
   const data = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || [])
   if (!data.length) throw new Error('Oturum dosyası boş')
   if (data.length > MAX_FILE_BYTES) throw new Error('Oturum dosyası çok büyük')
@@ -366,19 +400,19 @@ function parseSessionFile(filename, buffer) {
   const extension = path.extname(name).toLowerCase()
   const head = data.length ? data[0] : 0
   if (extension === '.json' || head === 0x7b || head === 0x5b) {
-    return parseJSONSession(data.toString('utf8').replace(/^\uFEFF/, ''), name)
+    return parseJSONSession(data.toString('utf8').replace(/^\uFEFF/, ''), name, skipped)
   }
-  if (extension === '.html' || extension === '.htm') return parseHTMLSession(data.toString('utf8'))
+  if (extension === '.html' || extension === '.htm') return parseHTMLSession(data.toString('utf8'), skipped)
   const text = data.toString('utf8')
   if (!text.includes('\u0000') && /https?:\/\//i.test(text) && text.split(/\r?\n/).length > 1) {
-    return parseTextSession(text, name)
+    return parseTextSession(text, name, skipped)
   }
-  return parseSNSS(data)
+  return parseSNSS(data, skipped)
 }
 
 /** Kayda yazılacak sekmeyi son bir kez doğrular. */
-function recordTab(tab) {
-  const url = cleanURL(tab && tab.url)
+function recordTab(tab, skipped) {
+  const url = cleanURL(tab && tab.url, ALLOWED_PROTOCOLS, skipped)
   if (!url) return null
   return {
     url,
@@ -388,25 +422,28 @@ function recordTab(tab) {
   }
 }
 
-function recordTabs(tabs) {
-  return dedupe((Array.isArray(tabs) ? tabs : []).map(recordTab).filter(Boolean))
+function recordTabs(tabs, skipped) {
+  return dedupe((Array.isArray(tabs) ? tabs : []).map((tab) => recordTab(tab, skipped)).filter(Boolean), skipped)
 }
 
 /** Ayrıştırılmış oturumu SessionManager kaydına çevirir. */
-function toSessionRecord(parsed, sourceName) {
+function toSessionRecord(parsed, sourceName, skipped) {
   const windows = (Array.isArray(parsed.windows) ? parsed.windows : [])
     .filter((window) => window && Array.isArray(window.tabs) && window.tabs.length)
     .slice(0, MAX_WINDOWS)
     .map((window) => ({
-      tabs: recordTabs(window.tabs),
+      tabs: recordTabs(window.tabs, skipped),
       activeIndex: Number(window.activeIndex) || 0,
       groups: Array.isArray(window.groups) ? window.groups : []
     }))
     .filter((window) => window.tabs.length)
-  const tabs = recordTabs(windows.length ? windows.flatMap((window) => window.tabs) : parsed.tabs || [])
+  const tabs = recordTabs(windows.length ? windows.flatMap((window) => window.tabs) : parsed.tabs || [], skipped)
   let used = 0
   for (const window of windows) {
     const keep = Math.min(window.tabs.length, MAX_TABS - used)
+    if (keep < window.tabs.length) {
+      for (const tab of window.tabs.slice(keep)) if (skipped) skipped.add('cap', tab.url)
+    }
     window.tabs = window.tabs.slice(0, keep)
     used += window.tabs.length
   }

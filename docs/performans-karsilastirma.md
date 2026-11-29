@@ -1,8 +1,14 @@
 # Tarayıcı performans karşılaştırması
 
-> Ölçüm tarihi: 2026-11-29T14:52:01.641Z · Nexora 1.3.0.0 · win32 10.0.26200 (x64)
+> Ölçüm tarihi: 2026-11-29T15:31:24.165Z · Nexora 1.3.0.0 · win32 10.0.26200 (x64)
 
-Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici ağ ve eklenti olmadan üretilmiştir. Tüm sayılar **düşük daha iyidir**. Edge, Chromium/Blink tabanlı olduğu için Chrome erişilemediğinde Chrome karşılaştırması için vekil olarak kullanılmıştır.
+Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici ağ ve eklenti olmadan üretilmiştir. Tüm sayılar **düşük daha iyidir**. Kapsam üç tarayıcıdır: Nexora, Microsoft Edge ve Google Chrome. Edge, Chromium/Blink tabanlı olduğu için Chrome ölçülemediğinde Blink vekili olarak kullanılır; vekil sonucu Chrome sonucu yerine geçmez.
+
+| Tarayıcı | Durum | Sürüm / not |
+| --- | --- | --- |
+| Nexora (paketli) | ölçüldü | 1.3.0.0 |
+| Microsoft Edge | ölçüldü | 158.0.4370.45 · Blink vekili |
+| Google Chrome | ölçülmedi | Bu makinede yürütülebilir dosya bulunamadı |
 
 ## Yöntem
 
@@ -17,33 +23,36 @@ Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici 
 
 | Tarayıcı | Medyan | En iyi | En kötü | Göreli |
 | --- | ---: | ---: | ---: | --- |
-| Nexora (paketli) | 912 ms | 776 ms | 1091 ms | 1× |
-| Microsoft Edge | 1732 ms | 1700 ms | 1860 ms | 1.9× |
+| Nexora (paketli) | 705 ms | 646 ms | 868 ms | 1× |
+| Microsoft Edge | 1766 ms | 1557 ms | 10436 ms | 2.5× |
+| Google Chrome | ölçülmedi — Bu makinede yürütülebilir dosya bulunamadı | — | — | — |
 
 ### Sekme belleği
 
 | Tarayıcı | Toplam çalışma kümesi | Renderer toplamı | Sekme başına renderer | JS yığını (medyan/sekme) | Süreç |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Nexora (paketli) | 2041.49 MiB | 1763.28 MiB | 88.16 MiB (1.45×) | 0.85 MiB | 24 |
-| Microsoft Edge | 1596.25 MiB | 1218.6 MiB | 60.93 MiB (1×) | 0.55 MiB | 31 |
+| Nexora (paketli) | 2188.21 MiB | 1861.07 MiB | 93.05 MiB (1.52×) | 0.85 MiB | 24 |
+| Microsoft Edge | 1630.72 MiB | 1226.97 MiB | 61.35 MiB (1×) | 0.55 MiB | 32 |
+| Google Chrome | ölçülmedi — Bu makinede yürütülebilir dosya bulunamadı | — | — | — | — |
 
 ### CPU (sabit yük)
 
 | Tarayıcı | CPU zamanı | Tek çekirdek | Tüm çekirdekler | CDP görev süresi | Grafik |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Nexora (paketli) | 0.06 sn | 0.6% (1×) | 0.15% | 1.75 ms | ██░░░░░░░░░░░░░░░░░░░░░░ |
-| Microsoft Edge | 0.67 sn | 6.7% (11.17×) | 1.67% | 9.07 ms | ████████████████████████ |
+| Nexora (paketli) | 0.11 sn | 1.1% (1×) | 0.27% | 3.5 ms | ██░░░░░░░░░░░░░░░░░░░░░░ |
+| Microsoft Edge | 1.41 sn | 14.1% (12.82×) | 3.52% | 13.73 ms | ████████████████████████ |
+| Google Chrome | ölçülmedi — Bu makinede yürütülebilir dosya bulunamadı | — | — | — | — |
 
 ## Yorum
 
-- En hızlı soğuk açılış: **Nexora (paketli)** (912 ms).
-- Sekme başına en düşük renderer belleği: **Microsoft Edge** (60.93 MiB).
-- Sabit yükte en düşük CPU: **Nexora (paketli)** (0.6% tek çekirdek).
+- En hızlı soğuk açılış: **Nexora (paketli)** (705 ms).
+- Sekme başına en düşük renderer belleği: **Microsoft Edge** (61.35 MiB).
+- Sabit yükte en düşük CPU: **Nexora (paketli)** (1.1% tek çekirdek).
 - Nexora, aynı Blink motorunu kullandığı için saf sayfa işleme performansı benzerdir; farklar kabuk, arayüz ve arka plan servislerinden kaynaklanır.
 - Sekme belleği iyileştirmesi: arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin ve bölünmüş ekrandaki görünümler kompozitör yüzeyi tutar. Sayfa durumu ve `WebContents` korunur.
 - Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; kalan bellek farkı iyileştirme alanı olarak açıkça durur.
 - Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.
-- Bu makinede bulunamayan tarayıcı: Google Chrome.
+- Üçlü kapsamda ölçülmeyen tarayıcı: Google Chrome (yürütülebilir dosya bulunamadı); Edge sonuçları Blink vekili olarak raporlanır, Chrome yerine geçmez.
 
 ## Sınırlar
 

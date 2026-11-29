@@ -134,7 +134,18 @@ async function stopApp() {
 async function chrome() {
   if (chromeWs) return chromeWs
   const target = await waitForTarget((t) => t.type === 'page' && t.url.startsWith('file:') && /renderer\/index\.html/.test(t.url))
-  chromeWs = await connect(target.webSocketDebuggerUrl)
+  const ws = await connect(target.webSocketDebuggerUrl)
+  /* Hedef URL'si yayınlandığında preload köprüsü henüz enjekte edilmemiş
+     olabilir; yalnızca CDP hedefine güvenmek yerine bridge'i bekleyin. */
+  const ready = await evaluate(ws, `(async () => {
+    const due = Date.now() + 15000
+    while (Date.now() < due && !(window.nexora && typeof window.nexora.createTab === 'function')) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return !!(window.nexora && typeof window.nexora.createTab === 'function')
+  })()`)
+  if (!ready) throw new Error('Chrome renderer bridge hazır olmadı')
+  chromeWs = ws
   return chromeWs
 }
 

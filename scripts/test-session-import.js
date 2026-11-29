@@ -12,6 +12,8 @@ const {
   parseSessionFile,
   toSessionRecord
 } = require(path.join(__dirname, '..', 'src', 'main', 'session-import'))
+const { createSkipped, normalizeSkipped } = require(path.join(__dirname, '..', 'src', 'main', 'import-skipped'))
+const { readSessionFiles, parseBookmarksJSON } = require(path.join(__dirname, '..', 'src', 'main', 'importer'))
 const { SessionManager } = require(path.join(__dirname, '..', 'src', 'main', 'sessions'))
 
 let count = 0
@@ -158,6 +160,87 @@ check('dosya uzantısı ve içerik türü doğru ayrıştırıcıya yönlendiril
   const parsed = parseSessionFile('oturum.html', html)
   assert.equal(parsed.tabs[0].title, 'Başlık')
   assert.equal(parsed.tabs[0].url, 'https://example.org/yol')
+})
+
+check('atlanan sekmelerin nedeni ve örneği raporlanıyor', () => {
+  const skipped = createSkipped()
+  const parsed = parseJSONSession({
+    tabs: [
+      'https://a.example/',
+      'javascript:alert(1)',
+      'https://a.example/',
+      '',
+      'https://' + 'x'.repeat(5000)
+    ]
+  }, 'session.json', skipped)
+  assert.equal(parsed.tabs.length, 1)
+  const report = skipped.result()
+  for (const reason of ['protocol', 'duplicate', 'empty', 'limit']) {
+    assert.ok(report.groups.some((group) => group.reason === reason), reason)
+  }
+  assert.ok(report.entries.some((entry) => entry.reason === 'protocol' && entry.url.includes('javascript:')))
+})
+
+check('sekme sınırı aşımı cap nedeni olarak kaydediliyor', () => {
+  const skipped = createSkipped()
+  const items = Array.from({ length: 205 }, (_unused, index) => ({ url: `https://site${index}.example/` }))
+  const parsed = parseJSONSession({ tabs: items }, 'cok.json', skipped)
+  assert.equal(parsed.tabs.length, 200)
+  assert.ok(skipped.result().groups.some((group) => group.reason === 'cap' && group.count >= 5))
+})
+
+check('kayda yazılmadan atılan adresler de raporda görünüyor', () => {
+  const skipped = createSkipped()
+  const record = toSessionRecord({ source: 'json', windows: [{ tabs: [
+    { url: 'https://a.example/' },
+    { url: 'data:text/html,x' },
+    { url: 'https://a.example/' }
+  ] }] }, 'x.json', skipped)
+  assert.equal(record.tabs.length, 1)
+  const report = skipped.result()
+  assert.ok(report.groups.some((group) => group.reason === 'protocol'))
+  assert.ok(report.groups.some((group) => group.reason === 'duplicate'))
+})
+
+check('okunamayan oturum dosyası dosya nedeni olarak raporlanıyor', () => {
+  const skipped = createSkipped()
+  const original = console.error
+  console.error = () => {}
+  let result
+  try {
+    result = readSessionFiles([path.join(__dirname, 'yok-session.snss')], 'deneme', skipped)
+  } finally {
+    console.error = original
+  }
+  assert.equal(result.ok, false)
+  assert.ok(result.skipped.groups.some((group) => group.reason === 'file'))
+})
+
+check('yer imlerinde yinelenen ve desteklenmeyen adresler raporlanıyor', () => {
+  const skipped = createSkipped()
+  const rows = parseBookmarksJSON({ roots: { bookmark_bar: { children: [
+    { type: 'url', url: 'https://a.example/' },
+    { type: 'url', url: 'https://a.example/' },
+    { type: 'url', url: 'chrome://settings' },
+    { type: 'url', url: '' }
+  ] } } }, skipped)
+  assert.equal(rows.length, 1)
+  const report = skipped.result()
+  for (const reason of ['duplicate', 'protocol', 'empty']) {
+    assert.ok(report.groups.some((group) => group.reason === reason), reason)
+  }
+})
+
+check('rapor şekli ve Türkçe etiketler kararlı', () => {
+  const skipped = createSkipped()
+  skipped.add('protocol', 'javascript:alert(1)', 2)
+  const report = skipped.result()
+  assert.equal(report.total, 2)
+  assert.deepEqual(Object.keys(report).sort(), ['entries', 'groups', 'total'])
+  assert.equal(report.groups[0].label, 'Desteklenmeyen adres türü')
+  assert.deepEqual(report.entries[0], { url: 'javascript:alert(1)', reason: 'protocol', count: 2 })
+  const normalized = normalizeSkipped(report).result()
+  assert.deepEqual(normalized, report)
 })
 
 console.log('')

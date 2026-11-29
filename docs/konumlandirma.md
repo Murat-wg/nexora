@@ -6,7 +6,7 @@
 
 Blink, modern web uyumluluğu için gereken motoru sağlar; ürün farkı motorun kendisi değil, motorun çevresine kurulan iş akışıdır. Nexora, Chrome/Edge ile aynı sayfayı aynı şekilde çizmeyi hedeflemez. Hedef, kullanıcının her gün tekrarladığı işleri daha az adımda, daha az veri sızdırarak ve daha yerel bir şekilde yapmasıdır.
 
-Bu ayrım ölçümlere de yansır: [performans karşılaştırmasında](performans-karsilastirma.md) Nexora soğuk açılışta ve sabit yükte CPU’da öndedir; sekme başına renderer belleğinde Edge öndedir. Bellek farkı gizlenmez; olgunlaşmış süreç birleştirme bir iyileştirme alanıdır.
+Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-karsilastirma.md) Nexora **705 ms** soğuk açılış ve **%1,1** CPU ile öndedir; Edge **1766 ms / %14,1** ve sekme başına **61,35 MiB** renderer belleğiyle bellek tarafında öndedir; Nexora **93,05 MiB/sekmedir** (iyileştirmeden önceki 97,31 MiB’ye göre ~%4 daha az; önceki turda 88,16 MiB ölçüldü — tekrar gürültüsü ±4 MiB). Google Chrome bu makinede kurulu olmadığı için ölçülmedi ve raporda açıkça “ölçülmedi” olarak yer aldı; Edge’in Blink vekili sonucu Chrome sonucunun yerine geçmez. Kalan bellek farkı gizlenmez; olgunlaşmış süreç birleştirme iyileştirme alanıdır.
 
 ## Hedef kullanıcı
 
@@ -33,10 +33,19 @@ Bu ayrım ölçümlere de yansır: [performans karşılaştırmasında](performa
 | Hızlı başla | Gereksiz arka plan servisi yok; açılışta yalnızca geçerli HTTPS feed varsa güncelleme denetimi | [performans raporu](performans-karsilastirma.md), `nexora://diagnostics` |
 | Sessiz kal | Varsayılan telemetri kapalı, favicon’lar yerel üretilir, `.example` feed reddedilir; CDP ile 14 sn dış istek sayısı ölçülür | `npm run test:privacy`, `artifacts/privacy/network-zero.json` |
 
+## Konumlandırma üründe nerede görünüyor?
+
+| Kullanıcıya dokunuş | Yüzey | Kanıt |
+| --- | --- | --- |
+| İçe aktarmada neyin geri kurulamadığını söyler | `nexora://import` → “Ne geri kurulamadı?” kartı; neden grupları ve örnek adresler; ilk kurulum özetinde atlanan öğe sayısı | `src/main/import-skipped.js`, `npm run test:session` |
+| Eklenti sınırı nettir | [Eklenti kapsamı](eklenti-kapsami.md): CRX2/CRX3, izin onayı, HTTPS güncelleme; tam `chrome.*` API eşdeğerliği yok | `npm run test:extensions` |
+| Performans iddia değil kanıttır | [Üçlü performans raporu](performans-karsilastirma.md): Nexora / Edge / Chrome (“ölçülmedi”) satırları | `npm run perf:compare` |
+| Arka plan sekmesi belleği şişirmez | Etkin ve bölünmüş ekrandakiler dışındaki `WebContentsView` hiyerarşiden ayrılır; sayfa durumu korunur | `npm run test:tab-memory` |
+
 ## Bilinçli hayır listesi
 
 - **Chrome/Edge klonu:** Hayır. Uyumluluk Blink ile gelir; ürün iddiası kopyalamak değil, belirli kullanıcı için daha iyi iş akışıdır.
-- **Tam Chrome eklenti API parity:** Hayır. CRX2/CRX3 yükleme ve izin onayı var; gelişmiş `chrome.*` API’leri ve MV3 service worker yaşam döngüsü birebir hedef değildir.
+- **Tam Chrome eklenti API parity:** Hayır. Sınırın tamamı [Eklenti kapsamı](eklenti-kapsami.md) belgesinde; CRX2/CRX3 yükleme ve izin onayı var, gelişmiş `chrome.*` API’leri ve MV3 service worker yaşam döngüsü birebir hedef değildir.
 - **Varsayılan uygulama değiştirme:** Hayır. Dosya ilişkilendirmeleri yalnızca kullanıcı onayıyla “Birlikte aç” listesine eklenir.
 - **`.exe` çalıştırma:** Hayır. İndirilen yürütülebilirler açılmaz, güvenli bilgi sayfasında tutulur.
 - **Açık telemetri:** Hayır. Varsayılan ağ çağrısı yok; logs kırmızılanır, gönderim opt-in’dir.
@@ -45,7 +54,10 @@ Bu ayrım ölçümlere de yansır: [performans karşılaştırmasında](performa
 
 ## Başarı ölçütleri
 
-- Soğuk açılış medyanı 1,5 sn altında kalsın.
+- Soğuk açılış medyanı 1,5 sn altında kalsın (son ölçüm: 705 ms).
+- Sekme başına renderer belleği 90 MiB altında kalsın (son ölçüm: 93,05 MiB — hedef bu turda aşıldı; 20 sekme, yerel fixture, tekrar gürültüsü ±4 MiB, önceki turda 88,16 MiB).
+- Üçlü performans raporunda ölçülemeyen tarayıcı “ölçülmedi” olarak açıkça yer alsın; vekil sonuç gerçek ölçüm gibi sunulmasın.
+- İçe aktarmada atlanan her öğe nedeniyle birlikte arayüzde raporlansın; rapora gizli alan karışmasın.
 - Gizli ayar/about:blank dışı hassas alan sızdırma sayısı **0** olsun.
 - Kaydedilmiş oturum çoklu pencere geri kurulumu testlerde doğrulansın.
 - Telemetri varsayılan kapalı ve geçerli uç nokta olmadan ağ isteği **0** olsun.

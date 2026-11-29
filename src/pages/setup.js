@@ -194,6 +194,8 @@ function renderDone(result) {
   ]
   doneSummary.innerHTML = rows.map(([key, value]) => `<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join('')
   const warnings = (result.warnings || []).concat(result.error ? [result.error] : [])
+  const skippedTotal = Number(result.skipped && result.skipped.total) || 0
+  if (skippedTotal) warnings.push(`${skippedTotal} öğe geri kurulamadı; nedenleri İçe aktarma sayfasındaki “Ne geri kurulamadı?” raporunda görebilirsin.`)
   doneWarnings.textContent = warnings.join(' · ')
   doneWarnings.hidden = !warnings.length
   doneIntro.textContent = result.ok === false

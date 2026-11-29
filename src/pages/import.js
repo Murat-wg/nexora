@@ -31,11 +31,15 @@ const profileHint = $('#profileHint')
 const previewEl = $('#sessionPreview')
 const applySessionsBtn = $('#applySessionsBtn')
 const openSessionBtn = $('#openSessionBtn')
+const skippedCard = $('#skippedCard')
+const skippedReport = $('#skippedReport')
 
 let provider = 'chrome'
 let detected = []
 let sessionUrls = []
 let sessionData = null
+let skippedData = null
+let skippedSeen = false
 let statusTimer = null
 
 function showStatus(message, kind = '') {
@@ -82,6 +86,44 @@ function trText(value) {
   return typeof value === 'string' ? value.slice(0, 200) : ''
 }
 
+/* İçe aktarma sonucunda geri kurulamayan öğeleri nedenlerine göre gruplar.
+   Sunucudan gelen veri yalnızca bilinen alanlarla sınırlıdır; kaçış (esc)
+   uygulanmadan HTML'e yazılmaz. */
+function renderSkipped() {
+  skippedCard.hidden = !skippedSeen
+  if (!skippedSeen) {
+    skippedReport.innerHTML = ''
+    return
+  }
+  const groups = Array.isArray(skippedData && skippedData.groups) ? skippedData.groups : []
+  const total = Number(skippedData && skippedData.total) || 0
+  if (!total || !groups.length) {
+    skippedReport.innerHTML = '<div class="notice done">Bu içe aktarmada geri kurulamayan öğe yok.</div>'
+    applyI18n()
+    return
+  }
+  const entries = Array.isArray(skippedData.entries) ? skippedData.entries : []
+  let html = `<p class="hint">${total} öğe geri kurulamadı. Nedenler ve örnek adresler aşağıda.</p><div class="list">`
+  for (const group of groups.slice(0, 8)) {
+    const reason = esc(group && group.reason ? String(group.reason) : 'diger')
+    const label = esc(group && group.label ? String(group.label) : reason)
+    const count = Number(group && group.count) || 0
+    const samples = entries.filter((entry) => entry && entry.reason === group.reason && entry.url).slice(0, 3)
+    const sampleHTML = samples.length
+      ? `<div class="row-sub">${samples.map((entry) => esc(String(entry.url))).join('<br>')}</div>`
+      : ''
+    html += `<div class="row"><div class="row-main"><div class="row-sub">${label} · ${count}</div>${sampleHTML}</div></div>`
+  }
+  skippedReport.innerHTML = html + '</div>'
+  applyI18n()
+}
+
+function noteSkipped(result) {
+  skippedSeen = true
+  skippedData = (result && result.skipped) || null
+  renderSkipped()
+}
+
 function renderPreview() {
   if (!sessionUrls.length) {
     previewEl.innerHTML = ''
@@ -120,6 +162,9 @@ providerSegEl.addEventListener('click', (event) => {
   detected = []
   sessionUrls = []
   sessionData = null
+  skippedData = null
+  skippedSeen = false
+  renderSkipped()
   profileSelect.innerHTML = '<option value="">Varsayılan profil</option>'
   profileHint.textContent = ''
   $('#bookmarksCount').textContent = ''
@@ -156,6 +201,7 @@ async function runImport(kind, buttonId, countId) {
   button.disabled = true
   try {
     const result = await importCall(kind, provider)
+    noteSkipped(result)
     if (result && result.cancelled) {
       showStatus('İçe aktarma iptal edildi')
       return
@@ -182,6 +228,7 @@ $('#sessionsBtn').addEventListener('click', async () => {
   button.disabled = true
   try {
     const result = await importCall('sessions', provider)
+    noteSkipped(result)
     if (result && result.cancelled) {
       showStatus('Oturum algılama iptal edildi')
       return
@@ -209,7 +256,8 @@ openSessionBtn.addEventListener('click', async () => {
   if (!sessionData || !sessionUrls.length) return
   openSessionBtn.disabled = true
   try {
-    const result = await importCall('applySession', sessionData, true)
+    const result = await importCall('applySession', sessionData, true, skippedData)
+    noteSkipped(result)
     if (!result || result.ok === false || result.error) {
       showStatus('Oturum geri kurulamadı: ' + ((result && result.error) || 'bilinmeyen hata'), 'fail')
       openSessionBtn.disabled = false
@@ -231,7 +279,8 @@ applySessionsBtn.addEventListener('click', async () => {
   if (!sessionUrls.length) return
   applySessionsBtn.disabled = true
   try {
-    const result = await importCall('applySessions', sessionUrls)
+    const result = await importCall('applySessions', { urls: sessionUrls, skipped: skippedData })
+    noteSkipped(result)
     if (!result || result.ok === false || result.error) {
       showStatus('Yer imlerine eklenemedi: ' + ((result && result.error) || 'bilinmeyen hata'), 'fail')
       applySessionsBtn.disabled = false

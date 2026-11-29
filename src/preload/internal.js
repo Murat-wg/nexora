@@ -134,7 +134,7 @@ if (internal) {
       history: (provider) => invoke('internal:import:history', provider),
       sessions: (provider) => invoke('internal:import:sessions', provider),
       applySessions: (urls) => invoke('internal:import:apply-sessions', urls),
-      applySession: (session, open) => invoke('internal:import:apply-session', { session, open: !!open })
+      applySession: (session, open, skipped) => invoke('internal:import:apply-session', { session, open: !!open, skipped })
     },
 
     passwords: {

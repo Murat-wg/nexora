@@ -1,6 +1,6 @@
 {
   "environment": {
-    "measuredAt": "2026-11-29T14:52:01.641Z",
+    "measuredAt": "2026-11-29T15:31:24.165Z",
     "os": "win32 10.0.26200 (x64)",
     "cpuModel": "AMD Ryzen 3 2200G with Radeon Vega Graphics",
     "logicalCores": 4,
@@ -46,26 +46,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 608,
-            "startupMs": 1091,
+            "cdpMs": 369,
+            "startupMs": 646,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 2,
-            "cdpMs": 453,
-            "startupMs": 912,
+            "cdpMs": 450,
+            "startupMs": 868,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 3,
-            "cdpMs": 455,
-            "startupMs": 776,
+            "cdpMs": 429,
+            "startupMs": 705,
             "browser": "Chrome/156.0.8078.109"
           }
         ],
-        "startupMsMedian": 912,
-        "startupMsMin": 776,
-        "startupMsMax": 1091
+        "startupMsMedian": 705,
+        "startupMsMin": 646,
+        "startupMsMax": 868
       },
       "workload": {
         "tabs": 20,
@@ -75,20 +75,20 @@
           "classification": "cdp-process-info",
           "processCount": 24,
           "rendererProcessCount": 21,
-          "totalWorkingSetMiB": 2041.49,
-          "rendererWorkingSetMiB": 1763.28,
-          "rendererPerTabMiB": 88.16,
+          "totalWorkingSetMiB": 2188.21,
+          "rendererWorkingSetMiB": 1861.07,
+          "rendererPerTabMiB": 93.05,
           "jsHeapPerTabMedianMiB": 0.85,
           "jsHeapPerTabMaxMiB": 0.86
         },
         "cpu": {
-          "holdSeconds": 10.01,
-          "cpuSeconds": 0.06,
-          "percentOfOneCore": 0.6,
-          "percentOfAllCores": 0.15,
+          "holdSeconds": 10,
+          "cpuSeconds": 0.11,
+          "percentOfOneCore": 1.1,
+          "percentOfAllCores": 0.27,
           "logicalCores": 4,
-          "taskDurationMs": 1.75,
-          "scriptDurationMs": 0.22
+          "taskDurationMs": 3.5,
+          "scriptDurationMs": 0.41
         }
       }
     },
@@ -101,26 +101,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 645,
-            "startupMs": 1860,
+            "cdpMs": 1343,
+            "startupMs": 10436,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 2,
-            "cdpMs": 700,
-            "startupMs": 1700,
+            "cdpMs": 698,
+            "startupMs": 1766,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 3,
-            "cdpMs": 601,
-            "startupMs": 1732,
+            "cdpMs": 652,
+            "startupMs": 1557,
             "browser": "Edg/158.0.4370.45"
           }
         ],
-        "startupMsMedian": 1732,
-        "startupMsMin": 1700,
-        "startupMsMax": 1860
+        "startupMsMedian": 1766,
+        "startupMsMin": 1557,
+        "startupMsMax": 10436
       },
       "workload": {
         "tabs": 20,
@@ -128,22 +128,22 @@
         "creationMode": "cdp",
         "memory": {
           "classification": "cdp-process-info",
-          "processCount": 31,
+          "processCount": 32,
           "rendererProcessCount": 25,
-          "totalWorkingSetMiB": 1596.25,
-          "rendererWorkingSetMiB": 1218.6,
-          "rendererPerTabMiB": 60.93,
+          "totalWorkingSetMiB": 1630.72,
+          "rendererWorkingSetMiB": 1226.97,
+          "rendererPerTabMiB": 61.35,
           "jsHeapPerTabMedianMiB": 0.55,
           "jsHeapPerTabMaxMiB": 0.55
         },
         "cpu": {
-          "holdSeconds": 10.01,
-          "cpuSeconds": 0.67,
-          "percentOfOneCore": 6.7,
-          "percentOfAllCores": 1.67,
+          "holdSeconds": 10,
+          "cpuSeconds": 1.41,
+          "percentOfOneCore": 14.1,
+          "percentOfAllCores": 3.52,
           "logicalCores": 4,
-          "taskDurationMs": 9.07,
-          "scriptDurationMs": 0.68
+          "taskDurationMs": 13.73,
+          "scriptDurationMs": 5.79
         }
       }
     },

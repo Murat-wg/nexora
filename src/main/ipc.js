@@ -9,6 +9,7 @@ const {
   isExecutableFile, safeWebDAVURL
 } = require('./util')
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
+const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 
 function registerIpc(ctx) {
@@ -535,6 +536,7 @@ function registerIpc(ctx) {
       completed: true,
       summary,
       warnings,
+      skipped: normalizeSkipped(result.skipped).result(),
       error: result.error || null
     }
   })
@@ -654,18 +656,33 @@ function registerIpc(ctx) {
     return ctx.importer.pickAndImportSessions(providerOf(provider))
   })
 
-  ipcMain.handle('internal:import:apply-sessions', (event, urls) => {
+  ipcMain.handle('internal:import:apply-sessions', (event, arg) => {
     requireInternal(event)
+    const payload = arg && !Array.isArray(arg) && typeof arg === 'object' ? arg : { urls: arg }
+    const skipped = normalizeSkipped(payload.skipped)
     const list = Array.isArray(ctx.store.get('bookmarks', [])) ? ctx.store.get('bookmarks', []) : []
     const seen = new Set()
     for (const item of list) {
       const url = httpOrigin(item && item.url) ? String(item.url) : ''
       if (url) seen.add(url)
     }
+    const urls = Array.isArray(payload.urls) ? payload.urls : []
     let added = 0
-    for (const value of Array.isArray(urls) ? urls.slice(0, 1000) : []) {
+    for (let index = 0; index < urls.length; index += 1) {
+      const value = urls[index]
       const url = typeof value === 'string' ? value.trim() : value && typeof value.url === 'string' ? value.url.trim() : ''
-      if (!httpOrigin(url) || seen.has(url)) continue
+      if (!httpOrigin(url)) {
+        skipped.add('protocol', url || value)
+        continue
+      }
+      if (seen.has(url)) {
+        skipped.add('duplicate', url)
+        continue
+      }
+      if (added >= 1000) {
+        skipped.add('cap', url)
+        continue
+      }
       seen.add(url)
       let title = ''
       try { title = hostOf(url) || new URL(url).hostname } catch { title = '' }
@@ -674,7 +691,7 @@ function registerIpc(ctx) {
     }
     ctx.store.set('bookmarks', list.slice(-5000))
     ctx.refreshChrome()
-    return { ok: true, added, error: null }
+    return { ok: true, added, skipped: skipped.result(), error: null }
   })
 
   ipcMain.handle('internal:import:apply-session', async (event, arg) => {
@@ -691,7 +708,7 @@ function registerIpc(ctx) {
       if (win && typeof win.openSavedSession === 'function') opened = !!(await win.openSavedSession(saved.id))
     }
     ctx.refreshChrome()
-    return { ok: true, id: saved.id, opened, error: null }
+    return { ok: true, id: saved.id, opened, skipped: normalizeSkipped(arg && arg.skipped).result(), error: null }
   })
 
   /* ----------------------------- şifreler ---------------------------- */
