@@ -27,6 +27,7 @@ let smokeData = null
 const sockets = []
 let seq = 1
 let stepLabel = 'başlatma'
+let launchError = null
 
 const step = (label) => { stepLabel = label; console.log(`  adım: ${label}`) }
 
@@ -176,6 +177,7 @@ async function waitForTarget(match, timeout = 12000) {
 async function waitForServer() {
   const until = Date.now() + 25000
   while (Date.now() < until) {
+    if (launchError) throw launchError
     try { await getTargets(); return } catch { await sleep(250) }
   }
   throw new Error('CDP sunucusu başlamadı')
@@ -184,15 +186,36 @@ async function waitForServer() {
 async function startApp() {
   const testData = path.join(os.tmpdir(), 'opencode', `nexora-smoke-cdp-${process.pid}`)
   fs.mkdirSync(testData, { recursive: true })
-  const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+
+  /* Bu test dağıtım paketini sınar. Önce npm run dist çıktısını kullan; geliştirme
+     Electron ikilisi eksikse (CI'da postinstall atlanabiliyor) paketli exe hâlâ
+     vardır ve aynı köprüleri sunar. Yalnızca paket yoksa dev ikilisine düş. */
+  const packaged = path.join(root, 'dist', 'win-unpacked', process.platform === 'win32' ? 'Nexora.exe' : 'Nexora')
+  const dev = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')
+  const app = fs.existsSync(packaged) ? packaged : dev
+  if (!fs.existsSync(app)) {
+    throw new Error(`Başlatılacak uygulama bulunamadı: ${app} (önce npm run dist çalıştırın)`)
+  }
+  const args = app === packaged
+    ? [`--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
+    : ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
+
   /* Windows'ta Electron kullanıcı dizinini SHGetKnownFolderPath ile alır; APPDATA
      ortam değişkeni yeterli değildir. Ayrım için --user-data-dir zorunludur. */
   const env = { ...process.env, APPDATA: testData, ELECTRON_ENABLE_LOGGING: '1' }
-  child = spawn(electron, ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr'], {
+  console.log(`  uygulama: ${path.relative(root, app)}`)
+  child = spawn(app, args, {
     cwd: root,
     env,
     windowsHide: true,
     stdio: 'ignore'
+  })
+  /* spawn ENOENT gibi hatalarda 'error' olayı yakalanmazsa Node süreci hiçbir
+     annotation yazmadan anında çıkıyor; CI'da adım 1 saniyede düşüyordu. */
+  child.on('error', (err) => {
+    launchError = err
+    console.error(`::error::CDP uygulaması başlatılamadı (${path.relative(root, app)}): ${err.message}`)
+    writeReport('ERROR', err)
   })
   await waitForServer()
 }
