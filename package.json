@@ -31,6 +31,7 @@
     "test:extensions": "node scripts/test-extension-update.js",
     "test:tab-memory": "node scripts/test-tab-memory.js",
     "test:privacy": "node scripts/test-network-zero.js",
+    "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",
     "perf:profile": "node scripts/profile-performance.js",
     "perf:compare": "node scripts/compare-browsers.js",

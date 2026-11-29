@@ -6,7 +6,7 @@
 
 Blink, modern web uyumluluğu için gereken motoru sağlar; ürün farkı motorun kendisi değil, motorun çevresine kurulan iş akışıdır. Nexora, Chrome/Edge ile aynı sayfayı aynı şekilde çizmeyi hedeflemez. Hedef, kullanıcının her gün tekrarladığı işleri daha az adımda, daha az veri sızdırarak ve daha yerel bir şekilde yapmasıdır.
 
-Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-karsilastirma.md) Nexora **705 ms** soğuk açılış ve **%1,1** CPU ile öndedir; Edge **1766 ms / %14,1** ve sekme başına **61,35 MiB** renderer belleğiyle bellek tarafında öndedir; Nexora **93,05 MiB/sekmedir** (iyileştirmeden önceki 97,31 MiB’ye göre ~%4 daha az; önceki turda 88,16 MiB ölçüldü — tekrar gürültüsü ±4 MiB). Google Chrome bu makinede kurulu olmadığı için ölçülmedi ve raporda açıkça “ölçülmedi” olarak yer aldı; Edge’in Blink vekili sonucu Chrome sonucunun yerine geçmez. Kalan bellek farkı gizlenmez; olgunlaşmış süreç birleştirme iyileştirme alanıdır.
+Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-karsilastirma.md) üç tarayıcı da ölçüldü. Nexora **834 ms** soğuk açılış ve **%0,9** CPU ile sabit yükte öndedir; Google Chrome **628 ms** ile en hızlı açılır, **%30,18** CPU ile en çok kaynak tüketir; Microsoft Edge **1047 ms / %8,79** ve sekme başına **57,09 MiB** renderer belleğiyle bellek tarafında öndedir. Nexora bu turda **89,12 MiB/sekme** ölçüldü; 90 MiB hedefinin altında olsa da önceki turlarda 93,05 ve 88,16 MiB ölçüldüğü için ±4 MiB tekrar gürültüsü içinde hedefin kalıcı olarak karşılandığı iddia edilmez. Edge’in Blink vekili sonucu Chrome ölçümünün yerine geçmez. Kalan bellek farkı gizlenmez; olgunlaşmış süreç birleştirme iyileştirme alanıdır.
 
 ## Hedef kullanıcı
 
@@ -37,9 +37,9 @@ Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-kar
 
 | Kullanıcıya dokunuş | Yüzey | Kanıt |
 | --- | --- | --- |
-| İçe aktarmada neyin geri kurulamadığını söyler | `nexora://import` → “Ne geri kurulamadı?” kartı; neden grupları ve örnek adresler; ilk kurulum özetinde atlanan öğe sayısı | `src/main/import-skipped.js`, `npm run test:session` |
+| İçe aktarmada neyin geri kurulamadığını söyler | `nexora://import` → “Ne geri kurulamadı?” kartı; neden grupları ve örnek adresler; ilk kurulum özetinde atlanan öğe sayısı | `src/main/import-skipped.js`, `npm run test:session`, `npm run test:visual` |
 | Eklenti sınırı nettir | [Eklenti kapsamı](eklenti-kapsami.md): CRX2/CRX3, izin onayı, HTTPS güncelleme; tam `chrome.*` API eşdeğerliği yok | `npm run test:extensions` |
-| Performans iddia değil kanıttır | [Üçlü performans raporu](performans-karsilastirma.md): Nexora / Edge / Chrome (“ölçülmedi”) satırları | `npm run perf:compare` |
+| Performans iddia değil kanıttır | [Üçlü performans raporu](performans-karsilastirma.md): Nexora / Edge / Chrome satırları, bu turda üçü de ölçüldü | `npm run perf:compare` |
 | Arka plan sekmesi belleği şişirmez | Etkin ve bölünmüş ekrandakiler dışındaki `WebContentsView` hiyerarşiden ayrılır; sayfa durumu korunur | `npm run test:tab-memory` |
 
 ## Bilinçli hayır listesi
@@ -54,9 +54,9 @@ Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-kar
 
 ## Başarı ölçütleri
 
-- Soğuk açılış medyanı 1,5 sn altında kalsın (son ölçüm: 705 ms).
-- Sekme başına renderer belleği 90 MiB altında kalsın (son ölçüm: 93,05 MiB — hedef bu turda aşıldı; 20 sekme, yerel fixture, tekrar gürültüsü ±4 MiB, önceki turda 88,16 MiB).
-- Üçlü performans raporunda ölçülemeyen tarayıcı “ölçülmedi” olarak açıkça yer alsın; vekil sonuç gerçek ölçüm gibi sunulmasın.
+- Soğuk açılış medyanı 1,5 sn altında kalsın (son ölçüm: 834 ms).
+- Sekme başına renderer belleği 90 MiB altında kalsın (son ölçüm: 89,12 MiB — hedefin altında, fakat önceki turlar 93,05 ve 88,16 MiB olduğu için ±4 MiB tekrar gürültüsüyle kalıcı başarı iddia edilmez; 20 sekme, yerel fixture).
+- Üçlü performans raporunda ölçülemeyen tarayıcı “ölçülmedi” olarak açıkça yer alsın; vekil sonuç gerçek ölçüm gibi sunulmasın (bu turda üç tarayıcı da ölçüldü).
 - İçe aktarmada atlanan her öğe nedeniyle birlikte arayüzde raporlansın; rapora gizli alan karışmasın.
 - Gizli ayar/about:blank dışı hassas alan sızdırma sayısı **0** olsun.
 - Kaydedilmiş oturum çoklu pencere geri kurulumu testlerde doğrulansın.

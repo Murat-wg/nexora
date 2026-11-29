@@ -16,7 +16,7 @@ senkronizasyonu ve varsayılan kapalı telemetri isteyen Windows kullanıcısıd
 Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md). Eklentilerin destek sınırı
 [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde; ölçüm kanıtı
 [`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) raporunda
-(Nexora / Edge / Chrome; Chrome bu makinede kurulu olmadığı için "ölçülmedi").
+(Nexora / Edge / Chrome; üçü de bu makinede ölçüldü).
 
 ## İlk kurulum ve tek adımlı geçiş
 
@@ -34,7 +34,9 @@ uygulama değişmez. Senkron klasörü isteğe bağlıdır, hesap gerekmez.
 Geri kurulamayan öğeler olursa `nexora://import` sayfasındaki **Ne geri
 kurulamadı?** kartı nedenleri (desteklenmeyen adres, yinelenen öğe, sınır
 aşımı, okunamayan dosya vb.) ve örnek adresleri gösterir; rapor yalnızca bu
-cihazda tutulur. İlk kurulum özeti de atlanan öğe sayısını bildirir.
+cihazda tutulur. İlk kurulum özeti de atlanan öğe sayısını bildirir. Kartın CDP
+ekran görüntüsü `npm run test:visual` ile `artifacts/visual/import-skipped.png`
+altına alınır.
 
 ## Teknoloji
 

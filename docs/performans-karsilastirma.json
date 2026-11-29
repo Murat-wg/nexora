@@ -1,6 +1,6 @@
 {
   "environment": {
-    "measuredAt": "2026-11-29T15:31:24.165Z",
+    "measuredAt": "2026-11-29T15:47:06.917Z",
     "os": "win32 10.0.26200 (x64)",
     "cpuModel": "AMD Ryzen 3 2200G with Radeon Vega Graphics",
     "logicalCores": 4,
@@ -32,8 +32,8 @@
     {
       "id": "chrome",
       "label": "Google Chrome",
-      "available": false,
-      "version": null
+      "available": true,
+      "version": "158.0.8127.89"
     }
   ],
   "results": [
@@ -46,26 +46,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 369,
-            "startupMs": 646,
+            "cdpMs": 524,
+            "startupMs": 1154,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 2,
-            "cdpMs": 450,
-            "startupMs": 868,
+            "cdpMs": 462,
+            "startupMs": 834,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 3,
-            "cdpMs": 429,
-            "startupMs": 705,
+            "cdpMs": 463,
+            "startupMs": 732,
             "browser": "Chrome/156.0.8078.109"
           }
         ],
-        "startupMsMedian": 705,
-        "startupMsMin": 646,
-        "startupMsMax": 868
+        "startupMsMedian": 834,
+        "startupMsMin": 732,
+        "startupMsMax": 1154
       },
       "workload": {
         "tabs": 20,
@@ -75,20 +75,20 @@
           "classification": "cdp-process-info",
           "processCount": 24,
           "rendererProcessCount": 21,
-          "totalWorkingSetMiB": 2188.21,
-          "rendererWorkingSetMiB": 1861.07,
-          "rendererPerTabMiB": 93.05,
+          "totalWorkingSetMiB": 2095.65,
+          "rendererWorkingSetMiB": 1782.39,
+          "rendererPerTabMiB": 89.12,
           "jsHeapPerTabMedianMiB": 0.85,
           "jsHeapPerTabMaxMiB": 0.86
         },
         "cpu": {
-          "holdSeconds": 10,
-          "cpuSeconds": 0.11,
-          "percentOfOneCore": 1.1,
-          "percentOfAllCores": 0.27,
+          "holdSeconds": 10.01,
+          "cpuSeconds": 0.09,
+          "percentOfOneCore": 0.9,
+          "percentOfAllCores": 0.22,
           "logicalCores": 4,
-          "taskDurationMs": 3.5,
-          "scriptDurationMs": 0.41
+          "taskDurationMs": 9.27,
+          "scriptDurationMs": 1.37
         }
       }
     },
@@ -101,26 +101,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 1343,
-            "startupMs": 10436,
+            "cdpMs": 749,
+            "startupMs": 967,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 2,
-            "cdpMs": 698,
-            "startupMs": 1766,
+            "cdpMs": 627,
+            "startupMs": 1047,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 3,
-            "cdpMs": 652,
-            "startupMs": 1557,
+            "cdpMs": 631,
+            "startupMs": 1248,
             "browser": "Edg/158.0.4370.45"
           }
         ],
-        "startupMsMedian": 1766,
-        "startupMsMin": 1557,
-        "startupMsMax": 10436
+        "startupMsMedian": 1047,
+        "startupMsMin": 967,
+        "startupMsMax": 1248
       },
       "workload": {
         "tabs": 20,
@@ -130,28 +130,77 @@
           "classification": "cdp-process-info",
           "processCount": 32,
           "rendererProcessCount": 25,
-          "totalWorkingSetMiB": 1630.72,
-          "rendererWorkingSetMiB": 1226.97,
-          "rendererPerTabMiB": 61.35,
+          "totalWorkingSetMiB": 1541.14,
+          "rendererWorkingSetMiB": 1141.76,
+          "rendererPerTabMiB": 57.09,
           "jsHeapPerTabMedianMiB": 0.55,
           "jsHeapPerTabMaxMiB": 0.55
         },
         "cpu": {
-          "holdSeconds": 10,
-          "cpuSeconds": 1.41,
-          "percentOfOneCore": 14.1,
-          "percentOfAllCores": 3.52,
+          "holdSeconds": 10.01,
+          "cpuSeconds": 0.88,
+          "percentOfOneCore": 8.79,
+          "percentOfAllCores": 2.2,
           "logicalCores": 4,
-          "taskDurationMs": 13.73,
-          "scriptDurationMs": 5.79
+          "taskDurationMs": 9.88,
+          "scriptDurationMs": 2.12
         }
       }
     },
     {
       "id": "chrome",
       "label": "Google Chrome",
-      "available": false,
-      "reason": "Bu makinede yürütülebilir dosya bulunamadı"
+      "version": "158.0.8127.89",
+      "available": true,
+      "startup": {
+        "runs": [
+          {
+            "run": 1,
+            "cdpMs": 495,
+            "startupMs": 628,
+            "browser": "Chrome/158.0.8127.89"
+          },
+          {
+            "run": 2,
+            "cdpMs": 472,
+            "startupMs": 621,
+            "browser": "Chrome/158.0.8127.89"
+          },
+          {
+            "run": 3,
+            "cdpMs": 477,
+            "startupMs": 696,
+            "browser": "Chrome/158.0.8127.89"
+          }
+        ],
+        "startupMsMedian": 628,
+        "startupMsMin": 621,
+        "startupMsMax": 696
+      },
+      "workload": {
+        "tabs": 20,
+        "openedTabs": 20,
+        "creationMode": "cdp",
+        "memory": {
+          "classification": "cdp-process-info",
+          "processCount": 31,
+          "rendererProcessCount": 26,
+          "totalWorkingSetMiB": 1534.97,
+          "rendererWorkingSetMiB": 1214.58,
+          "rendererPerTabMiB": 60.73,
+          "jsHeapPerTabMedianMiB": 0.55,
+          "jsHeapPerTabMaxMiB": 0.55
+        },
+        "cpu": {
+          "holdSeconds": 10.01,
+          "cpuSeconds": 3.02,
+          "percentOfOneCore": 30.18,
+          "percentOfAllCores": 7.55,
+          "logicalCores": 4,
+          "taskDurationMs": 9.29,
+          "scriptDurationMs": 1.9
+        }
+      }
     }
   ]
 }
