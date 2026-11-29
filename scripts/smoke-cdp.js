@@ -52,7 +52,7 @@ function connect(wsUrl) {
   })
 }
 
-function evaluate(ws, expression) {
+function evaluate(ws, expression, attempts = 6) {
   const id = seq++
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -65,7 +65,16 @@ function evaluate(ws, expression) {
       if (!msg || msg.id !== id) return
       clearTimeout(timer)
       ws.removeEventListener('message', onMessage)
-      if (msg.error) return reject(new Error(JSON.stringify(msg.error)))
+      if (msg.error) {
+        const text = JSON.stringify(msg.error)
+        /* İlk sayfa yüklenirken CDP bağlamı yeniden oluşabilir; bu durumda
+           ifade çalıştırılmadan döner. Kısa süre bekleyip yeniden dene. */
+        if (attempts > 1 && /Execution context was destroyed|Cannot find context with specified id/.test(text)) {
+          setTimeout(() => { evaluate(ws, expression, attempts - 1).then(resolve, reject) }, 250)
+          return
+        }
+        return reject(new Error(text))
+      }
       if (msg.result && msg.result.exceptionDetails) {
         const ex = msg.result.exceptionDetails
         const detail = ex.exception && ex.exception.description ? ex.exception.description : ''
