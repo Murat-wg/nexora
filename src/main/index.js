@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const { EventEmitter } = require('node:events')
 const { app, protocol, session, nativeTheme, Menu, dialog, shell, ipcMain } = require('electron')
 
-const { Store, DEFAULT_SETTINGS } = require('./store')
+const { Store, DEFAULT_SETTINGS, DEFAULT_STATE } = require('./store')
 const { DownloadManager } = require('./downloads')
 const { ExtensionManager } = require('./extensions')
 const { ArchiveManager } = require('./archives')
@@ -391,6 +391,7 @@ function bootstrap() {
     ? activeProfile.storeFile
     : path.join(userData, 'nexora.json')
   store = new Store(storeFile, {
+    ...DEFAULT_STATE,
     settings: DEFAULT_SETTINGS,
     bookmarks: defaultBookmarks(),
     history: [],
@@ -495,7 +496,10 @@ function bootstrap() {
 
   const startup = store.get('settings').startup
   const restore = store.get('session')
-  if (startup === 'restore' && restore && Array.isArray(restore.tabs) && restore.tabs.length) {
+  const firstRun = store.get('setupCompleted', false) !== true
+  if (firstRun) {
+    ctx.createWindow({ url: 'nexora://baslangic' })
+  } else if (startup === 'restore' && restore && Array.isArray(restore.tabs) && restore.tabs.length) {
     ctx.createWindow({ bounds: restore.bounds, maximized: restore.maximized })
   } else {
     ctx.createWindow()

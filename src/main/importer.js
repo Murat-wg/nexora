@@ -148,6 +148,115 @@ function parseHistoryDB(file) {
   return [...byUrl.values()].sort((a, b) => b.time - a.time).slice(0, MAX_HISTORY)
 }
 
+/** http(s) adreslerini kök URL'e göre çözümler; diğer şemaları reddeder. */
+function httpURL(raw, base) {
+  if (typeof raw !== 'string' || !raw.trim()) return null
+  try {
+    const url = base ? new URL(raw.trim(), base) : new URL(raw.trim())
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname) return null
+    return url.href
+  } catch {
+    return null
+  }
+}
+
+/** Chrome content setting kayıtlarından Nexora site izinleri çıkarır. */
+function parseProfilePermissions(preferences) {
+  const out = { entries: [], skipped: 0 }
+  const content = preferences && preferences.profile && preferences.profile.content_settings
+  const exceptions = content && content.exceptions
+  if (!exceptions || typeof exceptions !== 'object') return out
+  const seen = new Set()
+  const sections = [
+    ['camera', 'camera'],
+    ['microphone_stream', 'microphone'],
+    ['notifications', 'notifications'],
+    ['geolocation', 'geolocation']
+  ]
+
+  function add(pattern, type, raw) {
+    const setting = raw && typeof raw === 'object' ? raw.setting : raw
+    const value = Number(setting) === 1 ? 'allow' : Number(setting) === 2 ? 'block' : null
+    if (!value) return
+    const origin = patternOrigin(pattern)
+    if (!origin) {
+      out.skipped += 1
+      return
+    }
+    const key = `${origin}|${type}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.entries.push({ origin, type, value })
+  }
+
+  for (const [section, type] of sections) {
+    const rows = exceptions[section]
+    if (!rows || typeof rows !== 'object') continue
+    for (const [pattern, raw] of Object.entries(rows)) add(pattern, type, raw)
+  }
+  const media = exceptions.media
+  if (media && typeof media === 'object') {
+    for (const [pattern, raw] of Object.entries(media)) {
+      if (!raw || typeof raw !== 'object') continue
+      add(pattern, 'camera', { setting: raw.camera })
+      add(pattern, 'microphone', { setting: raw.microphone })
+    }
+  }
+  return out
+}
+
+/** Chrome `[*.]alan` ve `https://alan:443,*` desenlerinden origin çıkarır. */
+function patternOrigin(pattern) {
+  let value = String(pattern == null ? '' : pattern).split(',')[0].trim()
+  if (!value || value.startsWith('[*.]') || value.includes('*')) return null
+  if (!/^https?:\/\//i.test(value)) value = 'https://' + value
+  const origin = httpURL(value)
+  return origin ? new URL(origin).origin : null
+}
+
+/** Web Applications/_metadata dosyalarından Nexora PWA kayıtları çıkarır. */
+function parseProfilePWAs(files) {
+  const out = []
+  const seen = new Set()
+  for (const entry of Array.isArray(files) ? files : []) {
+    try {
+      const data = typeof entry.text === 'string' ? JSON.parse(entry.text) : entry.text
+      if (!data || typeof data !== 'object') continue
+      const base = httpURL(data.app_url)
+      const manifest = data.manifest && typeof data.manifest === 'object' ? data.manifest : {}
+      const startUrl = httpURL(manifest.start_url, base) || httpURL(data.app_url)
+      if (!startUrl) continue
+      const scope = httpURL(manifest.scope, startUrl) || new URL('/', startUrl).href
+      if (seen.has(startUrl)) continue
+      seen.add(startUrl)
+      const icons = Array.isArray(manifest.icons) ? manifest.icons : []
+      let icon = null
+      let iconSize = -1
+      for (const item of icons) {
+        const src = httpURL(item && item.src, startUrl)
+        const size = Number(item && item.sizes && String(item.sizes).split('x')[0]) || 0
+        if (src && size > iconSize) {
+          icon = src
+          iconSize = size
+        }
+      }
+      out.push({
+        id: crypto.createHash('sha1').update(startUrl).digest('hex').slice(0, 16),
+        name: String(manifest.name || manifest.short_name || new URL(startUrl).hostname).slice(0, 80),
+        startUrl,
+        scope,
+        themeColor: typeof manifest.theme_color === 'string' ? manifest.theme_color.slice(0, 40) : null,
+        iconUrl: icon || httpURL(manifest.icons && manifest.icons[0] && manifest.icons[0].src, startUrl),
+        manifestUrl: httpURL(manifest.manifest_url || data.manifest_url, startUrl),
+        version: String(manifest.version || '1').slice(0, 40)
+      })
+    } catch (err) {
+      logError('PWA meta verisi ' + (entry && entry.file ? path.basename(entry.file) : ''), err)
+    }
+  }
+  return out.slice(0, 100)
+}
+
 /** Scan a session file buffer for UTF-8 and UTF-16LE http(s) URLs. */
 function scanSessionURLs(buffer) {
   if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer || [])
@@ -175,6 +284,50 @@ function scanSessionURLs(buffer) {
   return found
 }
 
+/** Birden fazla SNSS/Session/Tabs dosyasını tek Nexora oturum kaydına çevirir. */
+function readSessionFiles(files, sourceName) {
+  const windows = []
+  const tabWindow = { tabs: [], activeIndex: 0, groups: [] }
+  const groups = []
+  const seenGroups = new Set()
+  const stats = { files: 0, commands: 0, structured: false, fallback: false }
+  let source = 'snss'
+
+  for (const file of (Array.isArray(files) ? files : []).slice(0, MAX_SESSION_FILES)) {
+    const name = path.basename(file)
+    try {
+      const parsed = parseSessionFile(name, fs.readFileSync(file))
+      const info = parsed && parsed.stats ? parsed.stats : {}
+      source = parsed.source || source
+      stats.files += 1
+      stats.commands += count(info.commands)
+      stats.structured = stats.structured || !!info.structured
+      stats.fallback = stats.fallback || !!info.fallback
+      for (const group of Array.isArray(parsed.groups) ? parsed.groups : []) {
+        const id = group && group.id == null ? '' : String(group.id || '')
+        if (!id || seenGroups.has(id)) continue
+        seenGroups.add(id)
+        groups.push(group)
+      }
+      // Tabs_* dosyaları tek sekmenin anlık görüntüsüdür; hepsini tek pencerede topla.
+      if (/^tabs[_-]/i.test(name)) {
+        for (const tab of parsed.tabs || []) tabWindow.tabs.push(tab)
+      } else {
+        for (const window of parsed.windows || []) windows.push(window)
+      }
+    } catch (err) {
+      logError('oturum dosyası ' + name, err)
+    }
+  }
+  if (tabWindow.tabs.length) windows.push(tabWindow)
+  if (!windows.length) {
+    return { ok: false, added: 0, urls: [], session: null, stats, error: 'Oturum dosyalarında sekme bulunamadı' }
+  }
+  const session = toSessionRecord({ source, windows, groups, activeIndex: 0, stats }, sourceName || 'İçe aktarılan oturum')
+  const urls = session.tabs.map((tab) => tab.url)
+  return { ok: true, added: urls.length, urls, session, stats: session.stats, error: null }
+}
+
 class Importer {
   constructor(store) {
     this.store = store
@@ -189,9 +342,9 @@ class Importer {
     return result.filePaths
   }
 
-  async pickAndImportBookmarks(provider) {
+  async pickAndImportBookmarks(provider, filesOverride) {
     try {
-      const files = await this._pick({
+      const files = filesOverride || await this._pick({
         title: `${label(provider)} yer imlerini içe aktar`,
         properties: ['openFile'],
         filters: [{ name: 'Bookmarks* (JSON)', extensions: ['*'] }]
@@ -224,10 +377,10 @@ class Importer {
     }
   }
 
-  async pickAndImportHistory(provider) {
+  async pickAndImportHistory(provider, filesOverride) {
     let temp = null
     try {
-      const files = await this._pick({
+      const files = filesOverride || await this._pick({
         title: `${label(provider)} geçmişini içe aktar`,
         properties: ['openFile'],
         filters: [{ name: 'History (SQLite)', extensions: ['*'] }]
@@ -289,89 +442,277 @@ class Importer {
     }
   }
 
-  async pickAndImportSessions(provider) {
+  async pickAndImportSessions(provider, filesOverride) {
     try {
-      const files = await this._pick({
+      const files = filesOverride || await this._pick({
         title: `${label(provider)} oturum dosyalarını seç`,
         properties: ['openFile', 'multiSelections'],
         filters: [{ name: 'SNSS / Tabs / Session / JSON', extensions: ['snss', 'session', 'tabs', 'json', '*'] }]
       })
       if (!files) return cancelled()
-
-      const windows = []
-      const tabWindow = { tabs: [], activeIndex: 0, groups: [] }
-      const groups = []
-      const seenGroups = new Set()
-      const stats = { files: 0, commands: 0, structured: false, fallback: false }
-      let source = 'snss'
-
-      for (const file of files.slice(0, MAX_SESSION_FILES)) {
-        const name = path.basename(file)
-        try {
-          const parsed = parseSessionFile(name, fs.readFileSync(file))
-          source = parsed.source || source
-          stats.files += 1
-          stats.commands += Number(parsed.stats && parsed.stats.commands) || 0
-          stats.structured = stats.structured || !!(parsed.stats && parsed.stats.structured)
-          stats.fallback = stats.fallback || !!(parsed.stats && parsed.stats.fallback)
-          for (const group of Array.isArray(parsed.groups) ? parsed.groups : []) {
-            const id = group && group.id == null ? '' : String(group.id || '')
-            if (!id || seenGroups.has(id)) continue
-            seenGroups.add(id)
-            groups.push(group)
-          }
-          // Tabs_* dosyaları tek sekmenin anlık görüntüsüdür; hepsini tek pencerede topla.
-          if (/^tabs[_-]/i.test(name)) {
-            for (const tab of parsed.tabs || []) tabWindow.tabs.push(tab)
-          } else {
-            for (const window of parsed.windows || []) windows.push(window)
-          }
-        } catch (err) {
-          logError('oturum dosyası ' + name, err)
-        }
-      }
-      if (tabWindow.tabs.length) windows.push(tabWindow)
-      if (!windows.length) return { ok: false, added: 0, urls: [], session: null, error: 'Oturum dosyalarında sekme bulunamadı' }
-
-      const session = toSessionRecord({
-        source,
-        windows,
-        groups,
-        activeIndex: 0,
-        stats
-      }, `${label(provider)} oturumu`)
-      const urls = session.tabs.map((tab) => tab.url)
       // Oturum depoyu değiştirmez; çağıran kaydetme/açma işlemini ayrıca yapar.
-      return { ok: true, added: urls.length, urls, session, stats: session.stats, error: null }
+      return readSessionFiles(files, `${label(provider)} oturumu`)
     } catch (err) {
       logError('oturumlar', err)
       return failure(err)
     }
   }
 
-  /** Well-known Chrome/Edge profile directories containing Bookmarks or History. */
-  async detectProfiles(provider) {
+  /* ------------------- iletişimsiz (dialogsuz) profil geçişi ----------------- */
+
+  /** Test ortamı için kök dizin geçersiz kılınabilir; renderer bundan haberdar değildir. */
+  profileRoot(provider) {
+    const envKey = provider === 'edge' ? 'NEXORA_EDGE_USER_DATA' : 'NEXORA_CHROME_USER_DATA'
+    if (process.env[envKey]) return path.resolve(process.env[envKey])
     const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
-    const roots = []
-    if (provider === 'chrome') roots.push(path.join(local, 'Google', 'Chrome', 'User Data'))
-    if (provider === 'edge') roots.push(path.join(local, 'Microsoft', 'Edge', 'User Data'))
+    return provider === 'edge'
+      ? path.join(local, 'Microsoft', 'Edge', 'User Data')
+      : path.join(local, 'Google', 'Chrome', 'User Data')
+  }
+
+  listProfiles(provider) {
+    const root = this.profileRoot(provider)
     const profiles = []
-    for (const root of roots) {
-      try {
-        const entries = fs.readdirSync(root, { withFileTypes: true })
-        for (const entry of entries) {
-          if (!entry.isDirectory()) continue
-          const dir = path.join(root, entry.name)
-          if (fs.existsSync(path.join(dir, 'Bookmarks')) || fs.existsSync(path.join(dir, 'History'))) {
-            profiles.push({ name: entry.name, path: dir })
-          }
+    try {
+      for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const dir = path.join(root, entry.name)
+        const markers = ['Bookmarks', 'History', 'Preferences', 'Web Applications']
+        if (markers.some((name) => fs.existsSync(path.join(dir, name)))) {
+          profiles.push({ name: entry.name, path: dir })
         }
-      } catch (err) {
-        logError('profiller', err)
       }
+    } catch (err) {
+      logError('profiller', err)
     }
     return profiles
   }
+
+  /** Yalnızca algılanan profil dizinlerine izin verir; keyfi disk okuması engellenir. */
+  resolveProfile(provider, profilePath) {
+    const key = provider === 'edge' ? 'edge' : 'chrome'
+    const profiles = this.listProfiles(key)
+    if (!profilePath) return profiles[0] || null
+    const wanted = path.resolve(String(profilePath))
+    const root = path.resolve(this.profileRoot(key))
+    if (path.dirname(wanted).toLowerCase() !== root.toLowerCase()) return null
+    return profiles.find((item) => path.resolve(item.path).toLowerCase() === wanted.toLowerCase()) || null
+  }
+
+  profileFiles(profilePath) {
+    const files = { bookmarks: null, history: null, sessions: [], preferences: null, pwaMetadata: [] }
+    const bookmarks = path.join(profilePath, 'Bookmarks')
+    const history = path.join(profilePath, 'History')
+    const preferences = path.join(profilePath, 'Preferences')
+    if (fs.existsSync(bookmarks)) files.bookmarks = bookmarks
+    if (fs.existsSync(history)) files.history = history
+    if (fs.existsSync(preferences)) files.preferences = preferences
+
+    const candidates = []
+    const sessionsDir = path.join(profilePath, 'Sessions')
+    if (fs.existsSync(sessionsDir)) {
+      try {
+        for (const name of fs.readdirSync(sessionsDir)) {
+          if (/^(Session|Tabs|SNSS)_|^Current (Session|Tabs)$|^Last (Session|Tabs)$/i.test(name)) {
+            candidates.push(path.join(sessionsDir, name))
+          }
+        }
+      } catch (err) {
+        logError('oturum dizini', err)
+      }
+    }
+    for (const name of ['Current Session', 'Current Tabs', 'Last Session', 'Last Tabs']) {
+      const file = path.join(profilePath, name)
+      if (fs.existsSync(file)) candidates.push(file)
+    }
+    files.sessions = candidates.filter((file) => {
+      try {
+        const stat = fs.statSync(file)
+        return stat.isFile() && stat.size > 0 && stat.size <= 32 * 1024 * 1024
+      } catch {
+        return false
+      }
+    }).slice(0, 20)
+
+    const metadataDir = path.join(profilePath, 'Web Applications', '_metadata')
+    if (fs.existsSync(metadataDir)) {
+      try {
+        files.pwaMetadata = fs.readdirSync(metadataDir)
+          .filter((name) => /\.json$/i.test(name))
+          .slice(0, 100)
+          .map((name) => {
+            const file = path.join(metadataDir, name)
+            try {
+              return { file, text: fs.readFileSync(file, 'utf8').slice(0, 1024 * 1024) }
+            } catch {
+              return null
+            }
+          })
+          .filter(Boolean)
+      } catch (err) {
+        logError('PWA dizini', err)
+      }
+    }
+    return files
+  }
+
+  readProfilePermissions(profilePath) {
+    const file = path.join(profilePath, 'Preferences')
+    try {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+      return parseProfilePermissions(data)
+    } catch (err) {
+      logError('site izinleri', err)
+      return { entries: [], skipped: 0 }
+    }
+  }
+
+  readProfilePWAs(profilePath) {
+    return parseProfilePWAs(this.profileFiles(profilePath).pwaMetadata)
+  }
+
+  /** Önizleme için okur; hiçbir Nexora verisini değiştirmez. */
+  async inspectProfile(provider, profilePath) {
+    const key = provider === 'edge' ? 'edge' : 'chrome'
+    const result = {
+      ok: true,
+      provider: key,
+      profiles: this.listProfiles(key),
+      profile: null,
+      items: {
+        bookmarks: { available: false, count: 0 },
+        history: { available: false, count: 0 },
+        sessions: { available: false, files: 0, tabs: 0, windows: 0, stats: {} },
+        permissions: { available: false, count: 0, skipped: 0, entries: [] },
+        pwa: { available: false, count: 0, entries: [] }
+      },
+      session: null,
+      warnings: [],
+      error: null
+    }
+    const profile = this.resolveProfile(key, profilePath)
+    if (!profile) {
+      result.ok = false
+      result.error = 'Profil bulunamadı'
+      return result
+    }
+    result.profile = profile
+    const files = this.profileFiles(profile.path)
+
+    if (files.bookmarks) {
+      try {
+        const rows = parseBookmarksJSON(fs.readFileSync(files.bookmarks, 'utf8').replace(/^\uFEFF/, ''))
+        result.items.bookmarks = { available: rows.length > 0, count: rows.length }
+      } catch (err) {
+        result.warnings.push('Yer imleri okunamadı: ' + err.message)
+      }
+    }
+    if (files.history) {
+      let temp = null
+      try {
+        temp = path.join(os.tmpdir(), `nexora-history-preview-${process.pid}-${crypto.randomUUID()}`)
+        fs.copyFileSync(files.history, temp)
+        const rows = parseHistoryDB(temp)
+        result.items.history = { available: rows.length > 0, count: rows.length }
+      } catch (err) {
+        result.warnings.push('Geçmiş okunamadı: ' + err.message)
+      } finally {
+        if (temp) {
+          try { fs.unlinkSync(temp) } catch { /* zaten silinmiş */ }
+        }
+      }
+    }
+    if (files.sessions.length) {
+      const parsed = readSessionFiles(files.sessions, `${label(key)} oturumu`)
+      if (parsed.session) {
+        result.session = parsed.session
+        result.items.sessions = {
+          available: true,
+          files: files.sessions.length,
+          tabs: parsed.session.tabs.length,
+          windows: Math.max(1, parsed.session.windows.length),
+          stats: parsed.stats || {}
+        }
+      } else {
+        result.warnings.push('Oturum okunamadı: ' + (parsed.error || 'sekme bulunamadı'))
+      }
+    }
+    const permissions = this.readProfilePermissions(profile.path)
+    result.items.permissions = {
+      available: permissions.entries.length > 0,
+      count: permissions.entries.length,
+      skipped: permissions.skipped,
+      entries: permissions.entries
+    }
+    if (permissions.skipped) result.warnings.push(`${permissions.skipped} joker origin desteklenmediği için atlandı`)
+    const pwa = this.readProfilePWAs(profile.path)
+    result.items.pwa = { available: pwa.length > 0, count: pwa.length, entries: pwa }
+    return result
+  }
+
+  /** Seçili verileri kopyalar; site izni/PWA kayıtlarını IPC'nin uygulaması için döndürür. */
+  async importFromProfile(provider, profilePath, selection) {
+    const key = provider === 'edge' ? 'edge' : 'chrome'
+    const profile = this.resolveProfile(key, profilePath)
+    if (!profile) {
+      return {
+        ok: false, provider: key, profile: null, bookmarks: null, history: null,
+        session: null, permissions: [], pwa: [], warnings: [],
+        error: 'Profil bulunamadı veya izin verilmeyen yol'
+      }
+    }
+    const pick = (name) => !selection || selection[name] !== false
+    const files = this.profileFiles(profile.path)
+    const result = {
+      ok: true,
+      provider: key,
+      profile,
+      bookmarks: null,
+      history: null,
+      session: null,
+      permissions: [],
+      pwa: [],
+      warnings: [],
+      error: null
+    }
+    try {
+      if (pick('bookmarks') && files.bookmarks) {
+        const res = await this.pickAndImportBookmarks(key, [files.bookmarks])
+        if (res.ok) result.bookmarks = res
+        else result.warnings.push('Yer imleri: ' + (res.error || 'aktarılamadı'))
+      }
+      if (pick('history') && files.history) {
+        const res = await this.pickAndImportHistory(key, [files.history])
+        if (res.ok) result.history = res
+        else result.warnings.push('Geçmiş: ' + (res.error || 'aktarılamadı'))
+      }
+      if (pick('sessions') && files.sessions.length) {
+        const res = readSessionFiles(files.sessions, `${label(key)} oturumu`)
+        if (res.ok) result.session = res.session
+        else result.warnings.push('Oturum: ' + (res.error || 'aktarılamadı'))
+      }
+      if (pick('permissions')) result.permissions = this.readProfilePermissions(profile.path).entries
+      if (pick('pwa')) result.pwa = this.readProfilePWAs(profile.path)
+    } catch (err) {
+      logError('profil geçişi', err)
+      result.ok = false
+      result.error = err && err.message ? err.message : String(err)
+    }
+    return result
+  }
+
+  /** Geri uyumlu: algılanan profilleri listeler. */
+  async detectProfiles(provider) {
+    return this.listProfiles(provider === 'edge' ? 'edge' : 'chrome')
+  }
 }
 
-module.exports = { Importer, parseBookmarksJSON, parseHistoryDB, scanSessionURLs }
+module.exports = {
+  Importer,
+  parseBookmarksJSON,
+  parseHistoryDB,
+  parseProfilePermissions,
+  parseProfilePWAs,
+  readSessionFiles,
+  scanSessionURLs
+}

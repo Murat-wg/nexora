@@ -22,6 +22,13 @@ if (internal) {
       set: (key, value) => invoke('internal:set-setting', { key, value })
     },
 
+    setup: {
+      status: () => invoke('internal:setup:status'),
+      plan: (arg) => invoke('internal:setup:plan', arg || {}),
+      apply: (arg) => invoke('internal:setup:apply', arg || {}),
+      skip: () => invoke('internal:setup:skip')
+    },
+
     fileAssoc: {
       status: () => invoke('internal:file-assoc:status'),
       set: (enabled) => invoke('internal:file-assoc:set', !!enabled)

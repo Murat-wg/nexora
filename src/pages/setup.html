@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' nexora:; img-src data: https: http: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>Hoş geldiniz</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div id="top"></div>
+    <div class="container">
+      <div class="page-head">
+        <div>
+          <h2 id="pageTitle">Tek adımda geçiş</h2>
+          <p id="pageDesc">Oturumunu, yer imlerini ve site tercihlerini tek onayla Nexora'ya taşı.</p>
+        </div>
+      </div>
+
+      <div id="status" class="notice" data-no-i18n hidden></div>
+
+      <div id="setupForm">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Neden bu ekran?</h3>
+              <p>Nexora ilk açılışta yalnızca senin seçtiğin verileri kopyalar. Şifreler, çerezler ve ödeme bilgileri okunmaz; hiçbir veri cihazdan gönderilmez.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <p class="hint" style="margin-top:0">Seçtiğin profil şu an kullanımda olsa bile okunur; Nexora mevcut tarayıcını değiştirmez veya kapatmaz.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Tarayıcı ve profil</h3>
+              <p>Chrome veya Edge profilleri cihazda algılanır; dosya seçme penceresi açılmaz.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toolbar" style="margin-bottom:12px">
+              <div class="segmented" id="providerSeg" role="group" aria-label="Tarayıcı">
+                <button type="button" data-provider="chrome" class="on">Chrome</button>
+                <button type="button" data-provider="edge">Edge</button>
+              </div>
+              <button class="btn" id="refreshBtn" type="button">Profilleri yenile</button>
+            </div>
+            <label class="row-sub" for="profileSelect">Algılanan profiller</label>
+            <select class="select" id="profileSelect" data-no-i18n style="width:100%;max-width:460px;margin-top:6px"></select>
+            <p class="hint" id="profileHint" data-no-i18n></p>
+          </div>
+        </div>
+
+        <div class="section-title">Tek adımda taşınacaklar</div>
+        <div class="card">
+          <div class="card-body">
+            <div id="preview" class="list" data-no-i18n></div>
+            <p class="hint">Kaydedilmiş oturumunda pencereler, sekme sırası, gruplar ve sabitli sekmeler korunur.</p>
+          </div>
+        </div>
+
+        <div class="section-title">Tercihler</div>
+        <div class="card">
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Oturumu hemen aç</div>
+              <div class="desc">Geçiş tamamlanınca oturum yeni bir pencerede geri kurulur.</div>
+            </div>
+            <div class="setting-control">
+              <button class="switch on" type="button" data-opt="openSession" aria-label="Oturumu hemen aç" aria-pressed="true"></button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Senkron klasörü (isteğe bağlı)</div>
+              <div class="desc">OneDrive gibi bir klasörü gösterirsen yedek burada tutulur; hesap gerekmez. Boş bırakabilirsin.</div>
+            </div>
+            <div class="setting-control">
+              <input class="input" id="syncFolder" type="text" placeholder="Örn. C:\OneDrive\Nexora" style="width:240px" data-no-i18n />
+              <button class="btn" id="pickFolderBtn" type="button">Klasör seç</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Dosya ilişkilendirmeleri</div>
+              <div class="desc">Yalnızca “Birlikte aç” listesine eklenir; varsayılan uygulamayı değiştirmez.</div>
+            </div>
+            <div class="setting-control">
+              <button class="switch" type="button" data-opt="fileAssociations" aria-label="Dosya ilişkilendirmeleri" aria-pressed="false"></button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-main">
+              <div class="label">Tanılama verisi</div>
+              <div class="desc">Kapalı kalması önerilir. Açsan bile geçerli bir uç nokta vermedikçe ağ isteği yapılmaz.</div>
+            </div>
+            <div class="setting-control">
+              <button class="switch" type="button" data-opt="telemetryEnabled" aria-label="Tanılama verisi" aria-pressed="false"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toolbar" style="margin:18px 0 32px">
+          <button class="btn primary" id="applyBtn" type="button">Geçişi tamamla</button>
+          <button class="btn" id="laterBtn" type="button">Sonra</button>
+          <span class="row-meta" id="applyMeta" data-no-i18n></span>
+        </div>
+      </div>
+
+      <div id="setupDone" hidden>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Geçiş tamamlandı</h3>
+              <p id="doneIntro">Verilerin Nexora'ya kopyalandı. Ayrıntılar aşağıda.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="doneSummary" class="kv" data-no-i18n></div>
+            <div id="doneWarnings" class="notice warn" data-no-i18n hidden></div>
+            <div class="toolbar" style="margin:18px 0 0">
+              <button class="btn primary" id="startBtn" type="button">Tarayıcıya başla</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="shared/i18n.js"></script>
+    <script src="setup.js"></script>
+  </body>
+</html>

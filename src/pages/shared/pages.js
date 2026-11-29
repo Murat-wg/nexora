@@ -52,11 +52,23 @@ function topbar(title, actions = '') {
   </div>`
 }
 
+/* Varsayılan kurulumda uzak favicon isteği yapılmaz: adresin ilk harfinden
+   yerel bir rozet üretilir. Bu, yeni sekme/yer imleri/geçmiş sayfalarının
+   soğuk açılışta cihaz dışına veri göndermemesini sağlar. */
 function faviconFor(url) {
   try {
     const u = new URL(url)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
-    return `${u.protocol}//${u.host}/favicon.ico`
+    const host = u.hostname.replace(/^www\./, '')
+    if (!host) return ''
+    const letter = (host[0] || '?').toLocaleUpperCase('tr-TR')
+    let hash = 0
+    for (const char of host) hash = (hash + char.charCodeAt(0)) % 360
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+      `<rect width="32" height="32" rx="8" fill="hsl(${hash} 60% 48%)"/>` +
+      `<text x="16" y="22" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" ` +
+      `font-size="18" font-weight="600" fill="#fff">${esc(letter)}</text></svg>`
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   } catch {
     return ''
   }

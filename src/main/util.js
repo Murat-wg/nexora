@@ -40,6 +40,7 @@ const SEARCH_ENGINES = {
 }
 
 const INTERNAL_HOSTS = new Set([
+  'baslangic',
   'newtab',
   'settings',
   'history',
@@ -200,14 +201,10 @@ function extractSuggestions(payload, query) {
   return out.slice(0, 8)
 }
 
-function faviconURLFor(url) {
-  try {
-    const u = new URL(url)
-    if (u.protocol === 'nexora:') return null
-    return `${u.protocol}//${u.host}/favicon.ico`
-  } catch {
-    return null
-  }
+/* Varsayılan gizlilik ilkesi: arayüz uzak favicon isteği yapmaz.
+   Yerel rozetler renderer tarafında data-URI ile üretilir. */
+function faviconURLFor() {
+  return null
 }
 
 /* Windows ShellExecute ile çalıştırılabilecek uzantılar. Bunlar indirme

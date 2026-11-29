@@ -98,4 +98,8 @@ const DEFAULT_SETTINGS = {
   telemetryEndpoint: ''
 }
 
-module.exports = { Store, DEFAULT_SETTINGS }
+/* Profil ayarları dışında tutulan, cihaza özel ilk kurulum durumu.
+   Senkron paketindeki KEYS listesine girmediği için başka cihaza taşınmaz. */
+const DEFAULT_STATE = { setupCompleted: false }
+
+module.exports = { Store, DEFAULT_SETTINGS, DEFAULT_STATE }

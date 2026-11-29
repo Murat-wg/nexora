@@ -35,6 +35,9 @@ jobs:
       - name: Oturum içe aktarma denetimi
         run: node scripts/test-session-import.js
 
+      - name: İlk kurulum ve geçiş denetimi
+        run: node scripts/test-setup.js
+
       - name: Profil senkronizasyonu denetimi
         run: node scripts/test-sync.js
 
@@ -94,6 +97,9 @@ jobs:
       - name: CDP duman testi
         run: npm run dist:smoke:cdp
 
+      - name: Gizlilik kanıtı (dış ağ isteği 0)
+        run: npm run test:privacy
+
       - name: Performans profili
         run: npm run perf:profile
         env:
@@ -108,6 +114,7 @@ jobs:
           path: |
             dist/*.exe
             artifacts/performance/**
+            artifacts/privacy/**
             artifacts/cdp/**
             artifacts/logs/**
           if-no-files-found: warn

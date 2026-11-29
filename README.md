@@ -15,6 +15,19 @@ PDF/Office/arşiv dosyalarının güvenli açılışı, hesap gerektirmeyen klas
 senkronizasyonu ve varsayılan kapalı telemetri isteyen Windows kullanıcısıdır.
 Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md).
 
+## İlk kurulum ve tek adımlı geçiş
+
+İlk açılışta `nexora://baslangic` açılır. Ekran, cihazdaki Chrome/Edge
+profillerini **dosya diyaloğu açmadan** algılar; oturum (pencereler, sekme sırası,
+gruplar, sabitli sekmeler), yer imleri, geçmiş, site izinleri ve PWA kayıtlarını
+tek önizlemede gösterir. Kullanıcı tek onayla kopyalar veya “Sonra” diyerek
+geçebilir; seçim yapılana kadar hiçbir ana süreç verisi gönderilmez. Menüdeki
+**İlk kurulum ve geçiş** girdisi bu ekranı daha sonra yeniden açar.
+
+Şifreler, çerezler ve ödeme bilgileri okunmaz. Dosya ilişkilendirmeleri varsayılan
+kapalıdır ve açılırsa yalnızca “Birlikte aç” listesine eklenir; varsayılan
+uygulama değişmez. Senkron klasörü isteğe bağlıdır, hesap gerekmez.
+
 ## Teknoloji
 
 - **Electron 45** (Chromium 156 / Blink) — motor ve çoklu süreç altyapısı
@@ -227,7 +240,10 @@ Doğrudan çalıştırma:
 
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
+- `npm run test:session` / `npm run test:setup`: SNSS/JSON oturum ayrıştırmasını ve diyalogsuz profil geçişini geçici profille doğrular
+- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
+- `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
 - Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
 - `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, performans profili ve yükleyici sözleşmesi
 - CI çıktıları `dist/*.exe` ve `artifacts/performance/**` olarak yüklenir
@@ -246,6 +262,9 @@ Doğrudan çalıştırma:
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
 - `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve bekleyen kuyruk sayısını gösterir; kuyruk elle gönderilebilir, günlükler ve raporlar temizlenebilir (kuyruk için ayrı temizleme düğmesi yoktur)
 - Ağ isteği yalnızca onay + geçerli uç nokta varsa yapılır; varsayılan kurulumda hiçbir telemetri trafiği yoktur
+- Yeni sekme, yer imleri ve geçmiş faviconları adresin ilk harfinden yerel olarak üretilir; soğuk açılışta sitelere favicon isteği gönderilmez
+- Güncelleme feed’i HTTPS veya yerel sunucu olabilir; `.example` placeholder’ı reddedilir ve 12 saniyelik arka plan denetimi kurulmaz
+- `npm run test:privacy`, CDP `Target.setAutoAttach` + `Network.enable` ile tüm hedefleri izleyip 14 saniyede dış istek **0** olduğunu raporlar; ci.yml bu kapıyı Windows paketi üzerinde çalıştırır
 
 ## Klavye kısayolları
 
@@ -302,6 +321,9 @@ nexora/
 │  ├─ smoke-cdp.js            CDP regresyon paketi (dist:smoke:cdp)
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
 │  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
+│  ├─ test-session-import.js   Oturum içe aktarma denetimi (test:session)
+│  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)
+│  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)
 │  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
 │  ├─ profile-performance.js  Performans/bellek profili (perf:profile)
 │  ├─ uninstall-cleanup.nsh   HKCU+HKLM "Birlikte aç" temizliği

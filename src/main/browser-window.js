@@ -2132,6 +2132,7 @@ class NexoraWindow {
       },
       { type: 'separator' },
       { label: 'Profiller', accelerator: 'Ctrl+Shift+P', click: () => this.openInternal('profiles') },
+      { label: 'İlk kurulum ve geçiş', click: () => this.openInternal('baslangic') },
       { label: 'İçe aktar', accelerator: 'Ctrl+Alt+U', click: () => this.openInternal('import') },
       { label: 'Şifreler', accelerator: 'Ctrl+Alt+K', click: () => this.openInternal('passwords') },
       { label: 'İzinler', accelerator: 'Ctrl+Alt+M', click: () => this.openInternal('permissions') },

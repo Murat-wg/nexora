@@ -411,6 +411,140 @@ function registerIpc(ctx) {
     return ctx.store.get('settings')
   })
 
+  /* --------------------------- ilk kurulum ---------------------------- */
+
+  ipcMain.handle('internal:setup:status', (event) => {
+    requireInternal(event)
+    const settings = ctx.store.get('settings') || {}
+    return {
+      completed: ctx.store.get('setupCompleted', false) === true,
+      setupHost: 'baslangic',
+      telemetryEnabled: settings.telemetryEnabled === true,
+      fileAssociations: settings.fileAssociations === true,
+      syncEnabled: settings.syncEnabled === true,
+      syncFolder: typeof settings.syncFolder === 'string' ? settings.syncFolder : ''
+    }
+  })
+
+  /* Profil yolu yalnızca algılanan Chrome/Edge dizinlerinden kabul edilir;
+     plan ve apply aynı doğrulamayı kullanır. */
+  ipcMain.handle('internal:setup:plan', async (event, arg) => {
+    requireInternal(event)
+    const provider = arg && arg.provider === 'edge' ? 'edge' : 'chrome'
+    return ctx.importer.inspectProfile(provider, arg && arg.profilePath)
+  })
+
+  ipcMain.handle('internal:setup:apply', async (event, arg) => {
+    requireInternal(event)
+    const input = arg && typeof arg === 'object' ? arg : {}
+    const provider = input.provider === 'edge' ? 'edge' : 'chrome'
+    const selection = input.selection && typeof input.selection === 'object' ? input.selection : {}
+    const options = input.options && typeof input.options === 'object' ? input.options : {}
+    const result = await ctx.importer.importFromProfile(provider, input.profilePath, selection)
+    const warnings = Array.isArray(result.warnings) ? result.warnings.slice() : []
+    const summary = {
+      bookmarks: result.bookmarks ? result.bookmarks.added || 0 : 0,
+      history: result.history ? result.history.added || 0 : 0,
+      session: null,
+      sessionOpened: false,
+      permissions: 0,
+      pwa: 0,
+      telemetryEnabled: false,
+      fileAssociations: null,
+      sync: null
+    }
+
+    if (result.ok) {
+      if (result.session && Array.isArray(result.session.tabs) && result.session.tabs.length) {
+        const saved = ctx.sessions.import(JSON.stringify(result.session))
+        if (saved.ok) {
+          summary.session = {
+            id: saved.id,
+            tabs: result.session.tabs.length,
+            windows: Math.max(1, (result.session.windows || []).length)
+          }
+          if (selection.openSession !== false) {
+            const sessionWin = ctx.createWindow()
+            if (sessionWin && typeof sessionWin.openSavedSession === 'function') {
+              summary.sessionOpened = !!(await sessionWin.openSavedSession(saved.id))
+            }
+          }
+        } else {
+          warnings.push('Oturum kaydedilemedi: ' + (saved.error || 'bilinmeyen hata'))
+        }
+      }
+      for (const entry of (result.permissions || []).slice(0, 500)) {
+        if (ctx.permissions.set(entry.origin, entry.type, entry.value)) summary.permissions += 1
+      }
+      if ((result.pwa || []).length) {
+        const apps = ctx.pwa.list()
+        const ids = new Set(apps.map((app) => app && app.id))
+        const origins = new Set()
+        for (const app of apps) {
+          try { origins.add(new URL(app.startUrl).origin) } catch { /* kayıt bozuk */ }
+        }
+        const now = Date.now()
+        for (const app of result.pwa) {
+          let origin = ''
+          try { origin = new URL(app.startUrl).origin } catch { continue }
+          if (ids.has(app.id) || origins.has(origin)) continue
+          apps.push({ ...app, installedAt: now, updatedAt: now })
+          ids.add(app.id)
+          origins.add(origin)
+          summary.pwa += 1
+        }
+        ctx.pwa.save(apps)
+      }
+    }
+
+    const win = winFor(event)
+    if (Object.prototype.hasOwnProperty.call(options, 'telemetryEnabled')) {
+      const enabled = options.telemetryEnabled === true
+      if (win) win.setSetting('telemetryEnabled', enabled)
+      else if (ctx.telemetry) ctx.telemetry.configure({ telemetryEnabled: enabled })
+      summary.telemetryEnabled = enabled
+    }
+    if (Object.prototype.hasOwnProperty.call(options, 'fileAssociations')) {
+      const enabled = options.fileAssociations === true
+      if (win) win.setSetting('fileAssociations', enabled)
+      else {
+        const settings = ctx.store.get('settings') || {}
+        ctx.store.set('settings', { ...settings, fileAssociations: enabled })
+      }
+      summary.fileAssociations = applyOpenWith(enabled)
+    }
+    const folder = typeof options.syncFolder === 'string' ? options.syncFolder.trim() : ''
+    if (folder) {
+      let isFolder = false
+      try { isFolder = fs.existsSync(folder) && fs.statSync(folder).isDirectory() } catch { /* yol yok */ }
+      if (!isFolder) warnings.push('Senkron klasörü bulunamadı: ' + folder.slice(0, 120))
+      else {
+        const state = ctx.sync.configure({
+          syncEnabled: true,
+          syncProvider: 'folder',
+          syncFolder: folder
+        })
+        summary.sync = { folder, enabled: !state || state.enabled !== false }
+      }
+    }
+
+    ctx.store.set('setupCompleted', true)
+    ctx.refreshChrome()
+    return {
+      ok: result.ok !== false,
+      completed: true,
+      summary,
+      warnings,
+      error: result.error || null
+    }
+  })
+
+  ipcMain.handle('internal:setup:skip', (event) => {
+    requireInternal(event)
+    ctx.store.set('setupCompleted', true)
+    return { ok: true, completed: true }
+  })
+
   /* --------------------- dosya ilişkilendirme onayı ------------------- */
 
   ipcMain.handle('internal:file-assoc:status', (event) => {

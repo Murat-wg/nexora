@@ -96,11 +96,21 @@ function groupById(id) {
   return (state.groups || []).find((g) => g.id === id) || null
 }
 
+/* Soğuk açılışta dış istek olmaması için uzak favicon yerine yerel rozet. */
 function faviconFor(url) {
   try {
     const u = new URL(url)
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
-    return `${u.protocol}//${u.host}/favicon.ico`
+    const host = u.hostname.replace(/^www\./, '')
+    if (!host) return ''
+    const letter = (host[0] || '?').toLocaleUpperCase('tr-TR').replace(/[^A-Z0-9ÇĞİÖŞÜ]/g, '?')
+    let hash = 0
+    for (const char of host) hash = (hash + char.charCodeAt(0)) % 360
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+      `<rect width="32" height="32" rx="8" fill="hsl(${hash} 60% 48%)"/>` +
+      `<text x="16" y="22" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" ` +
+      `font-size="18" font-weight="600" fill="#fff">${letter}</text></svg>`
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   } catch {
     return ''
   }

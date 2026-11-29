@@ -55,6 +55,14 @@ check('URL kimlik bilgileri kırmızılanıyor', () => {
   assert.equal(text.includes('gizli'), false, text)
 })
 
+check('varsayılan arayüz uzak favicon isteği yapmıyor', () => {
+  for (const file of ['src/pages/shared/pages.js', 'src/renderer/app.js', 'src/main/util.js']) {
+    assert.doesNotMatch(source(file), /\/favicon\.ico/, file)
+  }
+  assert.match(source('src/pages/shared/pages.js'), /data:image\/svg\+xml/)
+  assert.match(source('src/renderer/app.js'), /data:image\/svg\+xml/)
+})
+
 function source(relative) {
   return fs.readFileSync(path.join(root, relative), 'utf8')
 }
