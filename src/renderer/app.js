@@ -181,7 +181,7 @@ function renderTabs() {
   const groupsKey = groups
     .map((g) => `${g.id}:${g.name}:${g.colorHex}:${g.collapsed ? 1 : 0}`)
     .join(';')
-  const key = tabs.map((t) => `${t.id}:${t.groupId || ''}`).join(',') + '|' + groupsKey
+  const key = tabs.map((t) => `${t.id}:${t.groupId || ''}:${t.pinned ? 1 : 0}`).join(',') + '|' + groupsKey
   if (key !== lastIdsKey) {
     lastIdsKey = key
     els.tabs.textContent = ''
@@ -280,6 +280,7 @@ function createTabEl(tab) {
     <span class="spinner"></span>
     <img class="favicon" alt="" draggable="false" />
     <span class="favicon-fallback">${GLOBE}</span>
+    <span class="pin-badge" title="Sabitlenmiş sekme"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M5.4 2.2 8 4.8l2.6-2.6 1 1L10.2 6l2.6 2.6-1 1L10 8.6V13H9v-4.4L7.4 10l-1-1L9.2 6 6.4 3.2z" fill="currentColor"/></svg></span>
     <span class="split-badge" title="Bölünmüş ekran paneli"><svg viewBox="0 0 16 16" width="11" height="11"><rect x="2" y="2.5" width="12" height="11" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 2.5v11" stroke="currentColor" stroke-width="1.2"/></svg></span>
     <span class="title"></span>
     <svg class="audio" viewBox="0 0 16 16"><path d="M3.8 6.3h2.3L9.6 3.6v8.8L6.1 9.7H3.8z" fill="currentColor"/><path d="M11.6 5.6a3.6 3.6 0 0 1 0 4.8" stroke="currentColor" fill="none" stroke-width="1.1" stroke-linecap="round"/></svg>
@@ -348,9 +349,10 @@ function updateTabEl(el, tab) {
   el.classList.toggle('loading', !!tab.loading)
   el.classList.toggle('audible', !!tab.audible && !tab.muted)
   el.classList.toggle('split', !!tab.split)
-  el.title = (tab.title || tab.url || '') + (tab.split ? ' — Bölünmüş ekran paneli' : '')
+  el.title = (tab.title || tab.url || '') + (tab.pinned ? ' — Sabitlenmiş sekme' : '') + (tab.split ? ' — Bölünmüş ekran paneli' : '')
 
   const group = tab.groupId ? groupById(tab.groupId) : null
+  el.classList.toggle('pinned', !!tab.pinned)
   el.classList.toggle('grouped', !!group)
   if (group) el.style.setProperty('--gc', group.colorHex || '#4c8dff')
   else el.style.removeProperty('--gc')

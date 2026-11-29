@@ -4,6 +4,7 @@ const crypto = require('node:crypto')
 
 const STORE_KEY = 'savedSessions'
 const MAX_TABS = 200
+const MAX_WINDOWS = 10
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'nexora:', 'file:'])
 
 function newId() {
@@ -20,10 +21,10 @@ function cleanText(value, max) {
 }
 
 /** Güvenli olmayan adresleri atar; kalan sekmeleri sınırlar. */
-function sanitizeTabs(tabs) {
+function sanitizeTabs(tabs, limit = MAX_TABS) {
   const out = []
   for (const tab of Array.isArray(tabs) ? tabs : []) {
-    if (out.length >= MAX_TABS) break
+    if (out.length >= limit) break
     if (!tab || typeof tab !== 'object') continue
     const raw = cleanText(tab.url, 4096)
     if (!raw) continue
@@ -33,13 +34,33 @@ function sanitizeTabs(tabs) {
       out.push({
         url: raw,
         title: cleanText(tab.title, 200),
-        groupId: tab.groupId == null ? null : String(tab.groupId)
+        groupId: tab.groupId == null ? null : cleanText(String(tab.groupId), 80),
+        pinned: !!tab.pinned
       })
     } catch {
       continue
     }
   }
   return out
+}
+
+/** Pencereleri ve içindeki sekmeleri toplam sekme sınırıyla birlikte temizler. */
+function sanitizeWindows(windows) {
+  const out = []
+  let used = 0
+  for (const window of (Array.isArray(windows) ? windows : []).slice(0, MAX_WINDOWS)) {
+    if (!window || typeof window !== 'object') continue
+    const room = MAX_TABS - used
+    if (room <= 0) break
+    const tabs = sanitizeTabs(window.tabs, room)
+    if (!tabs.length) continue
+    used += tabs.length
+    out.push({
+      tabs,
+      activeIndex: Math.min(Math.max(0, Number(window.activeIndex) || 0), tabs.length - 1)
+    })
+  }
+  return { windows: out, tabs: out.flatMap((window) => window.tabs) }
 }
 
 function sanitizeGroups(groups) {
@@ -79,13 +100,18 @@ class SessionManager {
   _normalize(source, id) {
     const now = Date.now()
     const created = Number(source.createdAt) || now
+    const structured = sanitizeWindows(source.windows)
+    const tabs = structured.windows.length ? structured.tabs : sanitizeTabs(source.tabs)
     return {
       id,
       name: cleanText(source.name, 120) || 'Oturum',
       createdAt: created,
       updatedAt: Number(source.updatedAt) || created,
-      tabs: sanitizeTabs(source.tabs),
+      tabs,
+      windows: structured.windows,
       groups: sanitizeGroups(source.groups),
+      activeIndex: Math.min(Math.max(0, Number(source.activeIndex) || 0), Math.max(0, tabs.length - 1)),
+      source: cleanText(source.source, 40),
       workspace: !!source.workspace,
       time: Number(source.time) || now
     }
@@ -99,6 +125,8 @@ class SessionManager {
         createdAt: Number(item.createdAt) || 0,
         updatedAt: Number(item.updatedAt) || 0,
         count: Array.isArray(item.tabs) ? item.tabs.length : 0,
+        windowCount: Array.isArray(item.windows) && item.windows.length ? item.windows.length : (Array.isArray(item.tabs) && item.tabs.length ? 1 : 0),
+        source: cleanText(item.source, 40),
         workspace: !!item.workspace
       }))
     } catch {
@@ -193,4 +221,4 @@ class SessionManager {
   }
 }
 
-module.exports = { SessionManager }
+module.exports = { SessionManager, sanitizeTabs, sanitizeWindows, ALLOWED_PROTOCOLS, MAX_TABS, MAX_WINDOWS }

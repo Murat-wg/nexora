@@ -543,6 +543,23 @@ function registerIpc(ctx) {
     return { ok: true, added, error: null }
   })
 
+  ipcMain.handle('internal:import:apply-session', async (event, arg) => {
+    requireInternal(event)
+    const record = arg && arg.session
+    if (!record || typeof record !== 'object' || !Array.isArray(record.tabs)) {
+      return { ok: false, error: 'Geçersiz oturum verisi' }
+    }
+    const saved = ctx.sessions.import(JSON.stringify(record))
+    if (!saved.ok) return { ok: false, error: saved.error || 'Oturum kaydedilemedi' }
+    let opened = false
+    if (arg.open) {
+      const win = winFor(event)
+      if (win && typeof win.openSavedSession === 'function') opened = !!(await win.openSavedSession(saved.id))
+    }
+    ctx.refreshChrome()
+    return { ok: true, id: saved.id, opened, error: null }
+  })
+
   /* ----------------------------- şifreler ---------------------------- */
 
   ipcMain.handle('internal:passwords:available', (event) => {

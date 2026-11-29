@@ -339,6 +339,49 @@ async function main() {
       return { ok: Array.isArray(found), count: Array.isArray(found) ? found.length : -1 };
     })()`)
     check('içe aktarma profil taraması', r && r.ok, JSON.stringify(r))
+
+    const sessionRecord = {
+      name: 'CDP Smoke Oturum',
+      source: 'snss',
+      tabs: [
+        { url: 'https://cdp-smoke.example/bir', title: 'Bir', groupId: 'g1', pinned: true },
+        { url: 'https://cdp-smoke.example/iki', title: 'İki' },
+        { url: 'nexora://newtab', title: 'Yeni sekme' }
+      ],
+      windows: [
+        {
+          tabs: [
+            { url: 'https://cdp-smoke.example/bir', title: 'Bir', groupId: 'g1', pinned: true },
+            { url: 'https://cdp-smoke.example/iki', title: 'İki' }
+          ],
+          activeIndex: 0,
+          groups: [{ id: 'g1', name: 'Grup', color: 'blue' }]
+        },
+        { tabs: [{ url: 'nexora://newtab', title: 'Yeni sekme' }], activeIndex: 0 }
+      ],
+      groups: [{ id: 'g1', name: 'Grup', color: 'blue' }]
+    }
+    const applied = await evaluate(ws, `(async () => {
+      const hasBridge = typeof nexora.import.applySession === 'function';
+      const record = ${JSON.stringify(sessionRecord)};
+      const result = hasBridge ? await nexora.import.applySession(record, false) : null;
+      const invalid = hasBridge ? await nexora.import.applySession({ tabs: 'bozuk' }, false) : null;
+      const list = result && result.ok ? await nexora.sessions.list() : [];
+      const row = result && result.ok ? list.find((x) => x.id === result.id) : null;
+      const removed = row ? await nexora.sessions.remove(result.id) : false;
+      return {
+        hasBridge,
+        ok: !!(result && result.ok),
+        rejected: !!(invalid && invalid.ok === false),
+        windows: row ? row.windowCount : -1,
+        count: row ? row.count : -1,
+        source: row ? row.source : '',
+        removed: !!removed
+      };
+    })()`)
+    check('import.applySession çoklu pencere oturumunu kaydediyor',
+      !!(applied.hasBridge && applied.ok && applied.rejected && applied.windows === 2 && applied.count === 3 && applied.source === 'snss' && applied.removed),
+      JSON.stringify(applied))
   }
 
   // Şifre yöneticisi
@@ -407,9 +450,20 @@ async function main() {
     const r = await evaluate(ws, `(async () => {
       const status = await nexora.sync.status();
       const conflicts = await nexora.sync.conflicts();
-      return { status: !!status, conflicts: Array.isArray(conflicts), hasSecretApi: typeof nexora.sync.exportEncrypted === 'function' && typeof nexora.sync.importEncrypted === 'function' };
+      return {
+        status: !!status,
+        conflicts: Array.isArray(conflicts),
+        hasSecretApi: typeof nexora.sync.exportEncrypted === 'function' && typeof nexora.sync.importEncrypted === 'function',
+        keys: status && Array.isArray(status.keys) ? status.keys : [],
+        retry: status && typeof status.retryAttempt === 'number' ? status.retryAttempt : -1,
+        revision: status && typeof status.revision === 'number' ? status.revision : -1,
+        hasProfile: !!status && (status.profile === null || typeof status.profile === 'object')
+      };
     })()`)
-    check('senkronizasyon status/conflicts', r && r.status && r.conflicts && r.hasSecretApi, JSON.stringify(r))
+    const scope = ['savedSessions', 'sitePermissions', 'pwaApps'].every((key) => r.keys.includes(key))
+    check('senkronizasyon status/conflicts ve v2 kapsamı',
+      !!(r.status && r.conflicts && r.hasSecretApi && scope && r.retry === 0 && r.revision >= 0 && r.hasProfile),
+      JSON.stringify(r))
   }
 
   // PWA / eklenti köprüleri
@@ -529,6 +583,26 @@ async function main() {
     check('sync klasörüne gizli/cihaz ayarı yazılmıyor',
       !!(syncRun.state === 'ok' && leaked.length === 0 && Array.isArray(snapshot.bookmarks)),
       JSON.stringify({ state: syncRun.state, leaked }))
+
+    const scopeKeys = ['savedSessions', 'pwaApps', 'sitePermissions']
+    const scopeOk = snapshot.version === 2 && scopeKeys.every((key) => key === 'sitePermissions'
+      ? !!(snapshot[key] && typeof snapshot[key] === 'object' && !Array.isArray(snapshot[key]))
+      : Array.isArray(snapshot[key]))
+    const unsafeSessionURL = (session) => [session, ...(Array.isArray(session.windows) ? session.windows : [])]
+      .some((part) => (Array.isArray(part.tabs) ? part.tabs : []).some((tab) => /^(file|javascript|data):/i.test(String((tab && tab.url) || ''))))
+    const unsafeSessions = (Array.isArray(snapshot.savedSessions) ? snapshot.savedSessions : []).some(unsafeSessionURL)
+    check('sync v2 kapsamı ve oturum URL güvenliği',
+      !!(scopeOk && !unsafeSessions && snapshot.profile && typeof snapshot.profile === 'object'),
+      JSON.stringify({
+        version: snapshot.version,
+        keys: scopeKeys.map((key) => [key, Array.isArray(snapshot[key]) ? snapshot[key].length : typeof snapshot[key]]),
+        unsafeSessions
+      }))
+
+    const syncRepeat = JSON.parse(await evaluate(syncWs, `(async () => JSON.stringify(await nexora.sync.run()))()`))
+    check('değişmemiş senkron paketinde yazma atlanıyor',
+      !!(syncRepeat.state === 'ok' && syncRepeat.writeSkipped === true),
+      JSON.stringify({ state: syncRepeat.state, writeSkipped: syncRepeat.writeSkipped }))
 
     const restore = {}
     for (const key of ['downloadsDir', 'aiKey', 'syncEnabled', 'syncProvider', 'syncFolder', 'syncUrl', 'syncUser', 'syncPass', 'syncAuto', 'syncInterval']) {

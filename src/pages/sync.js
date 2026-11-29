@@ -101,7 +101,10 @@ function renderStatus(value) {
     <dt>Durum</dt><dd>${esc(label)}</dd>
     <dt>Sağlayıcı</dt><dd>${esc(PROVIDER_LABELS[providerOf(value)])}</dd>
     <dt>Son senkronizasyon</dt><dd>${esc(lastSyncText(value.lastSync))}</dd>
+    <dt>Profil</dt><dd>${esc((value.profile && value.profile.name) || 'Varsayılan')}</dd>
     <dt>Cihaz ID</dt><dd>${esc(value.deviceId || '—')}</dd>
+    <dt>Son yazan cihaz</dt><dd>${esc(value.remoteDeviceId || '—')}</dd>
+    <dt>Yeniden deneme</dt><dd>${esc(value.retryAttempt ? `${value.retryAttempt}/4 · ${Math.round((value.retryInMs || 0) / 1000)} sn` : 'Yok')}</dd>
     <dt>Otomatik senkron</dt><dd>${esc(value.auto ? `Açık · ${value.interval || 15} dakika` : 'Kapalı')}</dd>
   `
 
@@ -274,6 +277,10 @@ function conflictValue(value) {
   return text.length > 140 ? text.slice(0, 140) + '…' : text
 }
 
+function deviceLabel(value) {
+  return value ? String(value).slice(0, 8) : '—'
+}
+
 function renderConflicts() {
   conflictHintEl.textContent = conflicts.length
     ? `${conflicts.length} çakışma bulundu`
@@ -282,7 +289,7 @@ function renderConflicts() {
     ? conflicts.map((item) => `<div class="row" data-conflict-id="${esc(item.id)}" style="flex-wrap:wrap;cursor:default">
         <div class="row-main" data-no-i18n>
           <div class="row-title">${esc(item.key || item.id || '—')}</div>
-          <div class="row-sub">Yerel: ${esc(conflictValue(item.local))} (${esc(item.localTime || '—')}) · Uzak: ${esc(conflictValue(item.remote))} (${esc(item.remoteTime || '—')})</div>
+          <div class="row-sub">Yerel [${esc(deviceLabel(item.localDevice))}]: ${esc(conflictValue(item.local))} (${esc(item.localTime || '—')}) · Uzak [${esc(deviceLabel(item.remoteDevice))}]: ${esc(conflictValue(item.remote))} (${esc(item.remoteTime || '—')})</div>
         </div>
         <div class="row-actions" style="opacity:1">
           <button class="btn" type="button" data-resolve="local">Yerel</button>

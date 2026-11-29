@@ -343,6 +343,21 @@ body.private .brand svg rect {
   display: none;
 }
 
+.tab .pin-badge {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  color: var(--accent);
+  opacity: 0.95;
+}
+
+.tab.pinned .pin-badge {
+  display: flex;
+}
+
 .tab .split-badge {
   display: none;
   align-items: center;

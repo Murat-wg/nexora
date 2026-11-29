@@ -126,7 +126,8 @@ if (internal) {
       bookmarks: (provider) => invoke('internal:import:bookmarks', provider),
       history: (provider) => invoke('internal:import:history', provider),
       sessions: (provider) => invoke('internal:import:sessions', provider),
-      applySessions: (urls) => invoke('internal:import:apply-sessions', urls)
+      applySessions: (urls) => invoke('internal:import:apply-sessions', urls),
+      applySession: (session, open) => invoke('internal:import:apply-session', { session, open: !!open })
     },
 
     passwords: {

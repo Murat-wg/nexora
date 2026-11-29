@@ -416,7 +416,9 @@ function bootstrap() {
   archives = new ArchiveManager(store)
   adblock = new AdBlockManager(store)
   ai = new AIManager(store)
-  sync = new SyncManager(store)
+  sync = new SyncManager(store, {
+    profile: activeProfile ? { id: activeProfile.id, name: activeProfile.name } : null
+  })
   pwa = new PWAManager(store, () => ctx)
   devtools = new DevToolsManager()
   telemetry = new TelemetryManager(store)

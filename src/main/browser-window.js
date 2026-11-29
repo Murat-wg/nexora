@@ -508,8 +508,9 @@ class NexoraWindow {
         const url = typeof entry === 'string' ? entry : entry && entry.url
         if (!url) continue
         const tab = this.createTab(url, { background: true })
-        if (tab && entry && typeof entry === 'object' && entry.groupId && this.groups.has(entry.groupId)) {
-          tab.groupId = entry.groupId
+        if (tab && entry && typeof entry === 'object') {
+          if (entry.groupId && this.groups.has(entry.groupId)) tab.groupId = entry.groupId
+          if (entry.pinned) tab.pinned = true
         }
       }
       this.pruneGroups()
@@ -524,7 +525,7 @@ class NexoraWindow {
     if (this.incognito) return
     const tabs = [...this.tabs.values()]
       .filter((t) => t.url && t.url !== 'about:blank')
-      .map((t) => ({ url: t.url, groupId: t.groupId || null }))
+      .map((t) => ({ url: t.url, groupId: t.groupId || null, pinned: !!t.pinned }))
     const groups = [...this.groups.values()].map((group) => ({
       id: group.id,
       name: group.name,
@@ -649,7 +650,8 @@ class NexoraWindow {
       zoom: 0,
       findText: '',
       findCssKey: null,
-      groupId: opts.groupId || null
+      groupId: opts.groupId || null,
+      pinned: !!opts.pinned
     }
     this.tabs.set(id, tab)
     this.base.contentView.addChildView(view)
@@ -1501,7 +1503,8 @@ class NexoraWindow {
       .map((tab) => ({
         url: tab.url,
         title: tab.title || titleFromURL(tab.url),
-        groupId: tab.groupId || null
+        groupId: tab.groupId || null,
+        pinned: !!tab.pinned
       }))
   }
 
@@ -1546,6 +1549,63 @@ class NexoraWindow {
     return record || null
   }
 
+  /** Bir pencereyi oturum kaydındaki sekmelerle yeniden doldurur. */
+  restoreSessionWindow(win, data, groups) {
+    const entries = (Array.isArray(data && data.tabs) ? data.tabs : [])
+      .map((entry) => ({
+        url: win.allowedSessionUrl(entry && entry.url),
+        title: String((entry && entry.title) || '').slice(0, 200),
+        groupId: entry && entry.groupId ? String(entry.groupId) : null,
+        pinned: !!(entry && entry.pinned)
+      }))
+      .filter((entry) => entry.url)
+      .slice(0, 100)
+    if (!entries.length) return false
+
+    win.groups.clear()
+    for (const group of [...(Array.isArray(groups) ? groups : []), ...(Array.isArray(data && data.groups) ? data.groups : [])]) {
+      if (!group || typeof group !== 'object') continue
+      const gid = group.id == null ? '' : String(group.id)
+      if (!gid) continue
+      win.groups.set(gid, {
+        id: gid,
+        name: String(group.name || 'Grup').slice(0, 32),
+        color: GROUP_COLORS.some((c) => c.key === group.color) ? group.color : 'blue',
+        collapsed: !!group.collapsed
+      })
+    }
+
+    for (const tabId of [...win.tabs.keys()]) win.closeTab(tabId)
+
+    const created = []
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]
+      const groupId = win.groups.has(entry.groupId) ? entry.groupId : null
+      let tab = null
+      if (index === 0 && win.tabs.size === 1) {
+        const only = win.activeTab
+        if (only && (!only.url || /^nexora:\/\/newtab\/?$/i.test(only.url))) {
+          tab = only
+          win.loadURL(tab, entry.url)
+          tab.groupId = groupId
+          tab.pinned = entry.pinned
+        }
+      }
+      if (!tab) tab = win.createTab(entry.url, { background: true, groupId, pinned: entry.pinned })
+      if (!tab) continue
+      if (entry.title) tab.title = entry.title
+      created.push(tab)
+    }
+    if (!created.length) return false
+
+    const requested = Number(data && data.activeIndex) || 0
+    const active = created[Math.min(Math.max(0, requested), created.length - 1)]
+    win.selectTab(active.id)
+    win.pruneGroups()
+    win.pushState(true)
+    return true
+  }
+
   async openSavedSession(id) {
     if (!this.ctx.sessions || typeof this.ctx.sessions.open !== 'function') {
       this.toast('Oturum yöneticisi hazır değil')
@@ -1563,58 +1623,19 @@ class NexoraWindow {
       return false
     }
 
-    const entries = record.tabs
-      .map((entry) => ({
-        url: this.allowedSessionUrl(entry && entry.url),
-        title: String((entry && entry.title) || '').slice(0, 200),
-        groupId: entry && entry.groupId ? String(entry.groupId) : null
-      }))
-      .filter((entry) => entry.url)
-      .slice(0, 100)
-    if (!entries.length) {
+    const canOpenWindows = typeof this.ctx.createWindow === 'function'
+    const windows = canOpenWindows && Array.isArray(record.windows) && record.windows.length
+      ? record.windows.slice(0, 10)
+      : [{ tabs: record.tabs, activeIndex: record.activeIndex || 0 }]
+    let opened = 0
+    for (let index = 0; index < windows.length; index += 1) {
+      const target = index === 0 ? this : this.ctx.createWindow()
+      if (target && this.restoreSessionWindow(target, windows[index], record.groups)) opened += 1
+    }
+    if (!opened) {
       this.toast('Oturumda açılabilir sekme yok')
       return false
     }
-
-    this.groups.clear()
-    for (const group of Array.isArray(record.groups) ? record.groups : []) {
-      if (!group || typeof group !== 'object') continue
-      const gid = group.id == null ? '' : String(group.id)
-      if (!gid) continue
-      this.groups.set(gid, {
-        id: gid,
-        name: String(group.name || 'Grup').slice(0, 32),
-        color: GROUP_COLORS.some((c) => c.key === group.color) ? group.color : 'blue',
-        collapsed: !!group.collapsed
-      })
-    }
-
-    for (const tabId of [...this.tabs.keys()]) this.closeTab(tabId)
-
-    let first = true
-    for (const entry of entries) {
-      const groupId = this.groups.has(entry.groupId) ? entry.groupId : null
-      let tab = null
-      if (first && this.tabs.size === 1) {
-        const only = this.activeTab
-        if (only && (!only.url || /^nexora:\/\/newtab\/?$/i.test(only.url))) {
-          tab = only
-          this.loadURL(tab, entry.url)
-          tab.groupId = groupId
-          first = false
-        }
-      }
-      if (!tab) tab = this.createTab(entry.url, { background: !first, groupId })
-      if (tab) {
-        if (entry.title) {
-          tab.title = entry.title
-          this.pushState()
-        }
-        first = false
-      }
-    }
-    this.pruneGroups()
-    this.pushState()
     this.toast('Oturum açıldı: ' + String(record.name || 'Oturum').slice(0, 32))
     return true
   }
@@ -2464,6 +2485,7 @@ class NexoraWindow {
         crashed: tab.crashed,
         active: tab.id === this.activeId,
         groupId: tab.groupId || null,
+        pinned: !!tab.pinned,
         split: tab.id === this.splitId,
         canGoBack: nav.back,
         canGoForward: nav.forward,

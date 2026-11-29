@@ -25,6 +25,7 @@ try {
 }
 
 const { readTables, chromeTime } = require('./sqlite-lite')
+const { parseSessionFile, toSessionRecord } = require('./session-import')
 
 function logError(where, err) {
   console.error(LOG, where + ':', err && err.message ? err.message : err)
@@ -293,21 +294,55 @@ class Importer {
       const files = await this._pick({
         title: `${label(provider)} oturum dosyalarını seç`,
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'SNSS / Tabs / Session', extensions: ['snss', 'session', 'tabs', '*'] }]
+        filters: [{ name: 'SNSS / Tabs / Session / JSON', extensions: ['snss', 'session', 'tabs', 'json', '*'] }]
       })
       if (!files) return cancelled()
 
-      const urls = []
-      const seen = new Set()
+      const windows = []
+      const tabWindow = { tabs: [], activeIndex: 0, groups: [] }
+      const groups = []
+      const seenGroups = new Set()
+      const stats = { files: 0, commands: 0, structured: false, fallback: false }
+      let source = 'snss'
+
       for (const file of files.slice(0, MAX_SESSION_FILES)) {
-        for (const url of scanSessionURLs(fs.readFileSync(file))) {
-          if (seen.has(url)) continue
-          seen.add(url)
-          urls.push(url)
+        const name = path.basename(file)
+        try {
+          const parsed = parseSessionFile(name, fs.readFileSync(file))
+          source = parsed.source || source
+          stats.files += 1
+          stats.commands += Number(parsed.stats && parsed.stats.commands) || 0
+          stats.structured = stats.structured || !!(parsed.stats && parsed.stats.structured)
+          stats.fallback = stats.fallback || !!(parsed.stats && parsed.stats.fallback)
+          for (const group of Array.isArray(parsed.groups) ? parsed.groups : []) {
+            const id = group && group.id == null ? '' : String(group.id || '')
+            if (!id || seenGroups.has(id)) continue
+            seenGroups.add(id)
+            groups.push(group)
+          }
+          // Tabs_* dosyaları tek sekmenin anlık görüntüsüdür; hepsini tek pencerede topla.
+          if (/^tabs[_-]/i.test(name)) {
+            for (const tab of parsed.tabs || []) tabWindow.tabs.push(tab)
+          } else {
+            for (const window of parsed.windows || []) windows.push(window)
+          }
+        } catch (err) {
+          logError('oturum dosyası ' + name, err)
         }
       }
-      // Oturumlar yalnızca aday URL'leri döndürür; depoyu bu yöntem değiştirmez.
-      return { ok: true, added: urls.length, urls, error: null }
+      if (tabWindow.tabs.length) windows.push(tabWindow)
+      if (!windows.length) return { ok: false, added: 0, urls: [], session: null, error: 'Oturum dosyalarında sekme bulunamadı' }
+
+      const session = toSessionRecord({
+        source,
+        windows,
+        groups,
+        activeIndex: 0,
+        stats
+      }, `${label(provider)} oturumu`)
+      const urls = session.tabs.map((tab) => tab.url)
+      // Oturum depoyu değiştirmez; çağıran kaydetme/açma işlemini ayrıca yapar.
+      return { ok: true, added: urls.length, urls, session, stats: session.stats, error: null }
     } catch (err) {
       logError('oturumlar', err)
       return failure(err)

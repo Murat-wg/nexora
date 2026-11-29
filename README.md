@@ -71,6 +71,12 @@ Doğrudan çalıştırma:
 - `Ctrl+Tab` döngüsü daraltılmış grupların sekmelerini atlar
 - Gruplar ve üyelikleri oturumla birlikte kaydedilir, yeniden başlatmada geri yüklenir
 
+### Oturumlar ve içe aktarma
+- `nexora://sessions` ile oturum kaydetme/açma; çoklu pencere, etkin sekme, grup ve sabitli sekme durumu geri kurulur
+- `nexora://import` içinde Chrome/Edge `Sessions`, `Tabs_*`, JSON, HTML veya metin oturum dosyaları seçilir; önizlemede pencere başlıkları ve sekme sırası gösterilir
+- **Oturumu kaydet ve aç** düğmesi ayrıştırılmış oturumu kaydeder ve sekmeleri/pencereleri geri kurar; yalnızca yer imlerine eklemek için ayrı düğme kullanılır
+- SNSS ikili akışı best-effort okunur; komut yapısı çözülemezse dosyadaki URL'ler taranır
+
 ### Adres çubuğu
 - Canlı arama önerileri (Google/Bing/DuckDuckGo/Yandex — ayarlardan seçilir)
 - Geçmiş ve yer imlerinden tamamlanan öneriler, klavye ile gezinme
@@ -168,8 +174,10 @@ Doğrudan çalıştırma:
 - `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+Y`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
 - WebDAV adresi yalnızca `https://` veya yerel `localhost`/`127.0.0.1` olabilir; uzak düz HTTP ile şifre açık gönderilmez
-- Yer imleri, geçmiş, eklentiler ve ayarlar JSON paketinde birleştirilir;
-  `aiKey` ve `syncPass` hiçbir zaman gönderilmez
+- **v2** paketinde yer imleri, geçmiş, eklentiler, kaydedilmiş oturumlar, site izinleri, PWA kayıtları ve gizli olmayan ayarlar profil/cihaz bilgisiyle birlikte taşınır
+- Ayar ve site izni çakışmaları taban çizgisine göre tespit edilir; çakışan kayıtlar sayfada yerel/uzak seçeneğiyle çözülür
+- Başarısız senkron için üstel yeniden deneme (30 sn → 15 dk); veri değişmediyse uzak dosya yeniden yazılmaz
+- `aiKey`, `syncPass`, `translationKey`, `telemetryId`, `telemetryEndpoint`, `fileAssociations` ve eklenti yerel yolları hiçbir zaman gönderilmez
 - Otomatik senkron (5/15/30/60 dk), elle yedek dışa/içe aktarma
 
 ### PWA ve WebGPU
@@ -636,9 +644,12 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   MV3 service worker yaşam döngüsü vb.) birebir karşılanmaz. Güncelleme
   bildirimleri JSON ve `gupdate` XML biçimlerinde okunur; bildirimdeki CRX
   adresine ikinci istekle inilir.
-- **Oturum içe aktarma:** Chrome/Edge SNSS ikili oturum dosyalarının tam formatı
-  çözülmez; içe aktarma dosyadaki URL'leri tarar ve sekme durumunu birebir
-  geri kurmaz.
+- **Oturum içe aktarma:** SNSS komut akışı best-effort okunur; Chrome/Edge
+  sürümüne göre değişen ikili alanlar nedeniyle pencere sınırları ve grup
+  detayları her zaman birebir geri kurulmaz. Komut akışı çözülemezse URL
+  taraması yedek olarak kullanılır. JSON/HTML/metin dışa aktarımlarında
+  pencere, sekme sırası, grup ve sabitli bilgisi korunur; sınırlar 10 pencere
+  ve 200 sekmedir.
 - **Güncelleme:** Depodaki feed bir yer tutucudur. Gerçek HTTPS sunucusu ve
   ticari kod imzalama sertifikası dağıtım tarafında sağlanmalıdır. Yer tutucu
   saptanırsa arka planda güncelleme denetimi yapılmaz.

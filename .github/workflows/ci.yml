@@ -32,6 +32,12 @@ jobs:
       - name: Kritik güvenlik denetimi
         run: node scripts/test-security.js
 
+      - name: Oturum içe aktarma denetimi
+        run: node scripts/test-session-import.js
+
+      - name: Profil senkronizasyonu denetimi
+        run: node scripts/test-sync.js
+
       - name: Kritik bağımlılık açığı denetimi
         run: npm run test:audit
 
