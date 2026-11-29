@@ -8,7 +8,7 @@ karanlık/aydınlık tema.
 
 ## Teknoloji
 
-- **Electron 33** (Chromium 130 / Blink) — motor ve çoklu süreç altyapısı
+- **Electron 45** (Chromium 156 / Blink) — motor ve çoklu süreç altyapısı
 - `BaseWindow` + `WebContentsView` — her sekme ayrı bir Blink görünümü
 - Vanilla JavaScript, HTML, CSS — derleme adımı yok, çerçeve yok
 - Sayfa içi arayüzler `nexora://` özel protokolü ile sunulur
@@ -644,16 +644,9 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   saptanırsa arka planda güncelleme denetimi yapılmaz.
 - **İmza:** Inno Setup çıktısı imzasız üretilir; imzalı dağıtım için NSIS
   artifact'i kullanılır.
-- **Bağımlılık denetimi:** `npm audit` şu an 6 yüksek önem uyarısı veriyor;
-  critical `tar` açığı ve derleme araç zincirindeki diğer yüksek açıklar hedefli
-  `overrides` ile kapatıldı. Kalanların dördü electron-builder 25'in
-  `app-builder-lib` zinciri (AppImage arama yolu; Windows NSIS/portable
-  hedeflerinde kullanılmaz), ikisi
-  Electron 33'ün kendi sürümü ve `extract-zip` geçişli bağımlılığıdır.
-  `npm audit fix --force` electron-builder 26 ve Electron 45 ister; Electron 33
-  ve `BaseWindow` + `WebContentsView` gereksinimi korunduğu için uygulanmaz. Bu
-  paketler yalnızca derleme/geliştirme sırasında bulunur, dağıtılan uygulamaya
-  girmez.
+- **Bağımlılık denetimi:** Electron 45 ve electron-builder 26'ya yükseltme
+  sonrası `npm audit` **0 açık** veriyor. `minimatch` için tek bir hedefli
+  override korunuyor; CI `npm run test:audit` ile critical açıkları denetliyor.
 
 ## Teknik notlar
 
