@@ -1,6 +1,6 @@
 # Tarayıcı performans karşılaştırması
 
-> Ölçüm tarihi: 2026-11-29T11:10:34.819Z · Nexora 1.3.0.0 · win32 10.0.26200 (x64)
+> Ölçüm tarihi: 2026-11-29T14:52:01.641Z · Nexora 1.3.0.0 · win32 10.0.26200 (x64)
 
 Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici ağ ve eklenti olmadan üretilmiştir. Tüm sayılar **düşük daha iyidir**. Edge, Chromium/Blink tabanlı olduğu için Chrome erişilemediğinde Chrome karşılaştırması için vekil olarak kullanılmıştır.
 
@@ -17,30 +17,31 @@ Bu rapor `npm run perf:compare` ile aynı makinede, geçici profillerle, harici 
 
 | Tarayıcı | Medyan | En iyi | En kötü | Göreli |
 | --- | ---: | ---: | ---: | --- |
-| Nexora (paketli) | 1126 ms | 718 ms | 1198 ms | 1× |
-| Microsoft Edge | 1705 ms | 1578 ms | 1842 ms | 1.51× |
+| Nexora (paketli) | 912 ms | 776 ms | 1091 ms | 1× |
+| Microsoft Edge | 1732 ms | 1700 ms | 1860 ms | 1.9× |
 
 ### Sekme belleği
 
 | Tarayıcı | Toplam çalışma kümesi | Renderer toplamı | Sekme başına renderer | JS yığını (medyan/sekme) | Süreç |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Nexora (paketli) | 2291.57 MiB | 2013.34 MiB | 100.67 MiB (1.64×) | 0.85 MiB | 25 |
-| Microsoft Edge | 1603.57 MiB | 1228.23 MiB | 61.41 MiB (1×) | 0.55 MiB | 31 |
+| Nexora (paketli) | 2041.49 MiB | 1763.28 MiB | 88.16 MiB (1.45×) | 0.85 MiB | 24 |
+| Microsoft Edge | 1596.25 MiB | 1218.6 MiB | 60.93 MiB (1×) | 0.55 MiB | 31 |
 
 ### CPU (sabit yük)
 
 | Tarayıcı | CPU zamanı | Tek çekirdek | Tüm çekirdekler | CDP görev süresi | Grafik |
 | --- | ---: | ---: | ---: | ---: | --- |
-| Nexora (paketli) | 0.3 sn | 3% (1×) | 0.75% | 1.49 ms | █████████████░░░░░░░░░░░ |
-| Microsoft Edge | 0.56 sn | 5.59% (1.86×) | 1.4% | 7.48 ms | ████████████████████████ |
+| Nexora (paketli) | 0.06 sn | 0.6% (1×) | 0.15% | 1.75 ms | ██░░░░░░░░░░░░░░░░░░░░░░ |
+| Microsoft Edge | 0.67 sn | 6.7% (11.17×) | 1.67% | 9.07 ms | ████████████████████████ |
 
 ## Yorum
 
-- En hızlı soğuk açılış: **Nexora (paketli)** (1126 ms).
-- Sekme başına en düşük renderer belleği: **Microsoft Edge** (61.41 MiB).
-- Sabit yükte en düşük CPU: **Nexora (paketli)** (3% tek çekirdek).
+- En hızlı soğuk açılış: **Nexora (paketli)** (912 ms).
+- Sekme başına en düşük renderer belleği: **Microsoft Edge** (60.93 MiB).
+- Sabit yükte en düşük CPU: **Nexora (paketli)** (0.6% tek çekirdek).
 - Nexora, aynı Blink motorunu kullandığı için saf sayfa işleme performansı benzerdir; farklar kabuk, arayüz ve arka plan servislerinden kaynaklanır.
-- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; bellek farkı iyileştirme alanı olarak açıkça durur.
+- Sekme belleği iyileştirmesi: arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin ve bölünmüş ekrandaki görünümler kompozitör yüzeyi tutar. Sayfa durumu ve `WebContents` korunur.
+- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; kalan bellek farkı iyileştirme alanı olarak açıkça durur.
 - Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.
 - Bu makinede bulunamayan tarayıcı: Google Chrome.
 

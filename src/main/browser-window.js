@@ -561,12 +561,13 @@ class NexoraWindow {
       active.view.setBounds({ x: 0, y: top, width: leftWidth, height: contentHeight })
       split.view.setBounds({ x: leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
       for (const tab of this.tabs.values()) {
-        if (tab.id !== active.id && tab.id !== split.id) {
+        if (tab.viewAttached && tab.id !== active.id && tab.id !== split.id) {
           tab.view.setBounds({ x: 0, y: top, width, height: contentHeight })
         }
       }
     } else {
       for (const tab of this.tabs.values()) {
+        if (!tab.viewAttached) continue
         tab.view.setBounds({ x: 0, y: this.htmlFullscreen ? 0 : top, width, height: contentHeight })
       }
     }
@@ -604,6 +605,32 @@ class NexoraWindow {
       if (tab.wc.id === wc.id) return true
     }
     return false
+  }
+
+  /* Görünmeyen sekmelerin WebContentsView'ini hiyerarşide tutmak, her sekme
+     için ayrı bir kompozitör yüzeyi ayırır. Yalnızca etkin (ve bölünmüş
+     ekrandaki) görünümleri bağlı tutarak arka plan sekmelerinin renderer
+     çalışma kümesini düşürüyoruz; WebContents ve sayfa durumu korunur. */
+  attachTabView(tab) {
+    if (!tab || tab.viewAttached || this.destroyed || this.closing) return
+    try {
+      this.base.contentView.addChildView(tab.view)
+      tab.viewAttached = true
+      tab.view.setVisible(true)
+    } catch (err) {
+      console.error('[nexora] sekme görünümü bağlanamadı:', err.message)
+    }
+  }
+
+  detachTabView(tab) {
+    if (!tab || !tab.viewAttached) return
+    try {
+      tab.view.setVisible(false)
+      this.base.contentView.removeChildView(tab.view)
+    } catch (err) {
+      console.error('[nexora] sekme görünümü ayrılamadı:', err.message)
+    }
+    tab.viewAttached = false
   }
 
   get activeTab() {
@@ -651,11 +678,10 @@ class NexoraWindow {
       findText: '',
       findCssKey: null,
       groupId: opts.groupId || null,
-      pinned: !!opts.pinned
+      pinned: !!opts.pinned,
+      viewAttached: false
     }
     this.tabs.set(id, tab)
-    this.base.contentView.addChildView(view)
-    view.setVisible(false)
     this.wireTab(tab)
     if (this.ctx.wireShortcuts) this.ctx.wireShortcuts(wc, this)
 
@@ -700,16 +726,16 @@ class NexoraWindow {
       if (id === this.splitId) {
         /* Sağ paneldeki sekmeye geçildi: paneller yer değiştirir. */
         this.splitId = prev.id
-        prev.view.setVisible(true)
+        this.attachTabView(prev)
       } else {
         /* Üçüncü bir sekmeye geçildi: bölünmüş ekran kapanır. */
         const split = this.tabs.get(this.splitId)
-        if (split && split.id !== id) split.view.setVisible(false)
+        if (split && split.id !== id) this.detachTabView(split)
         this.splitId = null
-        prev.view.setVisible(false)
+        this.detachTabView(prev)
       }
     } else if (prev && prev.id !== id) {
-      prev.view.setVisible(false)
+      this.detachTabView(prev)
     }
     if (prev && prev.id !== id && this.findOpen) {
       this.clearFind(prev)
@@ -720,7 +746,7 @@ class NexoraWindow {
       if (group && group.collapsed) group.collapsed = false
     }
     this.activeId = id
-    tab.view.setVisible(true)
+    this.attachTabView(tab)
     this.updateLayout()
     if (!this.htmlFullscreen) {
       try {
@@ -745,7 +771,7 @@ class NexoraWindow {
     setTimeout(() => {
       if (this.ignoreSplitFocus === tab.id) this.ignoreSplitFocus = null
     }, 700)
-    tab.view.setVisible(true)
+    this.attachTabView(tab)
     this.updateLayout()
     this.pushState()
     this.toast('Bölünmüş ekran açıldı')
@@ -762,7 +788,7 @@ class NexoraWindow {
     if (!this.splitId) return
     const split = this.tabs.get(this.splitId)
     this.splitId = null
-    if (split && split.id !== this.activeId) split.view.setVisible(false)
+    if (split && split.id !== this.activeId) this.detachTabView(split)
     this.updateLayout()
     this.pushState()
     this.toast('Bölünmüş ekran kapatıldı')
@@ -781,11 +807,7 @@ class NexoraWindow {
     }
     this.tabs.delete(id)
     this.pruneGroups()
-    try {
-      this.base.contentView.removeChildView(tab.view)
-    } catch {
-      /* yoksay */
-    }
+    this.detachTabView(tab)
     try {
       tab.wc.close()
     } catch {

@@ -7,6 +7,7 @@
    Kullanım:
      node scripts/compare-browsers.js
      NEXORA_COMPARE_TABS=30 NEXORA_COMPARE_SECONDS=15 node scripts/compare-browsers.js
+     NEXORA_COMPARE_BROWSERS=nexora NEXORA_COMPARE_STARTUP_RUNS=1 node scripts/compare-browsers.js
 
    Ölçüm yereldir: geçici profiller, harici ağ yok, eklenti yok. */
 
@@ -86,6 +87,10 @@ function findExecutable(candidates) {
 }
 
 function browsers() {
+  const only = (process.env.NEXORA_COMPARE_BROWSERS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
   const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
   const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'
   const localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
@@ -108,7 +113,7 @@ function browsers() {
     item.available = !!item.exe && fs.existsSync(item.exe)
     item.version = item.available ? fileVersion(item.exe) : null
   }
-  return list
+  return only.length ? list.filter((item) => only.includes(item.id)) : list
 }
 
 function freePort() {
@@ -665,7 +670,8 @@ function markdownReport(report) {
   if (leanest) lines.push(`- Sekme başına en düşük renderer belleği: **${leanest.label}** (${leanest.workload.memory.rendererPerTabMiB} MiB).`)
   if (coolest) lines.push(`- Sabit yükte en düşük CPU: **${coolest.label}** (${coolest.workload.cpu.percentOfOneCore}% tek çekirdek).`)
   lines.push('- Nexora, aynı Blink motorunu kullandığı için saf sayfa işleme performansı benzerdir; farklar kabuk, arayüz ve arka plan servislerinden kaynaklanır.')
-  lines.push('- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; bellek farkı iyileştirme alanı olarak açıkça durur.')
+  lines.push('- Sekme belleği iyileştirmesi: arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin ve bölünmüş ekrandaki görünümler kompozitör yüzeyi tutar. Sayfa durumu ve `WebContents` korunur.')
+  lines.push('- Bu veriler Chrome kopyası iddiası değil, [konumlandırma](konumlandirma.md) belgesindeki niş kullanıcı için açılış/CPU/iş akışı kanıtıdır; kalan bellek farkı iyileştirme alanı olarak açıkça durur.')
   lines.push('- Edge/Chrome, uzun süredir olgunlaştırılmış süreç birleştirme ve arka plan planlamasına sahiptir; Nexora ölçümleri bu olgunluk seviyesinin hedef değildir, iyileştirme alanlarını gösterir.')
   if (missing.length) lines.push(`- Bu makinede bulunamayan tarayıcı: ${missing.join(', ')}.`)
   lines.push('')

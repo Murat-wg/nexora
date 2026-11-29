@@ -242,6 +242,7 @@ Doğrudan çalıştırma:
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
 - `npm run test:session` / `npm run test:setup`: SNSS/JSON oturum ayrıştırmasını ve diyalogsuz profil geçişini geçici profille doğrular
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler
+- `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
 - Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
@@ -251,7 +252,8 @@ Doğrudan çalıştırma:
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
 - `npm run perf:compare`: Nexora, Edge ve varsa Chrome için soğuk açılış, sekme belleği ve CPU karşılaştırması yapar; sonuçlar [`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) dosyasına yazılır
-- `NEXORA_PERF_TABS` (varsayılan 20) ve `NEXORA_PERF_SECONDS` (varsayılan 10) ile yük ayarlanır
+- `NEXORA_COMPARE_TABS` (varsayılan 20) ve `NEXORA_COMPARE_SECONDS` (varsayılan 10) ile yük ayarlanır; `NEXORA_COMPARE_BROWSERS=nexora` tek tarayıcıya odaklanır
+- Arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin/bölünmüş görünümler kompozitör yüzeyi tutar, sayfa durumu korunur
 - JSON raporu `artifacts/performance/nexora-perf-<zaman>.json` yoluna yazılır; JS yığını, düğüm sayısı, layout/style ve görev süreleri karşılaştırılır
 - Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır
 

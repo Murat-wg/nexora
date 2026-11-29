@@ -47,6 +47,9 @@ jobs:
       - name: Eklenti güncelleme denetimi
         run: node scripts/test-extension-update.js
 
+      - name: Sekme belleği denetimi
+        run: node scripts/test-tab-memory.js
+
       - name: JS sözdizimi denetimi
         run: |
           node <<'NODE'

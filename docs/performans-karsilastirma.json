@@ -1,6 +1,6 @@
 {
   "environment": {
-    "measuredAt": "2026-11-29T11:10:34.819Z",
+    "measuredAt": "2026-11-29T14:52:01.641Z",
     "os": "win32 10.0.26200 (x64)",
     "cpuModel": "AMD Ryzen 3 2200G with Radeon Vega Graphics",
     "logicalCores": 4,
@@ -46,26 +46,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 390,
-            "startupMs": 718,
+            "cdpMs": 608,
+            "startupMs": 1091,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 2,
-            "cdpMs": 481,
-            "startupMs": 1198,
+            "cdpMs": 453,
+            "startupMs": 912,
             "browser": "Chrome/156.0.8078.109"
           },
           {
             "run": 3,
-            "cdpMs": 446,
-            "startupMs": 1126,
+            "cdpMs": 455,
+            "startupMs": 776,
             "browser": "Chrome/156.0.8078.109"
           }
         ],
-        "startupMsMedian": 1126,
-        "startupMsMin": 718,
-        "startupMsMax": 1198
+        "startupMsMedian": 912,
+        "startupMsMin": 776,
+        "startupMsMax": 1091
       },
       "workload": {
         "tabs": 20,
@@ -73,22 +73,22 @@
         "creationMode": "bridge",
         "memory": {
           "classification": "cdp-process-info",
-          "processCount": 25,
-          "rendererProcessCount": 22,
-          "totalWorkingSetMiB": 2291.57,
-          "rendererWorkingSetMiB": 2013.34,
-          "rendererPerTabMiB": 100.67,
+          "processCount": 24,
+          "rendererProcessCount": 21,
+          "totalWorkingSetMiB": 2041.49,
+          "rendererWorkingSetMiB": 1763.28,
+          "rendererPerTabMiB": 88.16,
           "jsHeapPerTabMedianMiB": 0.85,
           "jsHeapPerTabMaxMiB": 0.86
         },
         "cpu": {
-          "holdSeconds": 10.02,
-          "cpuSeconds": 0.3,
-          "percentOfOneCore": 3,
-          "percentOfAllCores": 0.75,
+          "holdSeconds": 10.01,
+          "cpuSeconds": 0.06,
+          "percentOfOneCore": 0.6,
+          "percentOfAllCores": 0.15,
           "logicalCores": 4,
-          "taskDurationMs": 1.49,
-          "scriptDurationMs": 0.25
+          "taskDurationMs": 1.75,
+          "scriptDurationMs": 0.22
         }
       }
     },
@@ -101,26 +101,26 @@
         "runs": [
           {
             "run": 1,
-            "cdpMs": 704,
-            "startupMs": 1705,
+            "cdpMs": 645,
+            "startupMs": 1860,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 2,
-            "cdpMs": 857,
-            "startupMs": 1842,
+            "cdpMs": 700,
+            "startupMs": 1700,
             "browser": "Edg/158.0.4370.45"
           },
           {
             "run": 3,
-            "cdpMs": 541,
-            "startupMs": 1578,
+            "cdpMs": 601,
+            "startupMs": 1732,
             "browser": "Edg/158.0.4370.45"
           }
         ],
-        "startupMsMedian": 1705,
-        "startupMsMin": 1578,
-        "startupMsMax": 1842
+        "startupMsMedian": 1732,
+        "startupMsMin": 1700,
+        "startupMsMax": 1860
       },
       "workload": {
         "tabs": 20,
@@ -130,20 +130,20 @@
           "classification": "cdp-process-info",
           "processCount": 31,
           "rendererProcessCount": 25,
-          "totalWorkingSetMiB": 1603.57,
-          "rendererWorkingSetMiB": 1228.23,
-          "rendererPerTabMiB": 61.41,
+          "totalWorkingSetMiB": 1596.25,
+          "rendererWorkingSetMiB": 1218.6,
+          "rendererPerTabMiB": 60.93,
           "jsHeapPerTabMedianMiB": 0.55,
           "jsHeapPerTabMaxMiB": 0.55
         },
         "cpu": {
           "holdSeconds": 10.01,
-          "cpuSeconds": 0.56,
-          "percentOfOneCore": 5.59,
-          "percentOfAllCores": 1.4,
+          "cpuSeconds": 0.67,
+          "percentOfOneCore": 6.7,
+          "percentOfAllCores": 1.67,
           "logicalCores": 4,
-          "taskDurationMs": 7.48,
-          "scriptDurationMs": 0.88
+          "taskDurationMs": 9.07,
+          "scriptDurationMs": 0.68
         }
       }
     },
