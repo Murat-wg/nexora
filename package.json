@@ -33,6 +33,8 @@
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",
+    "test:update": "node scripts/test-update-pipeline.js",
+    "test:update:build": "node scripts/test-update-pipeline.js --build",
     "perf:profile": "node scripts/profile-performance.js",
     "perf:compare": "node scripts/compare-browsers.js",
     "test:memory-target": "node scripts/check-memory-target.js",

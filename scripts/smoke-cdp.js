@@ -226,7 +226,14 @@ async function startApp() {
 
   /* Windows'ta Electron kullanıcı dizinini SHGetKnownFolderPath ile alır; APPDATA
      ortam değişkeni yeterli değildir. Ayrım için --user-data-dir zorunludur. */
-  const env = { ...process.env, APPDATA: testData, ELECTRON_ENABLE_LOGGING: '1' }
+  /* CDP regresyonu güncelleme trafiğini sınamaz (o ayrı test:test:update);
+     gerçek feed ile derlenmiş pakette arka plan denetimi köprüleri etkilemesin. */
+  const env = {
+    ...process.env,
+    APPDATA: testData,
+    ELECTRON_ENABLE_LOGGING: '1',
+    NEXORA_UPDATE_URL: 'https://updates.nexora.example/win'
+  }
   console.log(`  uygulama: ${path.relative(root, app)}`)
   child = spawn(app, args, {
     cwd: root,

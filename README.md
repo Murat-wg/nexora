@@ -245,6 +245,7 @@ Doğrudan çalıştırma:
 - `⋮ → Güncellemeleri denetle` ile elle denetim
 - Araç çubuğu altında indirme ilerlemesi ve "Yeniden başlat" bildirimi
 - `npm run dist:publish` ile generic sunucuya HTTP PUT yükleme + doğrulama
+- `npm run test:update` derleme, yayın ve paketli uygulama durumunu tek koşuda doğrular
 - Geliştirme modunda güncelleme denenmez, açıklayıcı mesaj gösterilir
 
 ## Mühendislik ve kalite
@@ -256,11 +257,12 @@ Doğrudan çalıştırma:
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
+- `npm run test:update`: `dist/` → `feed:prepare` → yerel PUT yayın → paketli uygulamada `latest.yml`, yeni sürüm, indirme ve placeholder reddini tek koşuda doğrular; rapor `artifacts/update/update-pipeline.json`
 - `npm run test:visual`: içe aktarma raporunu paketli uygulamada CDP ile doğrular; ekran görüntüsü `artifacts/visual/import-skipped.png`, rapor `artifacts/visual/import-skipped.json`
 - `npm run test:memory-target`: 20 sekme yükünü 5 kez tekrarlar, sekme başına renderer özel baytını **24 MiB** eşik ve ±2 MiB toleransla doğrular; ham veri `artifacts/performance/memory-target.json`
 - Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
-- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, görsel doğrulama, bellek hedefi, performans profili ve yükleyici sözleşmesi
-- CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,visual,logs}/**` olarak yüklenir; CDP, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
+- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, güncelleme hattı, görsel doğrulama, bellek hedefi, performans profili ve yükleyici sözleşmesi
+- CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,update,visual,logs}/**` olarak yüklenir; CDP, güncelleme hattı, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
@@ -326,6 +328,7 @@ nexora/
 ├─ scripts/                   İmzalama, test ve güncelleme akışı betikleri
 │  ├─ build.js                electron-builder sarmalayıcısı (dist/dist:dir)
 │  ├─ feed-config.js          Derleme zamanı feed doğrulaması
+│  ├─ test-update-pipeline.js  Güncelleme/yayın hattı uçtan uca testi
 │  ├─ make-dev-cert.js        Yerel test sertifikası (cert:dev)
 │  ├─ signed-build.js         İmzalı derleme (dist:signed, --no-sign)
 │  ├─ build-inno.js           Inno Setup derlemesi (dist:inno)
@@ -373,6 +376,7 @@ nexora/
    │  ├─ file-assoc.js        Opt-in "Birlikte aç" kayıt durumu/uygulama
    │  ├─ telemetry.js         Kırmızılanmış günlük, çökme raporu ve kuyruk
    │  ├─ worker/              Yerel AI yardımcı süreci (asarUnpack)
+   │  ├─ feed-url.js          Ortak feed adresi güvenlik kuralları
    │  ├─ updater.js           electron-updater sarmalayıcısı (feed doğrulaması)
    │  ├─ store.js             JSON tabanlı kalıcı depo
    │  └─ util.js              UA, URL, yürütülebilir dosya ve WebDAV yardımcıları
@@ -536,9 +540,9 @@ npm run dist            # veya dist:dir / dist:publish / dist:signed
 ```
 
 `dist`, `dist:dir`, `dist:publish` ve `dist:signed` aynı doğrulamayı kullanır:
-`https://` zorunludur; `example`, `*.example`, `example.com` yer tutucuları ve
-URL içinde kullanıcı bilgisi reddedilir. Değişken yoksa yer tutucu kullanılır
-ve uyarı gösterilir.
+`https://` zorunludur; `example`/`ornek`, `*.example`/`*.ornek`,
+`example.com`/`ornek.com` yer tutucuları ve URL içinde kullanıcı bilgisi
+reddedilir. Değişken yoksa yer tutucu kullanılır ve uyarı gösterilir.
 
 Çalışma zamanında `updater.js` hem `NEXORA_UPDATE_URL` değişkenini hem de
 `app-update.yml` içindeki paketlenmiş adresi doğrular. Yer tutucuyla derlenmiş
@@ -590,13 +594,26 @@ $env:NEXORA_UPDATE_URL = "http://127.0.0.1:8787"
 geçersiz kılar. Yeni sürüm yayınlandığında bildirim çıkar; **İndir** ile paket
 indirilir, **Yeniden başlat** ile kurulur.
 
+Tüm hattı tek komutla doğrulamak için:
+
+```powershell
+npm run test:update             # mevcut dist/ çıktısı
+npm run test:update:build       # önce npm run dist, sonra uçtan uca koşu
+npm run test:update -- --no-download   # yalnızca denetim ve bildirim
+```
+
+Betik yerel bir PUT sunucusu açar, placeholder adresin yüklemediğini kanıtlar,
+`latest.yml`/kurulum/blockmap dosyalarını yayınlar ve paketli uygulamada
+`none` → `available` → `downloaded` durumlarını CDP ile okur. Kurulum dosyası
+çalıştırılmaz; rapor `artifacts/update/update-pipeline.json` altındadır.
+
 ### Güncelleme sunucusu
 
 `package.json` içindeki adres bir **yer tutucudur**; gerçek sunucunuzla değiştirin:
 
 ```json
 "publish": [
-  { "provider": "generic", "url": "https://guncelleme.ornek.com/nexora/win" }
+  { "provider": "generic", "url": "https://guncelleme.sirket.com/nexora/win" }
 ]
 ```
 
@@ -616,7 +633,7 @@ adrese **HTTP PUT** ile gönderir (WebDAV, nginx `dav`, kendi alıcınız) ve ar
 `latest.yml` ile kurulum dosyasını geri indirip doğrular.
 
 ```powershell
-$env:NEXORA_PUBLISH_URL   = "https://guncelleme.ornek.com/nexora/win"
+$env:NEXORA_PUBLISH_URL   = "https://guncelleme.sirket.com/nexora/win"
 $env:NEXORA_PUBLISH_TOKEN = "yayın-anahtarı"     # isteğe bağlı
 npm run dist:publish
 ```

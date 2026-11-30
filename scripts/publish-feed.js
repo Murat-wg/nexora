@@ -7,7 +7,7 @@
 
    Kullanım:
      npm run feed:publish
-     npm run feed:publish -- --url=https://guncelleme.ornek.com/nexora/win
+     npm run feed:publish -- --url=https://guncelleme.sirket.com/nexora/win
      npm run feed:publish -- --dir=feed --token=...
 
    Ortam değişkenleri:
@@ -20,6 +20,7 @@ const path = require('path')
 const http = require('http')
 const https = require('https')
 const crypto = require('crypto')
+const { isPlaceholderHost } = require('../src/main/feed-url')
 
 const root = path.join(__dirname, '..')
 const argv = process.argv.slice(2)
@@ -36,7 +37,7 @@ const token = getArg('token', process.env.NEXORA_PUBLISH_TOKEN || '')
 
 if (!base) {
   console.error('Yayın adresi tanımlı değil.')
-  console.error('  npm run feed:publish -- --url=https://guncelleme.ornek.com/nexora/win')
+  console.error('  npm run feed:publish -- --url=https://guncelleme.sirket.com/nexora/win')
   console.error('  veya $env:NEXORA_PUBLISH_URL = "https://..."')
   process.exit(1)
 }
@@ -49,8 +50,8 @@ try {
   process.exit(1)
 }
 
-if (/\.example$/i.test(target.hostname) || target.hostname === 'updates.nexora.example') {
-  console.error('Adres hâlâ yer tutucu:', base)
+if (isPlaceholderHost(target.hostname)) {
+  console.error('Adres hâlâ yer tutucu (.example/.ornek):', base)
   console.error('package.json → build.publish.url veya --url ile gerçek adresi verin.')
   process.exit(1)
 }

@@ -120,7 +120,14 @@ async function startApp() {
   const args = app === packaged
     ? [`--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
     : ['.', '--dev', `--remote-debugging-port=${port}`, `--user-data-dir=${testData}`, '--enable-logging=stderr']
-  const env = { ...process.env, APPDATA: testData, ELECTRON_ENABLE_LOGGING: '1' }
+  /* Görsel doğrulama güncelleme ağını sınamaz; gerçek feed ile derlenmiş bir
+     pakette arka plan denetimi sayfa yükünü etkilemesin diye placeholder verilir. */
+  const env = {
+    ...process.env,
+    APPDATA: testData,
+    ELECTRON_ENABLE_LOGGING: '1',
+    NEXORA_UPDATE_URL: 'https://updates.nexora.example/win'
+  }
   console.log(`  uygulama: ${path.relative(root, app)}`)
   child = spawn(app, args, {
     cwd: root,

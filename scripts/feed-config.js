@@ -1,30 +1,17 @@
 'use strict'
 
 /* Derleme sırasında electron-builder güncelleme adresini geçersiz kılar.
-   Yalnızca gerçek HTTPS adresleri kabul edilir; .example yer tutucusu,
+   Yalnızca gerçek HTTPS adresleri kabul edilir; .example/.ornek yer tutucusu,
    kullanıcı bilgisi ve düz HTTP reddedilir. Yerel akış testi çalışma
    zamanında NEXORA_UPDATE_URL ile yapılır, yeniden derleme gerekmez. */
 
 const fs = require('fs')
 const path = require('path')
+const { validateFeedURL: validate } = require('../src/main/feed-url')
 
+/** Derleme zamanı kuralı: HTTPS zorunlu, sondaki / kaldırılır. */
 function validateFeedURL(raw) {
-  const value = String(raw == null ? '' : raw).trim()
-  if (!value) return { error: 'adres boş' }
-  let url
-  try {
-    url = new URL(value)
-  } catch {
-    return { error: 'geçerli bir URL değil' }
-  }
-  if (url.username || url.password) return { error: 'kullanıcı bilgisi içeremez' }
-  if (url.protocol !== 'https:') return { error: 'yalnızca https:// olabilir' }
-  const host = url.hostname.toLowerCase()
-  if (host === 'example' || host.endsWith('.example') ||
-      host === 'example.com' || host.endsWith('.example.com')) {
-    return { error: 'placeholder (.example) olamaz' }
-  }
-  return { url: url.href.replace(/\/+$/, '') }
+  return validate(raw, { trimTrailingSlash: true })
 }
 
 /** Geçersiz adres durumunda hata yazıp süreci sonlandırır. */

@@ -44,6 +44,20 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 | Eklenti izinlerini sessizce onaylama | Onay yoksa kurulum iptal edilir ve geçici dizin silinir. |
 | Eklenti kayıtlarını buluta gönderme | Senkron gizli alan dışlaması `npm run test:sync` ile denetlenir. |
 
+## Karar
+
+**Bu sürümde kapsam genişletilmiyor.** Yukarıdaki kapsam dışı liste geçici
+eksiklik değil, ürün kararıdır: Nexora’nın farkı Chrome ile API birebir
+eşdeğerlik değil; yerel katalog, hesapsız kullanım, kullanıcı tetiklemeli ağ
+isteği ve yürütülebilir dosya çalıştırmayan güvenlik modelidir. Bu nedenle
+`chrome.*` tam parity, MV3 service worker yaşam döngüsü, WebStore entegrasyonu,
+sessiz eklenti güncellemesi ve `nativeMessaging` açılmıyor.
+
+Yeniden değerlendirme eşiği: somut bir kullanıcı iş akışı, bu yeteneğin
+olmadan tamamlanamadığını gösterdiğinde; ağ/izin/senkronizasyon etkisi ayrı
+bir güvenlik incelemesinden geçtiğinde ve ilgili CDP/IPC testi aynı koşuda
+eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe değildir.
+
 ## Doğrulama
 
 - `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı ve `extensions.js` kaynak sözleşmesi (6 kontrol).

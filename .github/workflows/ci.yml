@@ -100,6 +100,9 @@ jobs:
       - name: CDP duman testi
         run: npm run dist:smoke:cdp
 
+      - name: Güncelleme/yayın hattı uçtan uca
+        run: npm run test:update
+
       - name: İçe aktarma raporu görsel doğrulaması
         run: npm run test:visual
 
@@ -125,6 +128,7 @@ jobs:
             artifacts/performance/**
             artifacts/privacy/**
             artifacts/cdp/**
+            artifacts/update/**
             artifacts/visual/**
             artifacts/logs/**
           if-no-files-found: warn

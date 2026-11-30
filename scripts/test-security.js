@@ -83,6 +83,7 @@ check('güvenli dosya sayfası ofis belgelerini sistem uygulamasına vermiyor', 
 
 check('çalışma zamanı güncelleme adresi placeholder reddediliyor', () => {
   assert.equal(safeFeedURL('https://updates.nexora.example/win'), null)
+  assert.equal(safeFeedURL('https://guncelleme.ornek.com/win'), null)
   assert.equal(safeFeedURL('https://example.com/win'), null)
   assert.equal(safeFeedURL('http://guncelleme.sirket.com/win'), null)
   assert.equal(safeFeedURL('https://kullanici:sifre@guncelleme.sirket.com/win'), null)
@@ -92,6 +93,7 @@ check('çalışma zamanı güncelleme adresi placeholder reddediliyor', () => {
 
 check('derleme sırasında yalnızca gerçek HTTPS feed kabul ediliyor', () => {
   assert.match(validateFeedURL('https://updates.nexora.example/win').error, /placeholder/)
+  assert.match(validateFeedURL('https://guncelleme.ornek.com/win').error, /placeholder/)
   assert.match(validateFeedURL('http://127.0.0.1:8787').error, /https/)
   assert.match(validateFeedURL('https://k:s@guncelleme.sirket.com/win').error, /kullanıcı/)
   assert.ok(validateFeedURL('https://guncelleme.sirket.com/win/').url.endsWith('/win'))
@@ -100,6 +102,8 @@ check('derleme sırasında yalnızca gerçek HTTPS feed kabul ediliyor', () => {
 check('paketlenmiş feed doğrulanıp arka plan denetimi durduruluyor', () => {
   const updaterSource = source('src/main/updater.js')
   assert.match(updaterSource, /configuredFeedURL\(\)/)
+  assert.match(updaterSource, /app-update\.yml/)
+  assert.match(updaterSource, /!feedError && !status\.feed && app\.isPackaged/)
   assert.match(updaterSource, /app\.isPackaged && !feedErrorState/)
   assert.match(updaterSource, /if \(feedErrorState\)/)
   const pkg = JSON.parse(source('package.json'))

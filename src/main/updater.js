@@ -1,6 +1,9 @@
 'use strict'
 
+const fs = require('fs')
+const path = require('path')
 const { app } = require('electron')
+const { safeFeedURL } = require('./feed-url')
 
 /* electron-updater isteğe bağlı: paketlenmemiş ortamda ya da bağımlılık
    yoksa uygulama yine de sorunsuz açılmalı. */
@@ -17,40 +20,22 @@ let status = { state: 'idle' }
 let lastCheckManual = false
 let feedErrorState = ''
 
-function isPlaceholderHost(host) {
-  const value = String(host || '').toLowerCase()
-  return value === 'example' || value.endsWith('.example') ||
-    value === 'example.com' || value.endsWith('.example.com')
-}
-
-/* Yalnızca güvenli bir HTTPS feed'e izin verir. Yerel güncelleme sunucusu
-   için localhost HTTP istisnası vardır; .example placeholder'ı reddedilir. */
-function safeFeedURL(raw) {
-  try {
-    const u = new URL(String(raw == null ? '' : raw).trim())
-    if (u.username || u.password) return null
-    if (u.protocol === 'https:') {
-      if (isPlaceholderHost(u.hostname)) return null
-      return u.href
-    }
-    if (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname.toLowerCase())) {
-      return u.href
-    }
-    return null
-  } catch {
-    return null
-  }
-}
+/* safeFeedURL() ortak feed-url.js içinde: HTTPS veya yerel sunucu,
+   .example/.ornek yer tutucuları ve kullanıcı bilgisi reddedilir. */
 
 /* electron-updater feed'i app-update.yml içinden gelir; ortam değişkeni
-   olmasa bile paketlenmiş adresi doğrulamamız gerekir. */
+   olmasa bile paketlenmiş adresi doğrulamamız gerekir. v6'da getFeedURL()
+   "Deprecated. Do not use it." döndürdüğü için dosyayı doğrudan okuyoruz. */
 function configuredFeedURL() {
   try {
-    const feed = autoUpdater && typeof autoUpdater.getFeedURL === 'function'
-      ? autoUpdater.getFeedURL()
-      : null
-    if (typeof feed === 'string') return feed
-    if (feed && typeof feed.url === 'string') return feed.url
+    const resources = process.resourcesPath || path.dirname(app.getAppPath())
+    for (const name of ['app-update.yml', 'app-update.yaml']) {
+      const file = path.join(resources, name)
+      if (!fs.existsSync(file)) continue
+      const text = fs.readFileSync(file, 'utf8')
+      const match = /^\s*url:\s*(.+?)\s*$/m.exec(text)
+      if (match) return match[1].replace(/^['"]|['"]$/g, '')
+    }
   } catch {
     /* yoksay */
   }
@@ -161,14 +146,17 @@ function init(context) {
   }
 
   /* Ortam değişkeni yoksa electron-updater adresi app-update.yml'den okur.
-     Paketlenmiş build bir yer tutucu (.example) ile dağıtılmış olabilir;
+     Paketlenmiş build bir yer tutucu (.example/.ornek) ile dağıtılmış olabilir;
      bu durumda hiçbir ağ isteği yapmadan güncellemeleri devre dışı bırakırız. */
-  if (!feedError && app.isPackaged) {
+  /* Geçerli bir ortam değişkeni paketlenmiş adresi geçersiz kılar; placeholder
+     app-update.yml yeniden denetlenmez. Aksi hâlde yerel test ve kurumsal
+     feed override'ı paketlenmiş placeholder yüzünden çalışmazdı. */
+  if (!feedError && !status.feed && app.isPackaged) {
     const configured = configuredFeedURL()
     if (configured) {
       const safe = safeFeedURL(configured)
       if (!safe) {
-        feedError = 'Paketlenmiş güncelleme adresi güvensiz veya yer tutucu (.example)'
+        feedError = 'Paketlenmiş güncelleme adresi güvensiz veya yer tutucu (.example/.ornek)'
         console.error('[nexora] paketlenmiş güncelleme adresi reddedildi:', configured)
         broadcast({ state: 'error', message: feedError })
       } else if (!status.feed) {
