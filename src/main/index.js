@@ -483,12 +483,33 @@ function bootstrap() {
   attachSession(session.defaultSession)
   attachSession(session.fromPartition((ctx.profile && ctx.profile.partition) || 'persist:nexora'))
 
-  /* Faz 3a teşhisi: eklentilerin veya pop-up'ların oluşturduğu WebContents
-     hedeflerini gözlemleyip Nexora sekme modeline bağlama kurallarını
-     güvenli biçimde tasarlamak için kaydedilir. Davranışı değiştirmez. */
+  /* Faz 3a: Nexora tarafından oluşturulan WebContents hedefleri izlenir. */
+  const knownWebContents = new WeakSet()
+  ctx.knownWebContents = knownWebContents
+
+  /* Eklenti veya pop-up tarafından oluşturulan normal web sekmeleri Nexora
+     sekme modeline bağlanır. Arka plan sayfaları ve uzantı arayüzleri
+     (chrome-extension://) dokunulmadan bırakılır. */
   app.on('web-contents-created', (_event, wc) => {
     try {
-      console.log('[nexora] web-contents-created:', wc.id, wc.getType(), wc.getURL())
+      if (knownWebContents.has(wc)) return
+      if (wc.getType() !== 'window') return
+      const adopt = () => {
+        if (wc.isDestroyed()) return
+        const url = wc.getURL()
+        if (!/^https?:\/\//i.test(url)) return
+        if (knownWebContents.has(wc)) return
+        const win = Array.isArray(ctx.windows) ? ctx.windows.find((item) => !item.closing && !item.destroyed) : null
+        if (!win || typeof win.createTab !== 'function') return
+        try {
+          win.createTab(url, { background: false })
+          wc.destroy()
+          console.log('[nexora] eklenti/popup sekmesi Nexora sekmesine bağlandı:', url)
+        } catch (err) {
+          console.error('[nexora] sekme köprüsü başarısız:', err.message || err)
+        }
+      }
+      setTimeout(adopt, 150)
     } catch { /* yoksay */ }
   })
 

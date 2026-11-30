@@ -663,6 +663,7 @@ class NexoraWindow {
       }
     })
     const wc = view.webContents
+    if (this.ctx && this.ctx.knownWebContents) this.ctx.knownWebContents.add(wc)
     if (this.ctx.devtools) this.ctx.devtools.attach(wc)
     const tab = {
       id,
