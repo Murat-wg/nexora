@@ -942,6 +942,7 @@ function registerIpc(ctx) {
       case 'pause': ctx.downloads.pause(id); break
       case 'resume': ctx.downloads.resume(id); break
       case 'cancel': ctx.downloads.cancel(id); break
+      case 'retry': ctx.downloads.retry(id); break
       case 'remove': ctx.downloads.remove(id); break
       case 'clear': ctx.downloads.clear(); break
       case 'folder': await ctx.downloads.openFolder(); break

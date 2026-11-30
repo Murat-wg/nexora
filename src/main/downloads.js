@@ -54,7 +54,12 @@ class DownloadManager extends EventEmitter {
   }
 
   dir() {
-    return this.store.get('settings').downloadsDir || app.getPath('downloads')
+    const configured = this.store.get('settings').downloadsDir
+    if (typeof configured === 'string' && configured.trim()) {
+      const resolved = path.resolve(configured.trim())
+      if (path.isAbsolute(resolved)) return resolved
+    }
+    return app.getPath('downloads')
   }
 
   attach(session, isPrivate = false) {
@@ -64,9 +69,20 @@ class DownloadManager extends EventEmitter {
   }
 
   track(item, isPrivate = false) {
+    /* Ağ katmanı: yalnızca bilinen ve güvenli şemalardan gelen indirmeler
+       izlenir; javascript:/vbscript:/data: olmayan bilinmeyen şemalar iptal
+       edilir. */
+    const url = String(item.getURL() || '')
+    let protocol = ''
+    try { protocol = new URL(url).protocol } catch { protocol = '' }
+    if (!['http:', 'https:', 'blob:', 'data:', 'file:'].includes(protocol)) {
+      try { item.cancel() } catch { /* yoksay */ }
+      return null
+    }
+
     const id = nextId++
     const suggested = String(item.getFilename() || '')
-    const filename = suggested || filenameFromURL(item.getURL()) || 'indirme'
+    const filename = suggested || filenameFromURL(url) || 'indirme'
     const settings = this.store.get('settings')
     let target = ''
 
@@ -231,6 +247,38 @@ class DownloadManager extends EventEmitter {
   cancel(id) {
     const entry = this.byId.get(Number(id))
     if (entry && entry.item && entry.rec.state === 'progressing') entry.item.cancel()
+  }
+
+  /* Gelişmiş özellik: kesilmiş/iptal edilmiş bir indirmeyi mümkünse devam
+     ettirir; canlı DownloadItem yoksa aynı adresi yeniden indirmeye çalışır. */
+  retry(id) {
+    const n = Number(id)
+    const entry = this.byId.get(n)
+    if (entry && entry.item) {
+      try {
+        if (typeof entry.item.resume === 'function' && entry.item.canResume()) {
+          entry.item.resume()
+          entry.rec.state = 'progressing'
+          entry.rec.paused = false
+          this.changed()
+          return this.list()
+        }
+      } catch { /* yoksay */ }
+    }
+    const rec = this.items.find((i) => i.id === n)
+    if (rec && rec.url) {
+      try {
+        const sess = entry && entry.item && typeof entry.item.getSession === 'function'
+          ? entry.item.getSession()
+          : null
+        if (sess && typeof sess.downloadURL === 'function') {
+          sess.downloadURL(rec.url)
+        }
+      } catch (err) {
+        console.error('[nexora] indirme yeniden başlatılamadı:', err.message)
+      }
+    }
+    return this.list()
   }
 
   remove(id) {
