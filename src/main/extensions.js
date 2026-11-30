@@ -332,6 +332,38 @@ class ExtensionManager {
     return results
   }
 
+  /** Sessiz ve güvenli eklenti güncellemesi: HTTPS güncellemeleri denetler,
+     izin değişmeyenleri otomatik kurar; izin değişenleri onay için bekletir. */
+  async autoUpdateExtensions() {
+    const settings = this.store.get('settings') || {}
+    if (settings.extensionAutoUpdate === false) {
+      return { checked: 0, updated: 0, pending: [] }
+    }
+    const updates = await this.checkUpdates()
+    const pending = []
+    let updated = 0
+    for (const update of updates) {
+      try {
+        const result = update.storeId
+          ? await this.installStore(update.storeId)
+          : await this.installUpdate(update.id)
+        if (result && result.ok) {
+          updated += 1
+        } else {
+          pending.push({
+            ...update,
+            error: result && result.error ? result.error : 'Güncelleme yüklenemedi',
+            permissionsChanged: !!(result && result.permissionsChanged)
+          })
+        }
+      } catch (err) {
+        pending.push({ ...update, error: err.message || String(err) })
+      }
+    }
+    try { this.store.set('pendingExtensionUpdates', pending) } catch { /* yoksay */ }
+    return { checked: updates.length, updated, pending }
+  }
+
   /** Güncelleme bildirimindeki CRX adresinden yeni sürümü kurar. */
   async installUpdate(id) {
     let temp = null
@@ -369,6 +401,30 @@ class ExtensionManager {
         }
         temp = path.join(this.extensionsRoot, `update-${Date.now().toString(36)}.crx`)
         fs.writeFileSync(temp, buffer)
+        /* Sessiz güncelleme güvenliği: yeni sürüm ek izin istiyorsa otomatik
+           yüklenmez; kullanıcı onayı gerekir. */
+        const inspectDir = path.join(this.extensionsRoot, `inspect-${Date.now().toString(36)}`)
+        fs.mkdirSync(inspectDir, { recursive: true })
+        try {
+          if (crx) await extractCRX(temp, inspectDir)
+          else await extractZipFile(temp, inspectDir)
+          const newManifest = this.manifestAt(inspectDir)
+          const requested = [
+            ...(Array.isArray(newManifest.permissions) ? newManifest.permissions : []),
+            ...(Array.isArray(newManifest.host_permissions) ? newManifest.host_permissions : [])
+          ].filter((value) => typeof value === 'string').sort()
+          const current = Array.isArray(item.grantedPermissions) ? [...item.grantedPermissions].sort() : []
+          if (current.length && JSON.stringify(requested) !== JSON.stringify(current)) {
+            return {
+              ok: false,
+              error: 'Yeni izinler onay gerektiriyor',
+              permissionsChanged: true,
+              requested
+            }
+          }
+        } finally {
+          try { fs.rmSync(inspectDir, { recursive: true, force: true }) } catch { /* yoksay */ }
+        }
         const installed = await this.installFromFile(temp)
         if (!installed.ok) return { ok: false, error: installed.error || 'Güncelleme yüklenemedi' }
         await this.remove(id)

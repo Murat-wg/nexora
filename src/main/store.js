@@ -70,6 +70,7 @@ const DEFAULT_SETTINGS = {
   backgroundBlur: true,
   sendDoNotTrack: true,
   adBlock: true,
+  extensionAutoUpdate: true,
   aiEnabled: true,
   aiProvider: 'local',
   aiEndpoint: 'https://api.openai.com/v1/chat/completions',

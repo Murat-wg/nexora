@@ -487,6 +487,15 @@ function bootstrap() {
   extensions.restore().catch((err) => {
     console.error('[nexora] eklentiler geri yüklenemedi:', err.message)
   })
+  if (extensions && typeof extensions.autoUpdateExtensions === 'function') {
+    const runExtensionAutoUpdate = () => {
+      extensions.autoUpdateExtensions().catch((err) => {
+        console.error('[nexora] sessiz eklenti güncellemesi başarısız:', err.message || err)
+      })
+    }
+    setTimeout(runExtensionAutoUpdate, 60000).unref()
+    setInterval(runExtensionAutoUpdate, 12 * 60 * 60 * 1000).unref()
+  }
   Menu.setApplicationMenu(null)
   require('./updater').init(ctx)
 
