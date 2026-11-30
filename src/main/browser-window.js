@@ -654,6 +654,7 @@ class NexoraWindow {
            açıktır; Flash/NPAPI Chromium 130'da kaldırılmıştır. */
         plugins: true,
         webSecurity: this.store.get('settings').webSecurity !== false,
+        nativeWindowOpen: false,
         spellcheck: true,
         session: this.session,
         webviewTag: false,
