@@ -483,6 +483,15 @@ function bootstrap() {
   attachSession(session.defaultSession)
   attachSession(session.fromPartition((ctx.profile && ctx.profile.partition) || 'persist:nexora'))
 
+  /* Faz 3a teşhisi: eklentilerin veya pop-up'ların oluşturduğu WebContents
+     hedeflerini gözlemleyip Nexora sekme modeline bağlama kurallarını
+     güvenli biçimde tasarlamak için kaydedilir. Davranışı değiştirmez. */
+  app.on('web-contents-created', (_event, wc) => {
+    try {
+      console.log('[nexora] web-contents-created:', wc.id, wc.getType(), wc.getURL())
+    } catch { /* yoksay */ }
+  })
+
   registerIpc(ctx)
   extensions.restore().catch((err) => {
     console.error('[nexora] eklentiler geri yüklenemedi:', err.message)
