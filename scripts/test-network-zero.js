@@ -208,12 +208,30 @@ async function stopApp() {
   }
   if (child && child.exitCode === null) {
     try { child.kill() } catch { /* yoksay */ }
-    await sleep(500)
+    await sleep(600)
     if (child.exitCode === null) {
-      try { process.kill(child.pid, 'SIGKILL') } catch { /* yoksay */ }
+      try {
+        if (process.platform === 'win32') {
+          const { spawnSync } = require('node:child_process')
+          spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true })
+        } else {
+          process.kill(child.pid, 'SIGKILL')
+        }
+      } catch { /* zaten kapandı */ }
+      await sleep(400)
     }
   }
-  fs.rmSync(testData, { recursive: true, force: true })
+  /* Windows runner'da profil dosyaları kısa süre kilitli kalabilir; geçici
+     dizin silinemese bile test sonucunu değiştirmemelidir. */
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      fs.rmSync(testData, { recursive: true, force: true })
+      return
+    } catch (err) {
+      if (attempt === 7) console.error('Geçici profil temizlenemedi:', err.message)
+      else await sleep(300)
+    }
+  }
 }
 
 function writeReport(snapshot) {
@@ -236,6 +254,29 @@ function writeReport(snapshot) {
   fs.mkdirSync(reportDir, { recursive: true })
   fs.writeFileSync(reportFile, JSON.stringify(report, null, 2) + '\n')
   console.log(`\nRapor: ${path.relative(root, reportFile)}`)
+
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY
+  if (!summaryPath) return
+  try {
+    const failed = results.filter((row) => !row.ok)
+    const lines = [
+      '### Gizlilik kanıtı',
+      '',
+      `- Durum: **${report.pass ? 'PASS' : 'FAIL'}**`,
+      `- Dış ağ isteği: ${externalRequests.length} / ${requests.length} toplam istek`,
+      `- Kontroller: ${results.length - failed.length}/${results.length} geçti`,
+      snapshot && snapshot.error ? `- Hata: \`${snapshot.error}\`` : null,
+      '',
+      'Ayrıntı: `artifacts/privacy/network-zero.json`', '',
+      ''
+    ]
+    if (failed.length) {
+      lines.push('#### Başarısız kontroller', '')
+      for (const row of failed) lines.push(`- ${row.name} — ${row.detail}`)
+      lines.push('')
+    }
+    fs.appendFileSync(summaryPath, lines.filter((line) => line !== null).join('\n'))
+  } catch { /* özet yazılamazsa test sonucunu etkilemez */ }
 }
 
 async function main() {
@@ -349,4 +390,6 @@ main().catch((err) => {
     try { writeReport({ error: String(err && err.message ? err.message : err) }) } catch { /* rapor yazılamadı */ }
   }
   process.exitCode = 1
-}).finally(() => stopApp())
+}).finally(() => stopApp().catch((err) => {
+  console.error('Kapanış temizliği başarısız:', err && err.message ? err.message : err)
+}))
