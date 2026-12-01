@@ -743,3 +743,20 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   preload köprüsü üzerinden yapılır.
 - Gizli pencereler `nexora-incognito-<zaman>` bölümünü kullanır; bu bölüm
   pencereler kapanınca atılır ve indirme kayıtları kalıcı geçmişe yazılmaz.
+
+## Geliştirici notları (IPC/API)
+
+### `api.http`
+- İç sayfalar (`nexora://`) için güvenli HTTP/HTTPS istemcisi:
+  ```js
+  const res = await api.http.request({ url, method, headers, body })
+  ```
+- Yalnızca `http:`/`https:`; kullanıcı bilgisi yasak; 15 sn zaman aşımı; 1 MB yanıt sınırı.
+- Özel/yerel ağ adresleri varsayılan olarak engellenir (`allowLocalNetworkRequests` ayarı ile istisna).
+
+### `api.nativeMessaging`
+- Ayarlar → Native messaging bölümünden etkinleştirilir (varsayılan kapalı).
+- Host manifest JSON seçimi, doğrulama ve HKCU kayıt defteri kaydı yapılır.
+- Host çalıştırılabilir dosyası imza doğrulamasından geçer; geçici/indirilenler/kullanıcı verisi
+  klasörlerinden host çalıştırılamaz.
+- Eklentiler `chrome.runtime.connectNative` / `sendNativeMessage` ile bu hostlara erişir.
