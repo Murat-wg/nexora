@@ -225,6 +225,9 @@ if (internal) {
     normalize: (text) => invoke('internal:normalize', text),
     open: (url, newTab) => invoke('internal:open', { url, newTab: !!newTab }),
     clearData: (options) => invoke('internal:clear-data', options),
+    http: {
+      request: (options) => invoke('internal:http:request', options)
+    },
     shell: (action, target) => invoke('internal:shell', { action, target }),
     appInfo: () => invoke('internal:shell', { action: 'app-info' }),
 

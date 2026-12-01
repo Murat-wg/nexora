@@ -1154,6 +1154,50 @@ function registerIpc(ctx) {
     return result
   })
 
+  ipcMain.handle('internal:http:request', async (event, arg) => {
+    requireInternal(event)
+    const options = arg || {}
+    const url = String(options.url || '').trim()
+    let parsed
+    try { parsed = new URL(url) } catch {
+      return { ok: false, error: 'Geçersiz URL' }
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, error: 'Yalnızca http:// veya https:// desteklenir' }
+    }
+    if (parsed.username || parsed.password) {
+      return { ok: false, error: 'URL kullanıcı bilgisi içeremez' }
+    }
+    const method = String(options.method || 'GET').toUpperCase()
+    const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
+    if (!allowedMethods.has(method)) {
+      return { ok: false, error: 'Desteklenmeyen HTTP yöntemi' }
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    try {
+      const init = { method, signal: controller.signal, headers: {} }
+      if (options.headers && typeof options.headers === 'object') {
+        for (const [key, value] of Object.entries(options.headers)) {
+          if (typeof value === 'string') init.headers[String(key)] = value
+        }
+      }
+      if (options.body !== undefined && method !== 'GET' && method !== 'HEAD') {
+        init.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body)
+      }
+      const response = await fetch(url, init)
+      const text = await response.text()
+      const body = text.length > 1024 * 1024 ? text.slice(0, 1024 * 1024) : text
+      const headers = {}
+      response.headers.forEach((value, key) => { headers[key] = value })
+      return { ok: true, status: response.status, statusText: response.statusText, headers, body }
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : String(err) }
+    } finally {
+      clearTimeout(timer)
+    }
+  })
+
   ipcMain.handle('internal:ntp', (event) => {
     requireInternal(event)
     const win = winFor(event)
