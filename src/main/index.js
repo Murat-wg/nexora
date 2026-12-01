@@ -108,7 +108,7 @@ function serveInternal(request) {
   if (host === 'assets') {
     filePath = path.join(SHARED_DIR, pathname.replace(/^\/+/, ''))
   } else if (pathname === '/' || pathname === '' || pathname === '/index.html') {
-    const page = INTERNAL_HOSTS.has(host) ? host : 'newtab'
+    const page = host === 'baslangic' ? 'setup' : (INTERNAL_HOSTS.has(host) ? host : 'newtab')
     filePath = path.join(PAGES_DIR, page + '.html')
   } else {
     filePath = path.join(PAGES_DIR, pathname.replace(/^\/+/, ''))
