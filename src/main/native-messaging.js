@@ -42,15 +42,43 @@ class NativeMessagingManager {
     }
   }
 
+  isDangerousHostPath(hostPath) {
+    const resolved = path.resolve(hostPath)
+    const tmp = path.resolve(require('node:os').tmpdir())
+    const downloads = path.resolve(app.getPath('downloads'))
+    const userData = path.resolve(app.getPath('userData'))
+    if (resolved === tmp || resolved.startsWith(tmp + path.sep)) return true
+    if (resolved === downloads || resolved.startsWith(downloads + path.sep)) return true
+    if (resolved === userData || resolved.startsWith(userData + path.sep)) return true
+    return false
+  }
+
+  isHostSigned(hostPath) {
+    if (process.platform !== 'win32') return true
+    const settings = this.store.get('settings') || {}
+    if (settings.requireSignedNativeHosts !== true) return true
+    try {
+      const escaped = hostPath.replace(/'/g, "''")
+      const out = execFileSync('powershell', ['-NoProfile', '-Command', `(Get-AuthenticodeSignature -FilePath '${escaped}').Status`], { encoding: 'utf8', windowsHide: true, timeout: 10000 })
+      return String(out).trim() === 'Valid'
+    } catch {
+      return false
+    }
+  }
+
   validate(manifest, hostPath) {
     if (!manifest || typeof manifest !== 'object') throw new Error('Geçersiz bildirim')
     if (typeof manifest.name !== 'string' || !manifest.name) throw new Error('name alanı gerekli')
     if (manifest.type !== 'stdio') throw new Error('type "stdio" olmalı')
     if (!Array.isArray(manifest.allowed_origins) || !manifest.allowed_origins.length) throw new Error('allowed_origins gerekli')
     if (typeof hostPath !== 'string' || !hostPath) throw new Error('host yolu gerekli')
-    if (!fs.existsSync(hostPath)) throw new Error('Host çalıştırılabilir dosyası bulunamadı')
-    const ext = path.extname(hostPath).toLowerCase()
+    const resolved = path.resolve(hostPath)
+    if (!path.isAbsolute(resolved)) throw new Error('Host yolu mutlak olmalı')
+    if (this.isDangerousHostPath(resolved)) throw new Error('Host geçici/indirilenler/kullanıcı verisi klasöründen çalıştırılamaz')
+    if (!fs.existsSync(resolved)) throw new Error('Host çalıştırılabilir dosyası bulunamadı')
+    const ext = path.extname(resolved).toLowerCase()
     if (!['.exe', '.bat', '.cmd', '.com'].includes(ext)) throw new Error('Host .exe/.bat/.cmd/.com olmalı')
+    if (!this.isHostSigned(resolved)) throw new Error('Host dijital imzası geçersiz veya bulunamadı')
   }
 
   registerFromFile(owner) {
@@ -68,7 +96,7 @@ class NativeMessagingManager {
     } catch (err) {
       return { ok: false, error: 'JSON okunamadı: ' + err.message, hosts: this.list() }
     }
-    const hostPath = typeof manifest.path === 'string' ? manifest.path : ''
+    const hostPath = typeof manifest.path === 'string' ? path.resolve(manifest.path) : ''
     try {
       this.validate(manifest, hostPath)
     } catch (err) {

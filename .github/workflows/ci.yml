@@ -50,6 +50,15 @@ jobs:
       - name: Sekme belleği denetimi
         run: node scripts/test-tab-memory.js
 
+      - name: HTTP güvenlik denetimi
+        run: npm run test:http-safety
+
+      - name: Native messaging sözleşme denetimi
+        run: npm run test:native-messaging
+
+      - name: İndirme yöneticisi sözleşme denetimi
+        run: npm run test:downloads
+
       - name: JS sözdizimi denetimi
         run: |
           node <<'NODE'

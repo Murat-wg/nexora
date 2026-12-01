@@ -121,6 +121,53 @@ begin
   end;
 end;
 
+procedure RegisterProgID(RootKey: Integer);
+begin
+  try
+    RegWriteStringValue(RootKey, 'Software\Classes\' + NexoraProgID, '', 'Nexora dosyası');
+    RegWriteStringValue(RootKey, 'Software\Classes\' + NexoraProgID + '\shell\open\command', '', '"' + ExpandConstant('{app}') + '\' + '{#MyAppExeName}' + '" "%1"');
+    RegWriteStringValue(RootKey, 'Software\Classes\' + NexoraProgID + '\DefaultIcon', '', ExpandConstant('{app}') + '\' + '{#MyAppExeName}' + ',0');
+  except
+    // kayıt defteri erişilemezse yoksay
+  end;
+end;
+
+procedure RegisterOpenWithHive(RootKey: Integer);
+var
+  Rest, Ext: string;
+  P: Integer;
+begin
+  RegisterProgID(RootKey);
+  Rest := NexoraExtensions;
+  while Rest <> '' do
+  begin
+    P := Pos(',', Rest);
+    if P > 0 then
+    begin
+      Ext := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest) - P);
+    end
+    else
+    begin
+      Ext := Rest;
+      Rest := '';
+    end;
+    try
+      RegWriteStringValue(RootKey, 'Software\Classes\.' + Ext + '\OpenWithProgids', NexoraProgID, '');
+    except
+      // erişilemeyen hive veya eksik değer: yoksay
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RegisterOpenWithHive(HKEY_CURRENT_USER);
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then

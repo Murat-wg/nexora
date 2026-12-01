@@ -182,9 +182,17 @@ class ExtensionManager {
     try {
       const response = await net.fetch(url, { signal: controller.signal })
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const data = await response.json()
+      const text = await response.text()
+      if (text.length > 5 * 1024 * 1024) throw new Error('Katalog çok büyük')
+      const data = JSON.parse(text)
       if (!data || typeof data !== 'object' || !Array.isArray(data.items)) {
         throw new Error('Geçersiz katalog biçimi')
+      }
+      for (const item of data.items) {
+        if (item && (item.url || item.updateUrl)) {
+          const candidate = safeCatalogURL(item.url || item.updateUrl)
+          if (!candidate) throw new Error('Katalogda güvensiz adres var')
+        }
       }
       const catalog = this.decorateCatalog(data)
       this.store.set('extensionCatalogCache', { url, fetchedAt: Date.now(), catalog })
