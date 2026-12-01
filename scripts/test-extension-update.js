@@ -66,7 +66,7 @@ check('extensions.js bildirim ve CRX adreslerini ayrı alıyor', () => {
   assert.match(source, /parseUpdateManifest\(await response\.text\(\)\)/)
   assert.match(source, /safeUpdateURL\(item\.updateUrl\)/)
   assert.match(source, /net\.fetch\(manifest\.url, \{ signal: controller\.signal \}\)/)
-  assert.match(source, /await response\.json\(\)/)
+  assert.match(source, /await response\.text\(\)/)
 })
 
 console.log('')
