@@ -72,6 +72,7 @@ const DEFAULT_SETTINGS = {
   adBlock: true,
   extensionAutoUpdate: true,
   extensionCatalogUrl: '',
+  nativeMessagingEnabled: false,
   aiEnabled: true,
   aiProvider: 'local',
   aiEndpoint: 'https://api.openai.com/v1/chat/completions',

@@ -213,6 +213,13 @@ if (internal) {
       checkUpdates: () => invoke('internal:extensions:check-updates'),
       installUpdate: (id) => invoke('internal:extensions:install-update', id)
     },
+    nativeMessaging: {
+      list: () => invoke('internal:native-messaging:list'),
+      setEnabled: (value) => invoke('internal:native-messaging:set-enabled', value),
+      register: () => invoke('internal:native-messaging:register'),
+      remove: (name) => invoke('internal:native-messaging:remove', name),
+      openFolder: () => invoke('internal:native-messaging:open-folder')
+    },
 
     ntp: () => invoke('internal:ntp'),
     normalize: (text) => invoke('internal:normalize', text),

@@ -7,6 +7,7 @@ const { app, protocol, session, nativeTheme, Menu, dialog, shell, ipcMain } = re
 
 const { Store, DEFAULT_SETTINGS, DEFAULT_STATE } = require('./store')
 const { DownloadManager } = require('./downloads')
+const { NativeMessagingManager } = require('./native-messaging')
 const { ExtensionManager } = require('./extensions')
 const { ArchiveManager } = require('./archives')
 const { AdBlockManager } = require('./adblock')
@@ -139,6 +140,7 @@ function serveInternal(request) {
 let store
 let downloads
 let extensions
+let nativeMessaging
 let archives
 let adblock
 let ai
@@ -414,6 +416,7 @@ function bootstrap() {
     extensionsRoot: path.join(path.dirname(store.file), 'Extensions'),
     sessionPartition: activeProfile && activeProfile.partition ? activeProfile.partition : 'persist:nexora'
   })
+  nativeMessaging = new NativeMessagingManager(store)
   archives = new ArchiveManager(store)
   adblock = new AdBlockManager(store)
   ai = new AIManager(store)
@@ -428,7 +431,7 @@ function bootstrap() {
   sessions = new SessionManager(store)
   translator = new Translator(store)
   importer = new Importer(store)
-  Object.assign(ctx, { passwords, permissions, sessions, translator, importer, telemetry })
+  Object.assign(ctx, { passwords, permissions, sessions, translator, importer, telemetry, nativeMessaging })
   downloads.on('changed', () => {
     ctx.refreshChrome()
     ctx.broadcastInternal('internal:downloads', downloads.list())

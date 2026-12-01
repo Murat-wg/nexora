@@ -115,6 +115,26 @@ function fileAssocText() {
   return base + (s.exeDefaultSafe ? ' .exe varsayılan uygulaması değişmedi.' : ' UYARI: .exe varsayılanı Nexora oldu.')
 }
 
+async function renderNativeMessagingHosts(hosts) {
+  const el = $('#nmHosts')
+  if (!el) return
+  let list = hosts
+  if (!list) {
+    try { list = await api.nativeMessaging.list() } catch { list = [] }
+  }
+  if (!list || !list.length) {
+    el.innerHTML = '<div class="desc">Kayıtlı native messaging host yok.</div>'
+    return
+  }
+  el.innerHTML = list.map((host) => `<div class="setting"><div class="setting-main"><div class="label">${esc(host.name)}</div><div class="desc">${esc(host.description || host.path || '')}</div></div><div class="setting-control"><button class="btn" data-nm-remove="${esc(host.name)}">Kaldır</button></div></div>`).join('')
+  el.querySelectorAll('[data-nm-remove]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await api.nativeMessaging.remove(btn.dataset.nmRemove)
+      await renderNativeMessagingHosts()
+    })
+  })
+}
+
 function telemetryText() {
   const s = telemetryStatus
   if (!s || !s.enabled) return 'Kapalı: ağa veri gönderilmez; yerel günlükler sadece cihazda tutulur.'
@@ -184,6 +204,11 @@ function render() {
       'Yerel filtre listesiyle reklam isteklerini ve sayfa öğelerini engeller',
       settingRow('Reklam engelleyici', 'Ağ isteklerini engeller ve reklam öğelerini gizler', switchControl('adBlock')) +
         `<div class="setting"><div class="setting-main"><div class="label">Filtreleri yönet</div><div class="desc">İzin listesi, özel kurallar ve istatistikler</div></div><div class="setting-control"><button class="btn" data-open="nexora://adblock">Reklam engelleyiciyi aç</button></div></div>`
+    )}
+    ${card(
+      'Native messaging',
+      'Eklentilerin yerel bir yardımcı uygulamayla (stdio) güvenli biçimde iletişim kurmasını sağlar',
+      settingRow('Native messaging', 'Varsayılan olarak kapalıdır; host bildirimi kullanıcı tarafından seçilir', switchControl('nativeMessagingEnabled'))
     )}
     ${card(
       'Chromium ayarları',
@@ -342,6 +367,10 @@ function wire() {
         const label = $('#telemetryStatusText')
         if (label) label.textContent = telemetryText()
       }
+      if (key === 'nativeMessagingEnabled') {
+        try { await api.nativeMessaging.setEnabled(value) } catch { /* yoksay */ }
+        await renderNativeMessagingHosts()
+      }
       return
     }
 
@@ -385,6 +414,17 @@ function wire() {
       return
     }
 
+    if (event.target.closest('#nmRegisterBtn')) {
+      try {
+        const result = await api.nativeMessaging.register()
+        await renderNativeMessagingHosts(result && result.hosts ? result.hosts : await api.nativeMessaging.list())
+      } catch (err) { showStatus('Native messaging kaydı başarısız: ' + err.message, 'fail') }
+      return
+    }
+    if (event.target.closest('#nmFolderBtn')) {
+      await api.nativeMessaging.openFolder()
+      return
+    }
     if (event.target.closest('#openFolderBtn')) {
       await api.shell('open-folder')
     }
@@ -490,6 +530,7 @@ async function init() {
   if (i18n.apply) i18n.apply(document, settings.language)
   setHeadings()
   render()
+  renderNativeMessagingHosts().catch(() => {})
 }
 
 init()

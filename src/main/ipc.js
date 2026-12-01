@@ -1046,6 +1046,38 @@ function registerIpc(ctx) {
     return ctx.extensions.refreshCatalog()
   })
 
+  ipcMain.handle('internal:native-messaging:list', (event) => {
+    requireInternal(event)
+    return ctx.nativeMessaging ? ctx.nativeMessaging.list() : []
+  })
+  ipcMain.handle('internal:native-messaging:set-enabled', (event, value) => {
+    requireInternal(event)
+    if (!ctx.nativeMessaging) return false
+    const enabled = ctx.nativeMessaging.setEnabled(!!value)
+    ctx.broadcastSettings()
+    return enabled
+  })
+  ipcMain.handle('internal:native-messaging:register', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!ctx.nativeMessaging) return { ok: false, error: 'Native messaging hazır değil', hosts: [] }
+    const result = ctx.nativeMessaging.registerFromFile(win ? win.base : null)
+    ctx.broadcastInternal('internal:native-messaging', ctx.nativeMessaging.list())
+    return result
+  })
+  ipcMain.handle('internal:native-messaging:remove', (event, name) => {
+    requireInternal(event)
+    if (!ctx.nativeMessaging) return []
+    const result = ctx.nativeMessaging.remove(String(name || ''))
+    ctx.broadcastInternal('internal:native-messaging', result)
+    return result
+  })
+  ipcMain.handle('internal:native-messaging:open-folder', (event) => {
+    requireInternal(event)
+    if (ctx.nativeMessaging) ctx.nativeMessaging.openFolder()
+    return true
+  })
+
   ipcMain.handle('internal:extensions:install-store', async (event, id) => {
     requireInternal(event)
     const result = await ctx.extensions.installStore(id)
