@@ -364,6 +364,11 @@ class NexoraWindow {
     this.findQuery = ''
     this.findOpen = false
     this.initialUrl = opts.url || null
+    /* HTTPS önceliğinde başarısız olan alan adları oturum boyunca HTTP'de
+       kalır; güvenli gezinme "Yine de aç" kararları da pencere bazlıdır. */
+    this.httpsFallbacks = new Set()
+    this.httpsFallbackNotified = new Set()
+    this.safeBrowsingBypass = new Set()
 
     const partition = ctx.profile && ctx.profile.partition ? ctx.profile.partition : 'persist:nexora'
     this.session = this.incognito
@@ -710,18 +715,98 @@ class NexoraWindow {
     return tab
   }
 
-  loadURL(tab, target) {
+  loadURL(tab, target, opts = {}) {
     if (!tab || !target) return
-    tab.url = target
+
+    if (!opts.skipSafeBrowsing) {
+      const check = this.checkSafeBrowsing(target)
+      if (check && check.blocked) {
+        this.showBlocked(tab, target, check)
+        return
+      }
+    }
+
+    let finalTarget = target
+    let pendingHttps = null
+    if (!opts.skipHttpsUpgrade && this.ctx.safeBrowsing && typeof this.ctx.safeBrowsing.upgrade === 'function') {
+      try {
+        const upgraded = this.ctx.safeBrowsing.upgrade(target, this.httpsFallbacks)
+        if (upgraded) {
+          pendingHttps = { from: target, to: upgraded, host: hostOf(target) }
+          finalTarget = upgraded
+        }
+      } catch {
+        /* güvenli gezinme hatası gezinmeyi engellemesin */
+      }
+    }
+
+    tab.blockedURL = null
+    tab.pendingHttps = pendingHttps
+    tab.url = finalTarget
     tab.crashed = false
     tab.favicon = null
-    tab.title = titleFromURL(target)
-    tab.wc.loadURL(target).catch((err) => {
+    tab.title = titleFromURL(finalTarget)
+    tab.wc.loadURL(finalTarget).catch((err) => {
       if (err && err.code !== 'ERR_ABORTED') {
         console.error('[nexora] yükleme hatası:', target, err.message)
       }
     })
     this.pushState()
+  }
+
+  checkSafeBrowsing(target) {
+    if (!this.ctx.safeBrowsing || typeof this.ctx.safeBrowsing.check !== 'function') return null
+    try {
+      return this.ctx.safeBrowsing.check(target, { bypass: this.safeBrowsingBypass })
+    } catch {
+      return null
+    }
+  }
+
+  showBlocked(tab, target, check) {
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return
+    const host = (check && check.host) || hostOf(target) || ''
+    const reason = (check && check.reason) || 'safe-browsing'
+    const page =
+      'nexora://blocked/?url=' + encodeURIComponent(target) +
+      '&host=' + encodeURIComponent(host) +
+      '&reason=' + encodeURIComponent(reason)
+    tab.blockedURL = target
+    tab.url = page
+    tab.title = 'Site engellendi'
+    tab.loading = false
+    tab.crashed = false
+    tab.pendingHttps = null
+    tab.wc.loadURL(page).catch(() => {})
+    this.pushState()
+  }
+
+  continueBlocked(target) {
+    const tab = this.activeTab
+    if (!tab || !target) return false
+    if (tab.blockedURL !== target || !/^nexora:\/\/blocked/i.test(String(tab.url || ''))) return false
+    const host = hostOf(target)
+    if (host) this.safeBrowsingBypass.add(host)
+    this.loadURL(tab, target, { skipSafeBrowsing: true })
+    return true
+  }
+
+  tryHttpsFallback(tab, code, validatedURL) {
+    const pending = tab.pendingHttps
+    if (!pending) return false
+    if (!sameNavigation(pending.to, validatedURL)) return false
+    if (!this.ctx.safeBrowsing || typeof this.ctx.safeBrowsing.shouldFallback !== 'function') return false
+    if (!this.ctx.safeBrowsing.shouldFallback(code)) return false
+
+    tab.pendingHttps = null
+    const host = String(pending.host || hostOf(pending.from) || '').toLowerCase()
+    if (host) this.httpsFallbacks.add(host)
+    if (host && !this.httpsFallbackNotified.has(host)) {
+      this.httpsFallbackNotified.add(host)
+      this.toast('HTTPS kullanılamadı; ' + host + ' HTTP üzerinden açıldı')
+    }
+    this.loadURL(tab, pending.from, { skipHttpsUpgrade: true })
+    return true
   }
 
   selectTab(id) {
@@ -939,6 +1024,12 @@ class NexoraWindow {
     wc.on('will-prevent-unload', (event) => event.preventDefault())
 
     wc.on('will-navigate', (event, url) => {
+      const blocked = this.checkSafeBrowsing(url)
+      if (blocked && blocked.blocked) {
+        event.preventDefault()
+        this.showBlocked(tab, url, blocked)
+        return
+      }
       if (this.appMode && this.appScope && !this.inAppScope(url)) {
         event.preventDefault()
         if (/^https?:\/\//i.test(url)) this.createTab(url)
@@ -948,7 +1039,32 @@ class NexoraWindow {
       if (/^(mailto|tel|magnet|steam|spotify):/i.test(url)) {
         event.preventDefault()
         shell.openExternal(url).catch(() => {})
+        return
       }
+      if (this.ctx.safeBrowsing && typeof this.ctx.safeBrowsing.upgrade === 'function') {
+        let upgraded = null
+        try {
+          upgraded = this.ctx.safeBrowsing.upgrade(url, this.httpsFallbacks)
+        } catch {
+          upgraded = null
+        }
+        if (upgraded) {
+          event.preventDefault()
+          this.loadURL(tab, url)
+        }
+      }
+    })
+
+    /* Sunucu yönlendirmesiyle güvenli gezinme listesine düşen adresler de
+       engellenir; yalnızca üst çerçeve yönlendirmesi sayfa olarak açılır. */
+    wc.on('will-redirect', (event, url, _isInPlace, isMainFrame) => {
+      if (!isMainFrame) return
+      const blocked = this.checkSafeBrowsing(url)
+      if (!blocked || !blocked.blocked) return
+      event.preventDefault()
+      setTimeout(() => {
+        if (!this.destroyed && !wc.isDestroyed()) this.showBlocked(tab, url, blocked)
+      }, 0)
     })
 
     wc.on('page-title-updated', (event, title) => {
@@ -980,6 +1096,8 @@ class NexoraWindow {
     wc.on('did-navigate', (_e, url) => {
       tab.url = url
       tab.loading = wc.isLoading()
+      /* HTTPS yüklemesi başarıyla tamamlandıysa geri dönüş kaydı gerekmez. */
+      tab.pendingHttps = null
       if (!isInternalURL(url)) this.recordVisit(url, tab.title)
       push()
     })
@@ -1037,7 +1155,10 @@ class NexoraWindow {
 
     wc.on('did-fail-load', (_e, code, desc, validatedURL, isMainFrame) => {
       if (!isMainFrame || code === -3) return
-      if (!validatedURL || /^nexora:\/\/(error|newtab)/i.test(validatedURL)) return
+      if (!validatedURL || /^nexora:\/\/(error|newtab|blocked)/i.test(validatedURL)) return
+      /* HTTPS'e yükseltilen adres sertifika/bağlantı hatası verdiyse aynı
+         adresi bir kez HTTP üzerinden dene. */
+      if (this.tryHttpsFallback(tab, code, validatedURL)) return
       const target =
         'nexora://error/?url=' +
         encodeURIComponent(validatedURL) +
@@ -2497,6 +2618,13 @@ class NexoraWindow {
     if (/^telemetry/.test(key) && this.ctx.telemetry) {
       this.ctx.telemetry.configure(settings)
     }
+    if (key === 'httpsUpgrade') {
+      this.httpsFallbacks.clear()
+      this.httpsFallbackNotified.clear()
+    }
+    if ((key === 'safeBrowsing' || key === 'httpsUpgrade' || key === 'safeBrowsingListUrl') && this.ctx.safeBrowsing) {
+      this.ctx.safeBrowsing.configure()
+    }
     this.ctx.broadcastSettings()
     this.pushState()
   }
@@ -2584,6 +2712,25 @@ class NexoraWindow {
   sendState() {
     if (this.destroyed || !this.chromeWc || this.chromeWc.isDestroyed()) return
     this.chromeWc.send('state', this.statePayload())
+  }
+}
+
+/* Chromium `validatedURL` ile kaydettiğimiz hedef arasında sondaki eğik
+   çizgi veya URL normalizasyonu farkı olabilir. */
+function sameNavigation(left, right) {
+  const a = String(left == null ? '' : left)
+  const b = String(right == null ? '' : right)
+  if (!a || !b) return false
+  if (a === b) return true
+  try {
+    const ua = new URL(a)
+    const ub = new URL(b)
+    return ua.origin === ub.origin &&
+      ua.pathname === ub.pathname &&
+      ua.search === ub.search &&
+      ua.hash === ub.hash
+  } catch {
+    return false
   }
 }
 

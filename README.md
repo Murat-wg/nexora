@@ -194,6 +194,23 @@ Doğrudan çalıştırma:
 - Uzak eklenti kataloğu yalnızca HTTPS üzerinden alınır; 5 MB boyut sınırı ve
   güvensiz adres kontrolü uygulanır.
 
+### Güvenli gezinme (Safe Browsing + HTTPS önceliği)
+- `safeBrowsing` varsayılan açıktır; yerleşik `src/store/safe-browsing.json`
+  listesindeki zararlı/kimlik avı alan adları ve alt alan adları engellenir
+- İsteğe bağlı tehdit listesi yalnızca `https://` adresinden alınır; JSON
+  (`domains`/`hosts`) veya satır tabanlı liste (hosts dosyası, düz alan adı,
+  URL, `||alan^`) desteklenir. 5 MB / 100.000 alan adı sınırı ve 15 sn zaman
+  aşımı uygulanır; önbellek profil klasöründe tutulur ve günde bir yenilenir
+- Engellenen adres `nexora://blocked` sayfasına yönlendirilir; kullanıcı
+  bilinçli olarak **Yine de aç** diyebilir. Aynı alan adından başlatılan
+  indirmeler de engellenir
+- `httpsUpgrade` varsayılan açıktır: üst düzey HTTP gezinmesi önce HTTPS ile
+  denenir. Sertifika/bağlantı hatasında aynı adres bir kez HTTP üzerinden
+  açılır ve o alan adı oturum boyunca tekrar yükseltilmez. `localhost`, özel
+  ağ adresleri, tek etiketli host’lar, 80 dışı portlar ve `.onion` hariçtir
+- Ayarlar → **Güvenli gezinme**; durum `nexora://processes` güvenlik kartında
+  ve `npm run test:safe-browsing` denetiminde görünür
+
 ### Reklam engelleyici
 - `nexora://adblock`, araç çubuğundaki kalkan düğmesi veya `Ctrl+Alt+A`
 - Yerel `src/adblock/filters.txt` listesi; harici filtre indirmez, çevrimdışı çalışır
@@ -283,6 +300,7 @@ Doğrudan çalıştırma:
 ### Tanılama, telemetri ve çökme raporları
 - Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token, `şifre: ...` / `token=...` biçimindeki serbest metin sırları ve URL sorgu gizlileri kaydedilmez
 - `npm run test:security`: yürütülebilir dosya engeli, WebDAV HTTPS kuralı ve log kırmızılama denetimlerini çalıştırır
+- `npm run test:safe-browsing`: liste ayrıştırma, alan adı eşleşmesi, HTTPS yükseltme/geri dönüş kodları, uzak liste doğrulaması ve gezinme/indirme kancalarını denetler
 - Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
 - `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve bekleyen kuyruk sayısını gösterir; kuyruk elle gönderilebilir, günlükler ve raporlar temizlenebilir (kuyruk için ayrı temizleme düğmesi yoktur)
@@ -347,6 +365,7 @@ nexora/
 │  ├─ smoke-cdp.js            CDP regresyon paketi (dist:smoke:cdp)
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
 │  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
+│  ├─ test-safe-browsing.js   Güvenli gezinme/HTTPS önceliği denetimi (test:safe-browsing)
 │  ├─ test-session-import.js   Oturum içe aktarma denetimi (test:session)
 │  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)
 │  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)
@@ -363,6 +382,7 @@ nexora/
    │  ├─ downloads.js         İndirme yöneticisi ve geçmişi
    │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
+   │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme
    │  ├─ extension-update.js  JSON/XML güncelleme bildirimi ayrıştırıcısı

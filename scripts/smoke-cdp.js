@@ -781,6 +781,23 @@ async function main() {
       !!(processes.processes.length >= 1 && typeof gpu.webgpu === 'boolean' && typeof gpu.webgl === 'boolean'),
       JSON.stringify({ processes: processes.processes.length, webgpu: gpu.webgpu, webgl: gpu.webgl }))
 
+    const sbStatus = JSON.parse(await evaluate(processesWs, `(async () => JSON.stringify(await nexora.safeBrowsing.status()))()`))
+    await evaluate(await chrome(), `window.nexora.createTab({ url: 'https://malware.testing.google.test/' })`)
+    const sbTarget = await waitForTarget((t) => t.type === 'page' && t.url.startsWith('nexora://blocked'))
+    const sbWs = await connect(sbTarget.webSocketDebuggerUrl, (t) => t.url.startsWith('nexora://blocked'))
+    await sleep(400)
+    const sbUi = JSON.parse(await evaluate(sbWs, `JSON.stringify({
+      title: (document.querySelector('#title') || {}).textContent || '',
+      url: (document.querySelector('#url') || {}).textContent || '',
+      proceed: typeof (window.nexora.safeBrowsing && window.nexora.safeBrowsing.continue)
+    })`))
+    check('güvenli gezinme engel sayfası',
+      !!(sbStatus.enabled === true && Number(sbStatus.domains) > 0 &&
+        /engellendi/i.test(sbUi.title) &&
+        /malware\.testing\.google\.test/.test(sbUi.url) &&
+        sbUi.proceed === 'function'),
+      JSON.stringify({ enabled: sbStatus.enabled, domains: sbStatus.domains, title: sbUi.title, url: sbUi.url, proceed: sbUi.proceed }).slice(0, 300))
+
     fixtureServer.close()
     fixtureServer = null
   }

@@ -51,6 +51,7 @@ const INTERNAL_HOSTS = new Set([
   'archives',
   'file',
   'adblock',
+  'blocked',
   'ai',
   'sync',
   'apps',

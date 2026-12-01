@@ -32,6 +32,9 @@ jobs:
       - name: Kritik güvenlik denetimi
         run: node scripts/test-security.js
 
+      - name: Güvenli gezinme ve HTTPS önceliği denetimi
+        run: node scripts/test-safe-browsing.js
+
       - name: Oturum içe aktarma denetimi
         run: node scripts/test-session-import.js
 

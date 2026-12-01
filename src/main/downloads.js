@@ -62,10 +62,26 @@ class DownloadManager extends EventEmitter {
     return app.getPath('downloads')
   }
 
-  attach(session, isPrivate = false) {
+  attach(session, isPrivate = false, blocked = null) {
     if (this.attached.has(session)) return
     this.attached.add(session)
-    session.on('will-download', (event, item) => this.track(item, isPrivate))
+    session.on('will-download', (event, item) => {
+      let reject = false
+      if (typeof blocked === 'function') {
+        try {
+          reject = !!blocked(item.getURL())
+        } catch {
+          reject = false
+        }
+      }
+      if (reject) {
+        try { event.preventDefault() } catch { /* yoksay */ }
+        try { item.cancel() } catch { /* yoksay */ }
+        this.emit('blocked', { url: String(item.getURL() || '') })
+        return
+      }
+      this.track(item, isPrivate)
+    })
   }
 
   track(item, isPrivate = false) {

@@ -35,6 +35,7 @@ let settings = {}
 let info = null
 let fileAssocStatus = null
 let telemetryStatus = null
+let safeBrowsingStatus = null
 
 function settingRow(label, desc, control) {
   return `<div class="setting">
@@ -143,6 +144,34 @@ function telemetryText() {
     : 'Açık: geçerli HTTPS uç noktası yok; raporlar yerel kuyrukta bekler.'
 }
 
+function safeBrowsingText() {
+  const s = safeBrowsingStatus
+  if (!s) return 'Durum okunamadı.'
+  const parts = [`${Number(s.domains) || 0} alan adı`]
+  if (Number(s.remote) > 0) parts.push(`${Number(s.remote)} uzak liste`)
+  if (s.updatedAt) {
+    try {
+      parts.push('son güncelleme ' + new Date(s.updatedAt).toLocaleString('tr-TR'))
+    } catch {
+      /* yoksay */
+    }
+  }
+  if (s.error) parts.push('hata: ' + s.error)
+  return (s.enabled ? 'Açık' : 'Kapalı') + ' · ' + parts.join(' · ')
+}
+
+let safeBrowsingTimer = null
+
+function showSafeBrowsingStatus(message, kind = '') {
+  const notice = $('#safeBrowsingNotice')
+  if (!notice) return
+  notice.textContent = message
+  notice.className = kind ? `notice ${kind}` : 'notice'
+  notice.hidden = !message
+  clearTimeout(safeBrowsingTimer)
+  if (message) safeBrowsingTimer = setTimeout(() => { notice.hidden = true }, 8000)
+}
+
 function render() {
   const folder = settings.downloadsDir || 'Varsayılan indirilenler klasörü'
   const version = info ? info.version : '—'
@@ -209,6 +238,32 @@ function render() {
       'Native messaging',
       'Eklentilerin yerel bir yardımcı uygulamayla (stdio) güvenli biçimde iletişim kurmasını sağlar',
       settingRow('Native messaging', 'Varsayılan olarak kapalıdır; host bildirimi kullanıcı tarafından seçilir', switchControl('nativeMessagingEnabled'))
+    )}
+    ${card(
+      'Güvenli gezinme',
+      'Zararlı ve kimlik avı alan adlarını engeller; HTTP adreslerini önce HTTPS üzerinden açar',
+      settingRow('Safe Browsing', 'Yerleşik listeyi ve isteğe bağlı HTTPS tehdit listesini kullanır', switchControl('safeBrowsing')) +
+        settingRow('HTTPS önceliği', 'HTTP gezinmesini önce HTTPS ile dener; başarısız olursa bir kez HTTP’ye döner', switchControl('httpsUpgrade')) +
+        `<div class="setting">
+          <div class="setting-main">
+            <div class="label">Tehdit listesi adresi</div>
+            <div class="desc">İsteğe bağlıdır ve yalnızca https:// kabul edilir. Boş bırakılırsa yerleşik liste kullanılır.</div>
+          </div>
+          <div class="setting-control">
+            <input class="input" id="safeBrowsingListInput" type="text" placeholder="https://ornek.com/nexora/tehdit-listesi.txt" value="${esc(settings.safeBrowsingListUrl || '')}" autocomplete="off" spellcheck="false" style="width:320px" data-no-i18n />
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-main">
+            <div class="label" id="safeBrowsingStatusText" data-no-i18n>${esc(safeBrowsingText())}</div>
+            <div class="desc">Liste 5 MB ve 100.000 alan adıyla sınırlıdır; uzak liste varsayılan olarak günde bir yenilenir.</div>
+          </div>
+          <div class="setting-control">
+            <button class="btn primary" id="refreshSafeBrowsingBtn" type="button">Kaydet ve güncelle</button>
+            <button class="btn" data-open="nexora://processes" type="button">Durumu görüntüle</button>
+          </div>
+        </div>
+        <div class="notice" id="safeBrowsingNotice" data-no-i18n hidden style="margin:14px 20px"></div>`
     )}
     ${card(
       'Chromium ayarları',
@@ -367,6 +422,11 @@ function wire() {
         const label = $('#telemetryStatusText')
         if (label) label.textContent = telemetryText()
       }
+      if (key === 'safeBrowsing' || key === 'httpsUpgrade') {
+        safeBrowsingStatus = await api.safeBrowsing.status().catch(() => null)
+        const label = $('#safeBrowsingStatusText')
+        if (label) label.textContent = safeBrowsingText()
+      }
       if (key === 'nativeMessagingEnabled') {
         try { await api.nativeMessaging.setEnabled(value) } catch { /* yoksay */ }
         await renderNativeMessagingHosts()
@@ -457,6 +517,43 @@ function wire() {
       return
     }
 
+    if (event.target.closest('#refreshSafeBrowsingBtn')) {
+      const input = $('#safeBrowsingListInput')
+      const endpoint = input ? input.value.trim() : ''
+      if (endpoint) {
+        let parsed = null
+        try { parsed = new URL(endpoint) } catch { /* geçersiz */ }
+        if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+          showSafeBrowsingStatus('Liste adresi geçerli bir https:// adresi olmalı; kullanıcı bilgisi içeremez.', 'fail')
+          return
+        }
+      }
+      const button = event.target.closest('#refreshSafeBrowsingBtn')
+      button.disabled = true
+      try {
+        await save('safeBrowsingListUrl', endpoint)
+        const result = await api.safeBrowsing.refresh()
+        safeBrowsingStatus = result && result.status ? result.status : await api.safeBrowsing.status()
+        const label = $('#safeBrowsingStatusText')
+        if (label) label.textContent = safeBrowsingText()
+        if (result && result.ok) {
+          showSafeBrowsingStatus(
+            endpoint
+              ? `Tehdit listesi güncellendi: ${Number(result.domains) || 0} alan adı.`
+              : 'Uzak liste kaldırıldı; yerleşik liste kullanılıyor.',
+            'done'
+          )
+        } else {
+          showSafeBrowsingStatus('Liste güncellenemedi: ' + ((result && result.error) || 'bilinmeyen hata'), 'fail')
+        }
+      } catch (err) {
+        showSafeBrowsingStatus('Liste güncellenemedi: ' + err.message, 'fail')
+      } finally {
+        button.disabled = false
+      }
+      return
+    }
+
     if (event.target.closest('#saveTelemetryBtn')) {
       const endpoint = $('#telemetryEndpointInput').value.trim()
       if (endpoint) {
@@ -526,6 +623,16 @@ async function init() {
   }
   if (api.telemetry && api.telemetry.status) {
     telemetryStatus = await api.telemetry.status().catch(() => null)
+  }
+  if (api.safeBrowsing && api.safeBrowsing.status) {
+    safeBrowsingStatus = await api.safeBrowsing.status().catch(() => null)
+  }
+  if (api.onSafeBrowsing) {
+    api.onSafeBrowsing((status) => {
+      safeBrowsingStatus = status
+      const label = $('#safeBrowsingStatusText')
+      if (label) label.textContent = safeBrowsingText()
+    })
   }
   if (i18n.apply) i18n.apply(document, settings.language)
   setHeadings()

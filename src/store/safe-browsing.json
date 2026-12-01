@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-02T00:00:00.000Z",
+  "source": "Nexora yerleşik tehdit testi listesi",
+  "domains": [
+    "malware.testing.google.test",
+    "phishing.testing.google.test",
+    "unwanted-software.testing.google.test",
+    "malware.test",
+    "phishing.test"
+  ]
+}

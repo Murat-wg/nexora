@@ -59,6 +59,9 @@ function securityStatus(ctx) {
     nodeIntegration: false,
     webSecurity: settings.webSecurity !== false,
     siteIsolation: !!settings.siteIsolation,
+    safeBrowsing: settings.safeBrowsing !== false,
+    httpsUpgrade: settings.httpsUpgrade !== false,
+    safeBrowsingDomains: ctx.safeBrowsing ? ctx.safeBrowsing.count() : 0,
     webgpu: !!settings.webgpu,
     serviceWorkers: true,
     hardwareAcceleration: settings.hardwareAcceleration !== false

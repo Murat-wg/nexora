@@ -87,6 +87,13 @@ if (internal) {
       system: (filePath) => invoke('internal:file:system', filePath)
     },
 
+    safeBrowsing: {
+      status: () => invoke('internal:safe-browsing:status'),
+      refresh: () => invoke('internal:safe-browsing:refresh'),
+      check: (url) => invoke('internal:safe-browsing:check', url),
+      continue: (url) => invoke('internal:safe-browsing:continue', url)
+    },
+
     adblock: {
       status: () => invoke('internal:adblock:status'),
       setEnabled: (value) => invoke('internal:adblock:set', !!value),
@@ -236,6 +243,7 @@ if (internal) {
     onExtensions: (cb) => on('internal:extensions', cb),
     onCatalog: (cb) => on('internal:extensions-catalog', cb),
     onSettingsChanged: (cb) => on('internal:settings-changed', cb),
+    onSafeBrowsing: (cb) => on('internal:safe-browsing', cb),
     onAdblock: (cb) => on('internal:adblock', cb),
     onAI: (cb) => on('internal:ai', cb),
     onSync: (cb) => on('internal:sync', cb),

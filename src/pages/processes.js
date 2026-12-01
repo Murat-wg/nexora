@@ -11,6 +11,8 @@ const SECURITY_ITEMS = [
   { key: 'nodeIntegration', label: 'Node entegrasyonu', desc: 'Web içeriğinde Node.js erişimi kapalı olmalıdır.', expected: false },
   { key: 'webSecurity', label: 'Web security', desc: 'Siteler arası kaynak kısıtlamaları uygulanır.', expected: true },
   { key: 'siteIsolation', label: 'Site izolasyonu', desc: 'Farklı siteler ayrı süreçlerde çalışır.', expected: true },
+  { key: 'safeBrowsing', label: 'Safe Browsing', desc: 'Zararlı ve kimlik avı alan adları yerel listeyle engellenir.', expected: true },
+  { key: 'httpsUpgrade', label: 'HTTPS önceliği', desc: 'HTTP gezinmesi önce HTTPS ile denenir.', expected: true },
   { key: 'webgpu', label: 'WebGPU', desc: 'GPU erişimi kapalıyken saldırı yüzeyi azalır.', expected: false },
   { key: 'serviceWorkers', label: 'Service worker', desc: 'Arka plan servisleri kapalıyken izleme azalır.', expected: false },
   { key: 'hardwareAcceleration', label: 'Donanım hızlandırma', desc: 'Etkin durumdayken çizim performansı artar.', expected: true }
@@ -42,18 +44,22 @@ function stateBadge(value, expected) {
 }
 
 function renderSecurity() {
-  $('#securityGrid').innerHTML = SECURITY_ITEMS.map((item) => `
+  $('#securityGrid').innerHTML = SECURITY_ITEMS.map((item) => {
+    const count = item.key === 'safeBrowsing' ? Number(security.safeBrowsingDomains) || 0 : 0
+    const desc = count ? `${item.desc} (${count} alan adı)` : item.desc
+    return `
     <div class="security-item">
       <div class="security-info">
         <div class="security-name">${esc(item.label)}</div>
-        <div class="security-desc">${esc(item.desc)}</div>
+        <div class="security-desc">${esc(desc)}</div>
       </div>
       <div class="security-control">
         ${stateBadge(security[item.key], item.expected)}
         <div class="security-expected">Beklenen: ${item.expected ? 'açık' : 'kapalı'}</div>
       </div>
     </div>
-  `).join('')
+  `
+  }).join('')
 }
 
 function pidText(pid) {

@@ -25,6 +25,7 @@
     "test:cdp": "node scripts/smoke-cdp.js",
     "test:parity": "node scripts/check-parity.js",
     "test:security": "node scripts/test-security.js",
+    "test:safe-browsing": "node scripts/test-safe-browsing.js",
     "test:session": "node scripts/test-session-import.js",
     "test:setup": "node scripts/test-setup.js",
     "test:sync": "node scripts/test-sync.js",

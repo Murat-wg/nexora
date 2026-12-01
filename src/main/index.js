@@ -18,6 +18,7 @@ const { DevToolsManager } = require('./devtools')
 const { ProfileManager } = require('./profiles')
 const { PasswordManager } = require('./passwords')
 const { PermissionManager } = require('./permissions')
+const { SafeBrowsingManager } = require('./safe-browsing')
 const { SessionManager } = require('./sessions')
 const { Translator } = require('./translate')
 const { Importer } = require('./importer')
@@ -148,6 +149,7 @@ let pwa
 let devtools
 let passwords
 let permissions
+let safeBrowsing
 let sessions
 let translator
 let importer
@@ -167,7 +169,13 @@ function getUserAgent() {
 function attachSession(sess, isPrivate = false) {
   if (sessionSetup.has(sess)) return
   sessionSetup.add(sess)
-  downloads.attach(sess, isPrivate)
+  downloads.attach(sess, isPrivate, (url) => {
+    try {
+      return !!(safeBrowsing && safeBrowsing.isBlocked(url))
+    } catch {
+      return false
+    }
+  })
 
   const ua = ctx.ua
   if (ua) sess.setUserAgent(ua)
@@ -303,6 +311,7 @@ function createContext() {
     profiles,
     passwords,
     permissions,
+    safeBrowsing,
     sessions,
     translator,
     importer,
@@ -427,6 +436,7 @@ function bootstrap() {
   telemetry = new TelemetryManager(store)
   passwords = new PasswordManager(path.join(path.dirname(store.file), 'passwords.json'))
   permissions = new PermissionManager(store)
+  safeBrowsing = new SafeBrowsingManager(store)
   sessions = new SessionManager(store)
   translator = new Translator(store)
   importer = new Importer(store)
@@ -456,6 +466,15 @@ function bootstrap() {
   }, 3000).unref()
 
   createContext()
+  if (safeBrowsing) {
+    safeBrowsing.on('changed', (status) => ctx.broadcastInternal('internal:safe-browsing', status))
+    safeBrowsing.configure()
+  }
+  downloads.on('blocked', () => {
+    for (const win of ctx.windows) {
+      if (!win.destroyed) win.toast('Güvenli gezinme: indirme engellendi')
+    }
+  })
   const fileAssoc = registerOpenWith(store.get('settings'))
   telemetry.info('Nexora başlatıldı', {
     version: app.getVersion(),
@@ -635,5 +654,6 @@ if (!gotLock) {
   app.on('before-quit', () => {
     if (store) store.flush()
     if (telemetry) telemetry.close()
+    if (safeBrowsing) safeBrowsing.close()
   })
 }

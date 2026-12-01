@@ -413,6 +413,32 @@ function registerIpc(ctx) {
     return ctx.store.get('settings')
   })
 
+  /* ------------------------- güvenli gezinme ------------------------ */
+
+  ipcMain.handle('internal:safe-browsing:status', (event) => {
+    requireInternal(event)
+    return ctx.safeBrowsing.status()
+  })
+
+  ipcMain.handle('internal:safe-browsing:refresh', async (event) => {
+    requireInternal(event)
+    const result = await ctx.safeBrowsing.refresh()
+    return result
+  })
+
+  ipcMain.handle('internal:safe-browsing:check', (event, url) => {
+    requireInternal(event)
+    return ctx.safeBrowsing.check(String(url == null ? '' : url))
+  })
+
+  ipcMain.handle('internal:safe-browsing:continue', (event, url) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const target = typeof url === 'string' ? url : url && url.url
+    if (!win || !target) return false
+    return win.continueBlocked(String(target))
+  })
+
   /* --------------------------- ilk kurulum ---------------------------- */
 
   ipcMain.handle('internal:setup:status', (event) => {
