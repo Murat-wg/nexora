@@ -5,7 +5,7 @@ const i18n = window.NexoraI18n || {
   apply: () => {},
   language: () => 'tr'
 }
-const api = window.nexora || {}
+// api pages.js tarafından tanımlanır; burada yeniden tanımlama SyntaxError verir.
 
 function tr(key, fallback) {
   return i18n.t(key, fallback)

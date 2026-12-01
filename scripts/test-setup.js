@@ -14,7 +14,7 @@ const path = require('node:path')
 
 const root = path.join(__dirname, '..')
 const { Importer, parseProfilePermissions, parseProfilePWAs } = require(path.join(root, 'src', 'main', 'importer'))
-const { INTERNAL_HOSTS } = require(path.join(root, 'src', 'main', 'util'))
+const { INTERNAL_HOSTS, internalPageName } = require(path.join(root, 'src', 'main', 'util'))
 const { DEFAULT_STATE } = require(path.join(root, 'src', 'main', 'store'))
 const syncSource = fs.readFileSync(path.join(root, 'src', 'main', 'sync.js'), 'utf8')
 const ipcSource = fs.readFileSync(path.join(root, 'src', 'main', 'ipc.js'), 'utf8')
@@ -110,6 +110,12 @@ check('dahili sayfa ve cihaza özel durum tanımlı', () => {
   assert.equal(INTERNAL_HOSTS.has('baslangic'), true)
   assert.equal(DEFAULT_STATE.setupCompleted, false)
   assert.equal(syncSource.includes('setupCompleted'), false)
+})
+
+check('baslangic hostu setup.html sayfasına çözülüyor', () => {
+  assert.equal(internalPageName('baslangic'), 'setup')
+  assert.equal(internalPageName('newtab'), 'newtab')
+  assert.equal(internalPageName('bilinmeyen'), 'newtab')
 })
 
 check('dört IPC kanalı preload ve ana süreçte eşleşiyor', () => {

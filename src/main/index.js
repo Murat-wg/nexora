@@ -27,7 +27,7 @@ const { registerIpc } = require('./ipc')
 const { registerOpenWith } = require('./file-assoc')
 const { TelemetryManager } = require('./telemetry')
 const { handleShortcut } = require('./shortcuts')
-const { INTERNAL_HOSTS, hostOf, engineInfo } = require('./util')
+const { internalPageName, hostOf, engineInfo } = require('./util')
 
 const PAGES_DIR = path.join(__dirname, '..', 'pages')
 const SHARED_DIR = path.join(PAGES_DIR, 'shared')
@@ -108,8 +108,7 @@ function serveInternal(request) {
   if (host === 'assets') {
     filePath = path.join(SHARED_DIR, pathname.replace(/^\/+/, ''))
   } else if (pathname === '/' || pathname === '' || pathname === '/index.html') {
-    const page = host === 'baslangic' ? 'setup' : (INTERNAL_HOSTS.has(host) ? host : 'newtab')
-    filePath = path.join(PAGES_DIR, page + '.html')
+    filePath = path.join(PAGES_DIR, internalPageName(host) + '.html')
   } else {
     filePath = path.join(PAGES_DIR, pathname.replace(/^\/+/, ''))
   }

@@ -126,6 +126,8 @@ function init(context) {
   }
   wire()
 
+  /* Yapılandırma hataları yalnızca loglanır; açılışta kullanıcıya güncelleme
+     hatası gösterilmez. Elle denetimde check() aynı hatayı bildirir. */
   let feedError = ''
   const feed = process.env.NEXORA_UPDATE_URL
   if (feed) {
@@ -133,14 +135,13 @@ function init(context) {
     if (!safe) {
       feedError = 'Güncelleme adresi güvensiz: yalnızca HTTPS veya yerel sunucu'
       console.error('[nexora] güvensiz veya placeholder güncelleme adresi yoksayıldı')
-      broadcast({ state: 'error', message: feedError })
     } else {
       try {
         autoUpdater.setFeedURL({ provider: 'generic', url: safe })
         status.feed = safe
       } catch (err) {
         feedError = 'Güncelleme adresi geçersiz: ' + err.message
-        broadcast({ state: 'error', message: feedError })
+        console.error('[nexora] güncelleme adresi ayarlanamadı:', err.message)
       }
     }
   }
@@ -158,7 +159,6 @@ function init(context) {
       if (!safe) {
         feedError = 'Paketlenmiş güncelleme adresi güvensiz veya yer tutucu (.example/.ornek)'
         console.error('[nexora] paketlenmiş güncelleme adresi reddedildi:', configured)
-        broadcast({ state: 'error', message: feedError })
       } else if (!status.feed) {
         status.feed = safe
       }

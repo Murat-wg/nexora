@@ -87,6 +87,14 @@ function isInternalURL(url) {
   }
 }
 
+/* Dahili host adını servis edilecek HTML sayfasına çevirir.
+   'baslangic' kullanıcıya görünen eski ad; dosya adı setup.html. */
+function internalPageName(host) {
+  const value = String(host == null ? '' : host).toLowerCase()
+  if (value === 'baslangic') return 'setup'
+  return INTERNAL_HOSTS.has(value) ? value : 'newtab'
+}
+
 function looksLikeHost(text) {
   if (/\s/.test(text)) return false
   if (/^localhost(:\d{1,5})?([/?#].*)?$/i.test(text)) return true
@@ -248,6 +256,7 @@ module.exports = {
   buildSearchURL,
   normalizeInput,
   isInternalURL,
+  internalPageName,
   hostOf,
   prettyURL,
   displayPath,
