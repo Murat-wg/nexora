@@ -1041,6 +1041,10 @@ function registerIpc(ctx) {
     requireInternal(event)
     return ctx.extensions.catalog()
   })
+  ipcMain.handle('internal:extensions:refresh-catalog', async (event) => {
+    requireInternal(event)
+    return ctx.extensions.refreshCatalog()
+  })
 
   ipcMain.handle('internal:extensions:install-store', async (event, id) => {
     requireInternal(event)

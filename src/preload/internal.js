@@ -201,6 +201,7 @@ if (internal) {
     extensions: {
       list: () => invoke('internal:extensions:list'),
       catalog: () => invoke('internal:extensions:catalog'),
+      refreshCatalog: () => invoke('internal:extensions:refresh-catalog'),
       installStore: (id) => invoke('internal:extensions:install-store', id),
       removeStore: (id) => invoke('internal:extensions:remove-store', id),
       add: () => invoke('internal:extensions:add'),

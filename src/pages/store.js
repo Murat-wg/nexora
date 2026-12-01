@@ -140,6 +140,7 @@ async function runAction(action, id) {
 }
 
 async function refresh() {
+  try { await api.extensions.refreshCatalog() } catch { /* önbellek kullanılacak */ }
   const [nextCatalog, nextInstalled] = await Promise.all([
     api.extensions.catalog(),
     api.extensions.list()

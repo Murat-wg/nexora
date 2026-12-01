@@ -32,6 +32,22 @@ function isNewerVersion(remote, current) {
   return false
 }
 
+function safeCatalogURL(raw) {
+  let url
+  try {
+    url = new URL(String(raw == null ? '' : raw).trim())
+  } catch {
+    return null
+  }
+  if (url.username || url.password) return null
+  if (url.protocol === 'https:') return url.href
+  if (url.protocol === 'http:') {
+    const host = url.hostname.toLowerCase()
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return url.href
+  }
+  return null
+}
+
 function storeExtensionsRoot() {
   if (app.isPackaged) {
     return path.join(process.resourcesPath, 'app.asar.unpacked', 'src', 'store', 'extensions')
@@ -157,14 +173,31 @@ class ExtensionManager {
     return ext
   }
 
-  catalog() {
-    let data
+  /** Uzak HTTPS katalogdan veri çeker ve önbelleğe alır. */
+  async refreshCatalog() {
+    const url = safeCatalogURL((this.store.get('settings') || {}).extensionCatalogUrl)
+    if (!url) return this.catalog()
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
     try {
-      data = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'))
+      const response = await net.fetch(url, { signal: controller.signal })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = await response.json()
+      if (!data || typeof data !== 'object' || !Array.isArray(data.items)) {
+        throw new Error('Geçersiz katalog biçimi')
+      }
+      const catalog = this.decorateCatalog(data)
+      this.store.set('extensionCatalogCache', { url, fetchedAt: Date.now(), catalog })
+      return catalog
     } catch (err) {
-      console.error('[nexora] eklenti kataloğu okunamadı:', err.message)
-      return { name: 'Nexora Eklenti Mağazası', version: '1.0.0', updated: '', source: '', items: [] }
+      console.error('[nexora] uzak eklenti kataloğu okunamadı:', err.message || err)
+      return this.catalog()
+    } finally {
+      clearTimeout(timer)
     }
+  }
+
+  decorateCatalog(data) {
     const installed = new Map(
       this.stored()
         .filter((item) => item.source === STORE_SOURCE && item.storeId)
@@ -183,9 +216,60 @@ class ExtensionManager {
     }
   }
 
+  catalog() {
+    const url = safeCatalogURL((this.store.get('settings') || {}).extensionCatalogUrl)
+    const cache = this.store.get('extensionCatalogCache')
+    if (url && cache && cache.url === url && cache.catalog) {
+      return this.decorateCatalog(cache.catalog)
+    }
+    let data
+    try {
+      data = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'))
+    } catch (err) {
+      console.error('[nexora] eklenti kataloğu okunamadı:', err.message)
+      return { name: 'Nexora Eklenti Mağazası', version: '1.0.0', updated: '', source: '', items: [] }
+    }
+    return this.decorateCatalog(data)
+  }
+
   async installStore(id) {
     const item = this.catalog().items.find((entry) => entry.id === id)
     if (!item) return { error: 'Eklenti mağazada bulunamadı', items: this.list(), catalog: this.catalog() }
+
+    /* Uzak katalog öğesi: CRX/ZIP dosyasını güvenli biçimde indirip kur. */
+    const remoteUrl = safeCatalogURL(item.url)
+    if (remoteUrl) {
+      let tempFile = null
+      try {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 30000)
+        let buffer
+        try {
+          const response = await net.fetch(remoteUrl, { signal: controller.signal })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          buffer = Buffer.from(await response.arrayBuffer())
+        } finally {
+          clearTimeout(timer)
+        }
+        const ext = path.extname(new URL(remoteUrl).pathname).toLowerCase()
+        const suffix = ext === '.zip' ? '.zip' : '.crx'
+        tempFile = path.join(this.extensionsRoot, `store-${Date.now().toString(36)}${suffix}`)
+        fs.writeFileSync(tempFile, buffer)
+        const result = await this.installFromFile(tempFile)
+        if (!result.ok) return { error: result.error || 'Eklenti yüklenemedi', items: this.list(), catalog: this.catalog() }
+        const installed = this.stored().find((row) => row.path && row.path.includes(path.basename(tempFile, suffix)))
+        if (installed) {
+          const list = this.stored().map((row) => row.id === installed.id ? { ...row, source: STORE_SOURCE, storeId: id, updateUrl: item.updateUrl || item.url || null } : row)
+          this.persist(list)
+        }
+        return { ok: true, items: this.list(), catalog: this.catalog() }
+      } catch (err) {
+        return { error: err.message || String(err), items: this.list(), catalog: this.catalog() }
+      } finally {
+        if (tempFile) { try { fs.rmSync(tempFile, { force: true }) } catch { /* yoksay */ } }
+      }
+    }
+
     const dir = path.join(storeExtensionsRoot(), item.path || id)
     const existing = this.stored().find((row) => row.path === dir)
     if (existing) {
@@ -193,7 +277,7 @@ class ExtensionManager {
       return { ok: true, already: true, items: this.list(), catalog: this.catalog() }
     }
     try {
-      await this.load(dir, { source: STORE_SOURCE, storeId: id })
+      await this.load(dir, { source: STORE_SOURCE, storeId: id, updateUrl: item.updateUrl || null })
       return { ok: true, items: this.list(), catalog: this.catalog() }
     } catch (err) {
       return { error: err.message || String(err), items: this.list(), catalog: this.catalog() }

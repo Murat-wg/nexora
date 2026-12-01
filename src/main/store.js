@@ -71,6 +71,7 @@ const DEFAULT_SETTINGS = {
   sendDoNotTrack: true,
   adBlock: true,
   extensionAutoUpdate: true,
+  extensionCatalogUrl: '',
   aiEnabled: true,
   aiProvider: 'local',
   aiEndpoint: 'https://api.openai.com/v1/chat/completions',
