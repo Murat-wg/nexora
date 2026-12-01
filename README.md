@@ -186,6 +186,13 @@ Doğrudan çalıştırma:
   site izolasyonu, WebGPU, service worker ve donanım hızlandırma durumu
 - `Shift+Esc` ile süreç panelini açma; site izolasyonu/WebGPU/donanım hızlandırma
   ayarları Chromium anahtarı olduğu için yeniden başlatma gerektirir
+- HTTP/HTTPS istemcisi varsayılan olarak SSRF korumalıdır: özel/yerel ağ adresleri
+  engellenir (`allowLocalNetworkRequests` ile istisna açılabilir).
+- Native messaging varsayılan olarak kapalıdır; host çalıştırılabilirleri imza
+  doğrulamasından geçer ve geçici/indirilenler/kullanıcı verisi klasörlerinden
+  çalıştırılamaz.
+- Uzak eklenti kataloğu yalnızca HTTPS üzerinden alınır; 5 MB boyut sınırı ve
+  güvensiz adres kontrolü uygulanır.
 
 ### Reklam engelleyici
 - `nexora://adblock`, araç çubuğundaki kalkan düğmesi veya `Ctrl+Alt+A`
