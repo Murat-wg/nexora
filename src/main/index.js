@@ -487,6 +487,26 @@ function bootstrap() {
   const knownWebContents = new WeakSet()
   ctx.knownWebContents = knownWebContents
 
+  /* Faz 3c: Eklenti tarafından açılan normal web pencereleri Nexora penceresine
+     dönüştürülür. Küçük pop-up'lar ve uzantı arayüzleri dokunulmadan bırakılır. */
+  app.on('browser-window-created', (_event, win) => {
+    try {
+      if (!win || win.__nexora) return
+      setTimeout(() => {
+        if (!win || win.isDestroyed()) return
+        const wc = win.webContents
+        if (!wc || wc.isDestroyed()) return
+        const url = wc.getURL()
+        if (!/^https?:\/\//i.test(url)) return
+        const bounds = win.getBounds()
+        if (bounds.width < 400 || bounds.height < 300) return
+        const nexoraWin = ctx.createWindow({ url, bounds })
+        win.close()
+        console.log('[nexora] eklenti/popup penceresi Nexora penceresine bağlandı:', url)
+      }, 150)
+    } catch { /* yoksay */ }
+  })
+
   /* Eklenti veya pop-up tarafından oluşturulan normal web sekmeleri Nexora
      sekme modeline bağlanır. Arka plan sayfaları ve uzantı arayüzleri
      (chrome-extension://) dokunulmadan bırakılır. */

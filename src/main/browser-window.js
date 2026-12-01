@@ -393,6 +393,7 @@ class NexoraWindow {
       icon: safeIcon(),
       autoHideMenuBar: true
     })
+    this.base.__nexora = true
 
     if (opts.maximized || (saved && saved.maximized)) {
       this.base.maximize()
