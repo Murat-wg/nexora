@@ -11,6 +11,7 @@ const {
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
 const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
+const { isPrivateHost } = require('./http-safety')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -1156,6 +1157,10 @@ function registerIpc(ctx) {
 
   ipcMain.handle('internal:http:request', async (event, arg) => {
     requireInternal(event)
+    const settings = ctx.store.get('settings') || {}
+    if (settings.httpApiEnabled === false) {
+      return { ok: false, error: 'HTTP/HTTPS istemcisi kapalı' }
+    }
     const options = arg || {}
     const url = String(options.url || '').trim()
     let parsed
@@ -1167,6 +1172,9 @@ function registerIpc(ctx) {
     }
     if (parsed.username || parsed.password) {
       return { ok: false, error: 'URL kullanıcı bilgisi içeremez' }
+    }
+    if (isPrivateHost(parsed.hostname) && settings.allowLocalNetworkRequests !== true) {
+      return { ok: false, error: 'Özel/yerel ağ adresleri engellendi (SSRF koruması)' }
     }
     const method = String(options.method || 'GET').toUpperCase()
     const allowedMethods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
