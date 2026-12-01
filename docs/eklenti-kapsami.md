@@ -17,9 +17,12 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 | Aç/kapat/kaldır | Yükleme durumu olaylarla izlenir; devre dışı eklentiler `disabledExtensions` içinde saklanır | `setEnabled()`, `disable()`, `remove()` |
 | Yeniden yükleme ve geri kurma | Uygulama açılırken etkin kayıtlar yeniden yüklenir; hatalar eklenti satırında gösterilir | `restore()`, `list()` |
 | Gizli pencere ayrımı | Eklentiler yalnızca `persist:nexora` oturumunda çalışır; gizli pencerelerde yüklenmez | `ExtensionManager` kurucusu |
-| Güncelleme denetimi | Kullanıcı menüden istediğinde çalışır; arka planda yok | `checkExtensionUpdates()`, `internal:extensions:check-updates` |
+| Güncelleme denetimi | Kullanıcı menüden istediğinde çalışır; `extensionAutoUpdate` açıksa uygulama açıldıktan 60 sn sonra ve 12 saatte bir sessiz denetim yapılır | `checkExtensionUpdates()`, `autoUpdateExtensions()` |
 | Güncelleme bildirimi | JSON `{addon:{version,url}}` veya Chrome `gupdate` XML’i (`updatecheck@codebase`) ayrıştırılır | `parseUpdateManifest()` |
-| Güncelleme kurulumu | Bildirimdeki CRX ikinci istekle indirilir, aynı izin onayından geçer, eski kayıt kaldırılır | `installUpdate()` |
+| Güncelleme kurulumu | Bildirimdeki CRX ikinci istekle indirilir; izin değişmeyen güncellemeler sessiz kurulur, izin değişenler onay bekler | `installUpdate()`, `autoUpdateExtensions()` |
+| Uzak mağaza kataloğu | `extensionCatalogUrl` ile HTTPS katalog çekilir, önbelleğe alınır, çevrimdışı geri dönüş yapılır | `refreshCatalog()`, `catalog()` |
+| Native messaging | Kullanıcı onaylı host manifest kaydı, HKCU kayıt defteri entegrasyonu ve stdio host çalıştırma | `NativeMessagingManager` |
+| Sekme/pencere köprüsü | Eklenti/pop-up tarafından açılan normal web sekmeleri ve pencereleri Nexora modeline bağlanır | `web-contents-created`, `browser-window-created` |
 
 ## Güvenlik sınırları
 
@@ -35,23 +38,24 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 
 | Kapsam dışı | Neden |
 | --- | --- |
-| Tam `chrome.*` API eşdeğerliği | Blink uyumluluğu vardır; her Chrome API’sini birebir sunmak ürün hedefi değildir. |
+| Tam `chrome.*` API eşdeğerliği | Blink uyumluluğu vardır; her Chrome API’sini birebir sunmak ürün hedefi değildir. Sekme/pencere köprüsü temel akışları Nexora modeline bağlar. |
 | MV3 service worker yaşam döngüsü eşdeğerliği | MV3 manifest kabul edilir; uzun süreli worker, alarm ve olay yeniden başlatma davranışı Chrome ile birebir garanti edilmez. |
-| Chrome Web Store girişi, satın alma, uzantı senkronizasyonu | Hesap zorunluluğu yoktur; katalog paket içindedir. |
-| Sessiz/otomatik eklenti güncellemesi | Ağ isteği varsayılan olarak yapılmaz; güncelleme denetimi kullanıcı tetikler. |
-| `nativeMessaging`, yerel ikili yardımcı çalıştırma | Güvenlik modeli yalnızca tarayıcı içi eklentiyi kapsar. |
-| `.exe` veya yürütülebilir eklenti kurulumu | Kabul edilen biçimler yalnızca klasör, CRX2/CRX3 ve ZIP’tir. |
+| Chrome Web Store girişi, satın alma, uzantı senkronizasyonu | Hesap zorunluluğu yoktur; uzak HTTPS katalog ve paket içi katalog desteklenir, tam mağaza API’si desteklenmez. |
+| Sessiz/otomatik eklenti güncellemesi | `extensionAutoUpdate` açıksa HTTPS güncellemeleri denetlenir; izin değişmeyenler sessiz kurulur, izin değişenler onay bekler. |
+| `nativeMessaging`, yerel ikili yardımcı çalıştırma | Kullanıcı onaylı host manifest ve kayıt defteri entegrasyonu ile desteklenir; varsayılan kapalıdır. |
+| `.exe` veya yürütülebilir eklenti kurulumu | Kabul edilen biçimler yalnızca klasör, CRX2/CRX3 ve ZIP’tir; yürütülebilir eklenti kurulumu güvenlik nedeniyle desteklenmez. |
 | Eklenti izinlerini sessizce onaylama | Onay yoksa kurulum iptal edilir ve geçici dizin silinir. |
 | Eklenti kayıtlarını buluta gönderme | Senkron gizli alan dışlaması `npm run test:sync` ile denetlenir. |
 
 ## Karar
 
-**Bu sürümde kapsam genişletilmiyor.** Yukarıdaki kapsam dışı liste geçici
-eksiklik değil, ürün kararıdır: Nexora’nın farkı Chrome ile API birebir
-eşdeğerlik değil; yerel katalog, hesapsız kullanım, kullanıcı tetiklemeli ağ
-isteği ve yürütülebilir dosya çalıştırmayan güvenlik modelidir. Bu nedenle
-`chrome.*` tam parity, MV3 service worker yaşam döngüsü, WebStore entegrasyonu,
-sessiz eklenti güncellemesi ve `nativeMessaging` açılmıyor.
+**Güncel durum:** Faz 1–5 uygulandı: sessiz ve güvenli eklenti güncellemesi,
+uzak HTTPS katalog, native messaging ve temel sekme/pencere köprüsü eklendi.
+Yukarıdaki kapsam dışı maddelerden yalnızca “yürütülebilir eklenti kurulumu”
+ve “tam `chrome.*`/WebStore/MV3 yaşam döngüsü eşdeğerliği” bilinçli olarak
+desteklenmez. Nexora’nın farkı Chrome ile API birebir eşdeğerlik değil; yerel
+katalog, hesapsız kullanım, kullanıcı onayı ve yürütülebilir dosya
+çalıştırmayan güvenlik modelidir.
 
 Yeniden değerlendirme eşiği: somut bir kullanıcı iş akışı, bu yeteneğin
 olmadan tamamlanamadığını gösterdiğinde; ağ/izin/senkronizasyon etkisi ayrı
@@ -63,7 +67,7 @@ eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe de
 - `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı ve `extensions.js` kaynak sözleşmesi (6 kontrol).
 - `npm run test:security` — yürütülebilir uzantı engelleme, indirme/dosya yolları, güncelleme feed doğrulaması (10 kontrol).
 - `npm run test:sync` — gizli alanların senkron paketine girmemesi (9 kontrol).
-- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 191/191.
+- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 197/197.
 - `npm run test:privacy` — temiz profilde 14 saniyede dış ağ isteği **0**; güncelleme denetimi tetiklenmediği sürece eklenti ağı da sessizdir.
 
 Bu kapsam, [konumlandırma](konumlandirma.md) belgesindeki “tam Chrome eklenti API parity — hayır” maddesinin uygulama karşılığıdır.
