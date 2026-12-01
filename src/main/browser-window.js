@@ -665,6 +665,9 @@ class NexoraWindow {
     const wc = view.webContents
     if (this.ctx && this.ctx.knownWebContents) this.ctx.knownWebContents.add(wc)
     if (this.ctx.devtools) this.ctx.devtools.attach(wc)
+    wc.on('destroyed', () => {
+      try { this.handleWebContentsDestroyed(wc) } catch { /* yoksay */ }
+    })
     const tab = {
       id,
       view,
@@ -819,6 +822,32 @@ class NexoraWindow {
       const next = this.tabs.get(ids[idx + 1]) || this.tabs.get(ids[idx - 1])
       if (next) this.selectTab(next.id)
       else this.createTab()
+    }
+    this.updateLayout()
+    this.pushState()
+  }
+
+  /* Faz 3b: eklenti veya Chromium tarafından kapatılan bir sekmenin
+     Nexora tab kaydını temizler; böylece chrome.tabs.remove sonrası
+     sekme çubuğu güncel kalır. */
+  handleWebContentsDestroyed(wc) {
+    if (this.destroyed || this.closing || !wc) return
+    let id = null
+    for (const [tabId, tab] of this.tabs) {
+      if (tab && tab.wc === wc) { id = tabId; break }
+    }
+    if (id === null) return
+    const tab = this.tabs.get(id)
+    if (this.splitId === id) this.splitId = null
+    const ids = [...this.tabs.keys()]
+    const idx = ids.indexOf(id)
+    this.tabs.delete(id)
+    this.pruneGroups()
+    try { this.detachTabView(tab) } catch { /* yoksay */ }
+    if (this.activeId === id) {
+      const next = this.tabs.get(ids[idx + 1]) || this.tabs.get(ids[idx - 1])
+      if (next) this.selectTab(next.id)
+      else if (!this.closing) this.createTab()
     }
     this.updateLayout()
     this.pushState()
