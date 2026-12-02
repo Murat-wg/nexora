@@ -13,6 +13,7 @@ const SECURITY_ITEMS = [
   { key: 'siteIsolation', label: 'Site izolasyonu', desc: 'Farklı siteler ayrı süreçlerde çalışır.', expected: true },
   { key: 'safeBrowsing', label: 'Safe Browsing', desc: 'Zararlı ve kimlik avı alan adları yerel listeyle engellenir.', expected: true },
   { key: 'httpsUpgrade', label: 'HTTPS önceliği', desc: 'HTTP gezinmesi önce HTTPS ile denenir.', expected: true },
+  { key: 'crashes', label: 'Çökme kurtarma', desc: 'Çöken sekme çökmebandına yönlendirilir ve yeniden yüklenebilir.', expected: true },
   { key: 'webgpu', label: 'WebGPU', desc: 'GPU erişimi kapalıyken saldırı yüzeyi azalır.', expected: false },
   { key: 'serviceWorkers', label: 'Service worker', desc: 'Arka plan servisleri kapalıyken izleme azalır.', expected: false },
   { key: 'hardwareAcceleration', label: 'Donanım hızlandırma', desc: 'Etkin durumdayken çizim performansı artar.', expected: true }
@@ -45,8 +46,8 @@ function stateBadge(value, expected) {
 
 function renderSecurity() {
   $('#securityGrid').innerHTML = SECURITY_ITEMS.map((item) => {
-    const count = item.key === 'safeBrowsing' ? Number(security.safeBrowsingDomains) || 0 : 0
-    const desc = count ? `${item.desc} (${count} alan adı)` : item.desc
+    const count = item.key === 'safeBrowsing' ? Number(security.safeBrowsingDomains) || 0 : item.key === 'crashes' ? Number(security.crashedTabs) || 0 : 0
+    const desc = count ? `${item.desc} (${count})` : item.desc
     return `
     <div class="security-item">
       <div class="security-info">
@@ -98,16 +99,23 @@ function renderTabs() {
       const favicon = faviconFor(tab.url)
       const icon = favicon ? `<img src="${esc(favicon)}" alt="" />` : ICONS.globe
       const incognito = tab.incognito ? ' <span class="badge-state">Gizli</span>' : ''
+      const crashed = !!tab.crashed
+      const subtitle = crashed
+        ? `${esc(tab.title || 'Sekme')}${incognito}`
+        : `${esc(tab.title || 'Adsız sekme')}${incognito}`
+      const meta = crashed
+        ? `Çöktü${tab.crashCount ? ` (${tab.crashCount} kez)` : ''} • PID ${esc(pidText(tab.pid))}`
+        : `PID ${esc(pidText(tab.pid))}`
       return `
-        <div class="row tab-row">
+        <div class="row tab-row${crashed ? ' crashed' : ''}">
           <div class="row-icon">${icon}</div>
           <div class="row-main">
-            <div class="row-title">${esc(tab.title || 'Adsız sekme')}${incognito}</div>
+            <div class="row-title">${esc(subtitle)}${crashed ? ' <span class="badge-state fail">Çöktü</span>' : ''}</div>
             <div class="row-sub" title="${esc(tab.url || '')}">${esc(prettyURL(tab.url))}</div>
           </div>
-          <div class="row-meta">PID ${esc(pidText(tab.pid))}</div>
+          <div class="row-meta">${esc(meta)}</div>
           <div class="row-actions">
-            <button class="btn mini" type="button" data-action="reload" data-id="${esc(tab.id)}" title="Sekme sürecini yeniden başlat">${ICONS.clock} Yeniden başlat</button>
+            <button class="btn mini" type="button" data-action="reload" data-id="${esc(tab.id)}" title="${crashed ? 'Sekmenin işlem sürecini yeniden başlat' : 'Sekme sürecini yeniden başlat'}">${crashed ? 'Yeniden yükle' : 'Yeniden başlat'}</button>
           </div>
         </div>
       `

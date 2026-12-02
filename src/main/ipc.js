@@ -1627,10 +1627,14 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:processes:reload', (event, id) => {
     requireInternal(event)
     const win = winFor(event)
-    const tab = win && win.tabs.get(Number(id))
+    const tab = win && win.tabs ? win.tabs.get(Number(id)) : null
     if (!tab || !tab.wc || tab.wc.isDestroyed()) return false
-    try { tab.wc.reload() } catch { return false }
-    return true
+    try {
+      if (typeof win.restartTab === 'function') return !!win.restartTab(tab)
+      return !!win.reload(tab)
+    } catch {
+      return false
+    }
   })
 }
 

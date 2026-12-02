@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Sayfa çöktü</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div class="error-wrap">
+      <div class="error-icon" id="icon"></div>
+      <h1 id="title">Sayfa çöktü</h1>
+      <p id="detail">
+        Bu sekmenin işlem süreci beklenmedik şekilde sona erdi. Diğer sekmeler
+        etkilenmez; sayfayı yeniden yükleyebilirsiniz.
+      </p>
+      <div class="error-url" id="url"></div>
+      <div class="notice warn" id="notice" hidden></div>
+      <div class="error-actions">
+        <button class="btn primary" id="retry">Yeniden yükle</button>
+        <button class="btn" id="home">Ana sayfaya dön</button>
+        <button class="btn ghost" id="back">Geri</button>
+      </div>
+      <div class="error-code" id="code"></div>
+    </div>
+    <script src="shared/pages.js"></script>
+    <script src="crashed.js"></script>
+  </body>
+</html>

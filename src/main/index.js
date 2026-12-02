@@ -484,6 +484,7 @@ function bootstrap() {
 
   app.on('render-process-gone', (_event, wc, details) => {
     if (!telemetry) return
+    if (!details || details.reason === 'clean-exit') return
     let url = ''
     try { if (wc && !wc.isDestroyed()) url = wc.getURL() } catch { /* yoksay */ }
     telemetry.crash('renderer', {

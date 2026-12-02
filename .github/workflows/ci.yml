@@ -62,6 +62,9 @@ jobs:
       - name: İndirme yöneticisi sözleşme denetimi
         run: npm run test:downloads
 
+      - name: Süreç izolasyonu ve çökme kurtarma denetimi
+        run: node scripts/test-process-isolation.js
+
       - name: JS sözdizimi denetimi
         run: |
           node <<'NODE'

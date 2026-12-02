@@ -290,6 +290,7 @@ function createTabEl(tab) {
     <span class="spinner"></span>
     <img class="favicon" alt="" draggable="false" />
     <span class="favicon-fallback">${GLOBE}</span>
+    <span class="crash-badge" title="Sekme çöktü">!</span>
     <span class="pin-badge" title="Sabitlenmiş sekme"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M5.4 2.2 8 4.8l2.6-2.6 1 1L10.2 6l2.6 2.6-1 1L10 8.6V13H9v-4.4L7.4 10l-1-1L9.2 6 6.4 3.2z" fill="currentColor"/></svg></span>
     <span class="split-badge" title="Bölünmüş ekran paneli"><svg viewBox="0 0 16 16" width="11" height="11"><rect x="2" y="2.5" width="12" height="11" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 2.5v11" stroke="currentColor" stroke-width="1.2"/></svg></span>
     <span class="title"></span>
@@ -355,11 +356,12 @@ function createTabEl(tab) {
 function updateTabEl(el, tab) {
   const selected = tab.id === state.activeId
   el.classList.toggle('active', selected)
+  el.classList.toggle('crashed', !!tab.crashed)
   el.setAttribute('aria-selected', selected ? 'true' : 'false')
   el.classList.toggle('loading', !!tab.loading)
   el.classList.toggle('audible', !!tab.audible && !tab.muted)
   el.classList.toggle('split', !!tab.split)
-  el.title = (tab.title || tab.url || '') + (tab.pinned ? ' — Sabitlenmiş sekme' : '') + (tab.split ? ' — Bölünmüş ekran paneli' : '')
+  el.title = (tab.title || tab.url || '') + (tab.pinned ? ' — Sabitlenmiş sekme' : '') + (tab.split ? ' — Bölünmüş ekran paneli' : '') + (tab.crashed ? ' — Sekme çöktü' : '')
 
   const group = tab.groupId ? groupById(tab.groupId) : null
   el.classList.toggle('pinned', !!tab.pinned)

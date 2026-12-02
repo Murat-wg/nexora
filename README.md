@@ -193,6 +193,11 @@ Doğrudan çalıştırma:
   çalıştırılamaz.
 - Uzak eklenti kataloğu yalnızca HTTPS üzerinden alınır; 5 MB boyut sınırı ve
   güvensiz adres kontrolü uygulanır.
+- Site izolasyonu varsayılan olarak açık (`site-per-process` Chromium anahtarı);
+  yeni kurulumlarda farklı site içerikleri ayrı renderer süreçlerinde çalışır
+- Çökmüş bir sekme `nexora://crashed` sayfasına yönlendirilir; “Yeniden yükle”
+  gerçek adresine döner, `Ctrl+R` ve bağlam menüsü **Yenile** aynı kurtarma yolunu
+  kullanır; çökme bilgisi `telemetry.crash` günlüğüne yazılır
 
 ### Güvenli gezinme (Safe Browsing + HTTPS önceliği)
 - `safeBrowsing` varsayılan açıktır; yerleşik `src/store/safe-browsing.json`
@@ -210,6 +215,21 @@ Doğrudan çalıştırma:
   ağ adresleri, tek etiketli host’lar, 80 dışı portlar ve `.onion` hariçtir
 - Ayarlar → **Güvenli gezinme**; durum `nexora://processes` güvenlik kartında
   ve `npm run test:safe-browsing` denetiminde görünür
+
+### Çökme kurtarma ve süreç izolasyonu
+- Site izolasyonu (`site-per-process`) varsayılan açık; sandbox/context isolation
+  aynı renderer içinde korunur
+- Renderer çökmesi (`render-process-gone`) sekme bazında tespit edilir; `clean-exit`
+  normal kapanışı yalnızca kaydeder
+- Çöken sekme `nexora://crashed` çökmebandına yönlendirilir; adres çubuğundaki
+  gerçek URL korunur, “Yeniden yükle” ile güvenli biçimde geri açılır
+- `internal:processes:reload` çökmüş sekme için yeniden başlatır; sekme listesi ve
+  güvenlik kartı çökmü sayısını, süreç izolasyon özetini ve site izolasyonu durumunu
+  gösterir
+- Otomatik yeniden yükleme yoktur; kullanıcı kararıyla kurtarma sayfasından ya da
+  klavye ile geri yükleme yapılır
+- `npm run test:isolation`: site izolasyonu varsayılanı, sandbox sözleşmesi, çökmeband
+  akışı, yeniden yükleme ve telemetri kaydı denetimi
 
 ### Reklam engelleyici
 - `nexora://adblock`, araç çubuğundaki kalkan düğmesi veya `Ctrl+Alt+A`
@@ -280,6 +300,7 @@ Doğrudan çalıştırma:
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
+- `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
 - `npm run test:update`: `dist/` → `feed:prepare` → yerel PUT yayın → paketli uygulamada `latest.yml`, yeni sürüm, indirme ve placeholder reddini tek koşuda doğrular; rapor `artifacts/update/update-pipeline.json`
 - `npm run test:visual`: içe aktarma raporunu paketli uygulamada CDP ile doğrular; ekran görüntüsü `artifacts/visual/import-skipped.png`, rapor `artifacts/visual/import-skipped.json`
@@ -366,6 +387,7 @@ nexora/
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
 │  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
 │  ├─ test-safe-browsing.js   Güvenli gezinme/HTTPS önceliği denetimi (test:safe-browsing)
+│  ├─ test-process-isolation.js Süreç izolasyonu ve çökme kurtarma denetimi (test:isolation)
 │  ├─ test-session-import.js   Oturum içe aktarma denetimi (test:session)
 │  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)
 │  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)

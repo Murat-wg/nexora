@@ -369,6 +369,9 @@ class NexoraWindow {
     this.httpsFallbacks = new Set()
     this.httpsFallbackNotified = new Set()
     this.safeBrowsingBypass = new Set()
+    /* Çökme kurtarma: son çökmeler süreç sayfasında ve tanılamada görünür. */
+    this.crashTotal = 0
+    this.lastCrash = null
 
     const partition = ctx.profile && ctx.profile.partition ? ctx.profile.partition : 'persist:nexora'
     this.session = this.incognito
@@ -744,6 +747,9 @@ class NexoraWindow {
     tab.pendingHttps = pendingHttps
     tab.url = finalTarget
     tab.crashed = false
+    tab.crashReason = ''
+    tab.crashExitCode = 0
+    tab.crashPage = null
     tab.favicon = null
     tab.title = titleFromURL(finalTarget)
     tab.wc.loadURL(finalTarget).catch((err) => {
@@ -763,6 +769,12 @@ class NexoraWindow {
     }
   }
 
+  /* Çökme sayfası sekmenin gerçek adresini ezmez; adres çubuğu ve yeniden
+     yükleme davranışı kullanıcının açtığı sayfada kalır. */
+  isCrashPage(url) {
+    return /^nexora:\/\/crashed(?:\/|$|\?)/i.test(String(url || ''))
+  }
+
   showBlocked(tab, target, check) {
     if (!tab || !tab.wc || tab.wc.isDestroyed()) return
     const host = (check && check.host) || hostOf(target) || ''
@@ -776,6 +788,8 @@ class NexoraWindow {
     tab.title = 'Site engellendi'
     tab.loading = false
     tab.crashed = false
+    tab.crashReason = ''
+    tab.crashPage = null
     tab.pendingHttps = null
     tab.wc.loadURL(page).catch(() => {})
     this.pushState()
@@ -1083,6 +1097,17 @@ class NexoraWindow {
 
     wc.on('did-start-navigation', (_e, url, isInPlace, isMainFrame) => {
       if (!isMainFrame) return
+      if (this.isCrashPage(url)) {
+        tab.loading = true
+        push()
+        return
+      }
+      if (tab.crashed) {
+        tab.crashed = false
+        tab.crashReason = ''
+        tab.crashExitCode = 0
+        tab.crashPage = null
+      }
       tab.url = url
       tab.findCssKey = null
       tab.readerCssKey = null
@@ -1094,6 +1119,11 @@ class NexoraWindow {
     })
 
     wc.on('did-navigate', (_e, url) => {
+      if (this.isCrashPage(url)) {
+        tab.loading = false
+        push()
+        return
+      }
       tab.url = url
       tab.loading = wc.isLoading()
       /* HTTPS yüklemesi başarıyla tamamlandıysa geri dönüş kaydı gerekmez. */
@@ -1104,6 +1134,7 @@ class NexoraWindow {
 
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return
+      if (this.isCrashPage(url)) return
       tab.url = url
       push()
     })
@@ -1114,6 +1145,13 @@ class NexoraWindow {
     })
 
     wc.on('did-finish-load', async () => {
+      if (this.isCrashPage(tab.wc.getURL())) {
+        tab.loading = false
+        tab.crashed = true
+        tab.title = 'Sayfa çöktü'
+        push()
+        return
+      }
       const settings = this.store.get('settings')
       if (this.ctx.adblock && /^https?:/i.test(tab.url)) {
         const css = this.ctx.adblock.cssFor(tab.url)
@@ -1155,7 +1193,7 @@ class NexoraWindow {
 
     wc.on('did-fail-load', (_e, code, desc, validatedURL, isMainFrame) => {
       if (!isMainFrame || code === -3) return
-      if (!validatedURL || /^nexora:\/\/(error|newtab|blocked)/i.test(validatedURL)) return
+      if (!validatedURL || /^nexora:\/\/(error|newtab|blocked|crashed)/i.test(validatedURL)) return
       /* HTTPS'e yükseltilen adres sertifika/bağlantı hatası verdiyse aynı
          adresi bir kez HTTP üzerinden dene. */
       if (this.tryHttpsFallback(tab, code, validatedURL)) return
@@ -1174,13 +1212,52 @@ class NexoraWindow {
     })
 
     wc.on('render-process-gone', (_e, details) => {
+      if (!details || details.reason === 'clean-exit') return
+      if (this.destroyed || this.closing || this.tabs.get(tab.id) !== tab) return
+      const reason = details.reason || 'crashed'
+      const exitCode = Number(details.exitCode) || 0
       tab.crashed = true
+      tab.crashReason = reason
+      tab.crashExitCode = exitCode
+      tab.crashCount = Number(tab.crashCount || 0) + 1
       tab.title = 'Sayfa çöktü'
       tab.loading = false
-      push()
-      if (details.reason !== 'clean-exit') {
-        this.toast('Sayfa çöktü — yeniden yüklemek için Ctrl+R')
+      this.crashTotal += 1
+      this.lastCrash = {
+        tabId: tab.id,
+        reason,
+        exitCode,
+        url: tab.url,
+        at: Date.now()
       }
+      push()
+      if (this.ctx.devtools) {
+        try {
+          this.ctx.devtools.add({
+            level: 'error',
+            message: `Sekme renderer'ı çöktü: ${reason} (çıkış ${exitCode})`,
+            url: tab.url,
+            line: 0
+          })
+        } catch {
+          /* yoksay */
+        }
+      }
+      this.toast(reason === 'oom'
+        ? 'Sayfa bellek yetersizliğinden çöktü — yeniden yüklemek için Ctrl+R'
+        : 'Sayfa çöktü — yeniden yüklemek için Ctrl+R')
+      /* Çöken renderer'ın yerine yeni bir süreç başlatılır. Sekmenin gerçek
+         adresi tab.url'de korunur; çökme sayfası yalnızca görünümü doldurur. */
+      const page =
+        'nexora://crashed/?url=' + encodeURIComponent(tab.url || '') +
+        '&reason=' + encodeURIComponent(reason) +
+        '&code=' + encodeURIComponent(String(exitCode))
+      tab.crashPage = page
+      setTimeout(() => {
+        if (this.destroyed || this.closing || this.tabs.get(tab.id) !== tab) return
+        if (!wc || wc.isDestroyed()) return
+        wc.loadURL(page).catch(() => {})
+      }, 80)
     })
 
     wc.on('media-started-playing', () => {
@@ -1271,8 +1348,31 @@ class NexoraWindow {
   reload(ignoreCache = false) {
     const tab = this.activeTab
     if (!tab) return
+    if (tab.crashed) return this.restartTab(tab)
     if (ignoreCache) tab.wc.reloadIgnoringCache()
     else tab.wc.reload()
+  }
+
+  /* Çökmüş bir sekmenin süreci yeniden başlatır; normal sekmeler yeniden
+     yüklemeyle (render süreç yeniden kullanılırsa) veya doğrudan yüklenmeyle
+     yeniden açılır. */
+  restartTab(tab) {
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return false
+    if (!tab.url) return false
+    if (this.isCrashPage(tab.url)) return false
+    const wasCrashed = !!tab.crashed
+    tab.crashed = false
+    tab.crashReason = ''
+    tab.crashExitCode = 0
+    tab.crashPage = null
+    if (tab.crashCount) tab.crashCount = 0
+    if (wasCrashed) {
+      /* Çökme sayfasından gerçek sayfaya dönüş */
+      this.loadURL(tab, tab.url)
+      return true
+    }
+    tab.wc.reload()
+    return true
   }
 
   stop() {
@@ -2435,7 +2535,7 @@ class NexoraWindow {
     if (tab.groupId) groupSubmenu.push({ label: 'Gruptan çıkar', click: () => this.assignTabGroup(id, null) })
 
     const template = [
-      { label: 'Sekmeyi yenile', click: () => tab.wc.reload() },
+      { label: 'Sekmeyi yenile', click: () => this.restartTab(tab) },
       { label: 'Sekmeyi çoğalt', click: () => this.duplicateTab(id) },
       {
         label: this.splitId === id ? 'Bölünmüş ekranı kapat' : 'Bölünmüş ekranda aç',
@@ -2547,7 +2647,7 @@ class NexoraWindow {
     template.push(
       { label: 'Geri', enabled: navState(tab.wc).back, click: () => this.goBack() },
       { label: 'İleri', enabled: navState(tab.wc).forward, click: () => this.goForward() },
-      { label: 'Yenile', click: () => tab.wc.reload() },
+      { label: 'Yenile', click: () => this.restartTab(tab) },
       sep(),
       { label: 'Sayfayı farklı kaydet', click: () => this.savePage() },
       { label: 'Yazdır', click: () => this.print() },
@@ -2665,7 +2765,9 @@ class NexoraWindow {
         loading: tab.loading,
         audible,
         muted: tab.muted,
-        crashed: tab.crashed,
+        crashed: !!tab.crashed,
+        crashReason: typeof tab.crashReason === 'string' ? tab.crashReason : '',
+        crashCount: Number(tab.crashCount || 0),
         active: tab.id === this.activeId,
         groupId: tab.groupId || null,
         pinned: !!tab.pinned,

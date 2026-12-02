@@ -33,6 +33,7 @@
     "test:http-safety": "node scripts/test-http-safety.js",
     "test:native-messaging": "node scripts/test-native-messaging.js",
     "test:downloads": "node scripts/test-download-manager.js",
+    "test:isolation": "node scripts/test-process-isolation.js",
     "test:tab-memory": "node scripts/test-tab-memory.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
@@ -53,7 +54,8 @@
     "electron-builder": "^26.18.0"
   },
   "overrides": {
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.9",
+    "tar": "^8.0.1"
   },
   "build": {
     "appId": "com.nexora.browser",

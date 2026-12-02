@@ -391,6 +391,37 @@ body.private .brand svg rect {
   display: block;
 }
 
+.tab.crashed .favicon,
+.tab.crashed .favicon-fallback {
+  display: none;
+}
+
+.tab.crashed .spinner {
+  display: none;
+}
+
+.tab.crashed .title {
+  color: var(--danger, #ff6b6b);
+}
+
+.tab.crashed .crash-badge {
+  display: flex;
+}
+
+.tab .crash-badge {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--danger, #ff6b6b);
+  font-size: 10px;
+  line-height: 1;
+}
+
 .tab .close {
   display: flex;
   align-items: center;

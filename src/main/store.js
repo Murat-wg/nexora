@@ -98,7 +98,7 @@ const DEFAULT_SETTINGS = {
   translationModel: 'gpt-4o-mini',
   translationKey: '',
   webgpu: true,
-  siteIsolation: false,
+  siteIsolation: true,
   hardwareAcceleration: true,
   webSecurity: true,
   /* Dosya ilişkilendirmeleri ve tanılama varsayılan olarak kapalıdır. */

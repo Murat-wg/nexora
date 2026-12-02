@@ -186,6 +186,28 @@ function evaluate(ws, expression, attempts = 6) {
   })
 }
 
+function sendCommand(ws, method, params = {}) {
+  const live = resolveWs(ws)
+  const id = seq++
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      live.removeEventListener('message', onMessage)
+      reject(new Error(`CDP komut zaman aşımı (${stepLabel}) | ${method}`))
+    }, 15000)
+    const onMessage = (event) => {
+      let msg
+      try { msg = JSON.parse(event.data) } catch { return }
+      if (!msg || msg.id !== id) return
+      clearTimeout(timer)
+      live.removeEventListener('message', onMessage)
+      if (msg.error) reject(new Error(JSON.stringify(msg.error)))
+      else resolve(msg.result)
+    }
+    live.addEventListener('message', onMessage)
+    live.send(JSON.stringify({ id, method, params }))
+  })
+}
+
 async function waitForTarget(match, timeout = 12000) {
   const until = Date.now() + timeout
   while (Date.now() < until) {
@@ -425,7 +447,7 @@ function startFixtureServer(zip) {
     res.end('<!doctype html><html lang="tr"><meta charset="utf-8"><title>CDP Fixture</title><body>CDP fixture</body></html>')
   })
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }))
+    server.listen(0, '0.0.0.0', () => resolve({ server, port: server.address().port }))
   })
 }
 
@@ -665,6 +687,7 @@ async function main() {
     const started = await startFixtureServer(zip)
     fixtureServer = started.server
     const fixtureOrigin = `http://127.0.0.1:${started.port}`
+    const fixturePort = started.port
     const settingsWs = await openInternal('settings', 'openSettings')
     const original = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.settings.get()))()`))
 
@@ -797,6 +820,63 @@ async function main() {
         /malware\.testing\.google\.test/.test(sbUi.url) &&
         sbUi.proceed === 'function'),
       JSON.stringify({ enabled: sbStatus.enabled, domains: sbStatus.domains, title: sbUi.title, url: sbUi.url, proceed: sbUi.proceed }).slice(0, 300))
+
+    /* Süreç izolasyonu ve renderer çökme kurtarma akışı: iki loopback site'si
+       farklı renderer süreçlerinde çalışır; çöken sekme çökmebandına yönlendirilir,
+       tekrar yükleme ile güvenli biçimde geri açılır. */
+    const crashTabA = `${fixtureOrigin}/crash-a`
+    const crashTabB = `http://127.0.0.2:${fixturePort}/crash-b`
+    await evaluate(await chrome(), `window.nexora.createTab({ url: ${JSON.stringify(crashTabA)} })`)
+    await evaluate(await chrome(), `window.nexora.createTab({ url: ${JSON.stringify(crashTabB)} })`)
+    const crashTargetA = await waitForTarget((t) => t.type === 'page' && t.url === crashTabA)
+    const wsCrashA = await connect(crashTargetA.webSocketDebuggerUrl)
+    const crashTargetB = await waitForTarget((t) => t.type === 'page' && t.url === crashTabB)
+    const wsCrashB = await connect(crashTargetB.webSocketDebuggerUrl)
+    await sleep(900)
+    const crashProcs = JSON.parse(await evaluate(processesWs, `(async () => JSON.stringify(await nexora.processes.list()))()`))
+    const crashProcTabs = Array.isArray(crashProcs && crashProcs.tabs) ? crashProcs.tabs : []
+    const crashIsolated = new Set(
+      crashProcTabs
+        .filter((t) => /^https?:\/\//i.test(String(t.url || '')))
+        .map((t) => Number(t.pid))
+        .filter((pid) => pid > 0)
+    ).size
+    check('sekmeler farklı site ve süreçte izole çalışıyor', () => crashIsolated > 1, JSON.stringify({ isolated: crashIsolated, tabs: crashProcTabs.length }))
+
+    await sendCommand(wsCrashA, 'Page.crash').catch(() => {})
+    const crashBlockedTarget = await waitForTarget((t) => t.type === 'page' && /^nexora:\/\/crashed\//i.test(t.url))
+    const wsCrashPage = await connect(crashBlockedTarget.webSocketDebuggerUrl, (t) => /^nexora:\/\/crashed\//i.test(t.url))
+    await sleep(1300)
+    const crashUi = JSON.parse(await evaluate(wsCrashPage, `JSON.stringify({
+      title: (document.querySelector('#title') || {}).textContent || '',
+      url: (document.querySelector('#url') || {}).textContent || '',
+      reason: (document.querySelector('#code') || {}).textContent || '',
+      retry: !!document.querySelector('#retry'),
+      home: !!document.querySelector('#home')
+    })`))
+    check('renderer çökmesi çökmebandına yönlendiriliyor',
+      /çöktü/i.test(String(crashUi.title || '')) &&
+        /127\.0\.0\.1/.test(String(crashUi.url || '')) &&
+        /Neden|Çıkış/i.test(String(crashUi.reason || '')) &&
+        crashUi.retry === true,
+      JSON.stringify(crashUi).slice(0, 300))
+
+    const crashAfter = JSON.parse(await evaluate(processesWs, `(async () => JSON.stringify(await nexora.processes.list()))()`))
+    check('çökmüş sekme sürecin durumu listeleniyor',
+      Array.isArray(crashAfter && crashAfter.tabs) && crashAfter.tabs.some((t) => /crash-a/.test(String(t.url || '')) && !!t.crashed),
+      JSON.stringify(crashAfter && crashAfter.tabs).slice(0, 300))
+
+    const crashOther = await evaluate(wsCrashB, `document.title`)
+    check('çökmeyen sekme dışındaki sekmeler ayakta kalıyor', /CDP fixture/i.test(String(crashOther || '')), String(crashOther))
+
+    await evaluate(wsCrashPage, `document.querySelector('#retry').click()`)
+    const recoveredTarget = await waitForTarget((t) => t.type === 'page' && t.url === crashTabA)
+    const wsRecovered = await connect(recoveredTarget.webSocketDebuggerUrl, (t) => t.url === crashTabA)
+    await sleep(1600)
+    const recoveredTitle = await evaluate(wsRecovered, `document.title`)
+    check('çökmeyen sekme yeniden yükle ile geri açılıyor', /CDP fixture/i.test(String(recoveredTitle || '')), String(recoveredTitle))
+
+    await evaluate(await chrome(), `(async () => { const tabs = (window.__nexoraState && window.__nexoraState.tabs) || []; for (const tab of tabs) { try { await window.nexora.closeTab(tab.id) } catch { /* yoksay */ } } })()`)
 
     fixtureServer.close()
     fixtureServer = null
