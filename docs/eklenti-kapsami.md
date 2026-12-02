@@ -24,6 +24,7 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 | Native messaging | Kullanıcı onaylı host manifest kaydı, HKCU kayıt defteri entegrasyonu ve stdio host çalıştırma | `NativeMessagingManager` |
 | Sekme/pencere köprüsü | Eklenti/pop-up tarafından açılan normal web sekmeleri ve pencereleri Nexora modeline bağlanır | `web-contents-created`, `browser-window-created` |
 | chrome.runtime köprüsü | `chrome.runtime.getManifest/getURL/getTheme/getBackground` sorgu API’si ve Theme/MV3 background bilgisi | `ExtensionManager`, `chrome:extensions-runtime-*`, `internal:extensions:runtime-*` |
+| Web Store mağazası | Uzun süreçli HTTPS katalog (`extensionCatalogUrl`), mağazadan uzak CRX indirme, izin onayı ve güncelleme akışı | `refreshCatalog()`, `installStore()`, `installUpdate()`, `checkUpdates()` |
 
 ## Güvenlik sınırları
 
@@ -65,7 +66,7 @@ eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe de
 
 ## Doğrulama
 
-- `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı ve `extensions.js`/`preload`/`ipc` kaynak sözleşmesi (7 kontrol).
+- `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı, chrome.runtime köprü sözleşmesi ve Web Store katalog/akış kaynak denetimi (8 kontrol).
 - `npm run test:security` — yürütülebilir uzantı engelleme, indirme/dosya yolları, güncelleme feed doğrulaması (10 kontrol).
 - `npm run test:sync` — gizli alanların senkron paketine girmemesi (9 kontrol).
 - `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 210/210.

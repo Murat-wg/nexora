@@ -4,7 +4,7 @@
  *   npm run test:extensions
  */
 
-/* Eklenti güncelleme ve chrome.runtime köprü denetimi */
+/* Eklenti güncelleme, chrome.runtime köprü ve Web Store akış denetimi */
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -86,6 +86,21 @@ check('chrome.runtime getManifest/getURL/getTheme/getBackground köprüsü tamam
   assert.match(extSource, /getManifest\(id\)/)
   assert.match(extSource, /getTheme\(id\)/)
   assert.match(extSource, /getBackground\(id\)/)
+})
+
+check('Web Store uzak katalogden eklenti akışı güvenli biçimde kuruluyor', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'extensions.js'), 'utf8')
+  assert.match(source, /async\s+refreshCatalog\(\)/)
+  assert.match(source, /safeCatalogURL\(/)
+  assert.match(source, /net\.fetch\(url, \{ signal: controller\.signal \}\)/)
+  assert.match(source, /5 \* 1024 \* 1024/)
+  assert.match(source, /async\s+installStore\(id\)/)
+  assert.match(source, /safeCatalogURL\(item\.url\)/)
+  assert.match(source, /net\.fetch\(remoteUrl/)
+  assert.match(source, /installFromFile\(tempFile\)/)
+  assert.match(source, /source:\s*STORE_SOURCE/)
+  assert.match(source, /async\s+checkUpdates\(\)/)
+  assert.match(source, /item\.source === STORE_SOURCE/)
 })
 
 console.log('')

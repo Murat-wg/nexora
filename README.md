@@ -139,14 +139,18 @@ Doğrudan çalıştırma:
   `Theme` renkleri ve MV3 `service_worker` / `scripts` background bilgisi içerir
 - Eklenti desteği deneyseldir ve güvenlik uyarısı içerir; desteklenenler ve kapsam dışı API'ler [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde
 
-### Eklenti mağazası
-- `nexora://store` veya `Ctrl+Shift+E` ile yerel eklenti mağazası
+### Eklenti mağazası (Web Store entegrasyonu)
+- `nexora://store` veya `Ctrl+Shift+E` ile eklenti mağazası
+- Yerel katalog (`src/store/catalog.json`) + uzak Web Store katalog (`extensionCatalogUrl`,
+  yalnızca HTTPS, 5 MB katalog sınırı ve güvenli adres doğrulaması)
 - Katalog, kategori filtreleri, arama, ayrıntı penceresi ve izin listesi
 - Tek tıkla kurma/kaldırma/etkinleştirme; kurulu durum mağazada gösterilir
 - Pakete dahil 4 eklenti: Gece Gözü, Odak Modu, Okuma Süresi, Okuma İlerlemesi
 - Mağaza kataloğu `src/store/catalog.json`; eklenti klasörleri `src/store/extensions/`
   (paketlenirken `asarUnpack` ile açılır, böylece Blink eklentileri yüklenebilir)
-- Mağaza tamamen çevrimdışı çalışır; harici sunucu gerektirmez
+- Web Store entegrasyonu: uzak katalog → güvenli CRX indirme → izin onayı → kurulum →
+  güncelleme akışı eklenti kapsam testleriyle doğrulanıyor; `npm run test:extensions`
+  Web Store akışı kaynak denetimini içerir
 
 ### Yer imleri, geçmiş, indirmeler
 - Yer imi çubuğu ve yıldız ile tek tık ekleme/çıkarma
@@ -299,7 +303,7 @@ Doğrudan çalıştırma:
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
-- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 7 kontrolle chrome.runtime köprü sözleşmesini de doğrular
+- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 8 kontrolle chrome.runtime ve Web Store akış köprüsünü de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
