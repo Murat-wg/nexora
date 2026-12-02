@@ -745,8 +745,81 @@ async function main() {
         storeStats.categories === 1 && /fixture/.test(storeStats.source),
       JSON.stringify(storeStats))
 
+    const storeControls = JSON.parse(await evaluate(storeWs, `JSON.stringify({
+      sortOptions: document.querySelectorAll('#sortSelect option').length,
+      filters: document.querySelectorAll('#statusFilter [data-status]').length,
+      refresh: !!document.querySelector('#refreshBtn'),
+      dialog: (document.querySelector('#detail') || {}).getAttribute('role') || ''
+    })`))
+    check('Web Store sıralama ve durum filtreleri hazır',
+      storeControls.sortOptions === 4 && storeControls.filters === 3 && storeControls.refresh && storeControls.dialog === 'dialog',
+      JSON.stringify(storeControls))
+
     const installed = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.installStore('gece-gozu')))()`))
     check('Web Store mağazadan uzak eklenti kuruluyor', !!(installed && installed.ok), JSON.stringify(installed))
+
+    const afterInstall = JSON.parse(await evaluate(storeWs, `(async () => {
+      document.querySelector('#refreshBtn').click()
+      const due = Date.now() + 15000
+      while (Date.now() < due) {
+        const current = (document.querySelector('[data-stat="installed"]') || {}).textContent || ''
+        if (current.trim() === '1') break
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      return JSON.stringify({
+        installed: (document.querySelector('[data-stat="installed"]') || {}).textContent.trim(),
+        updates: (document.querySelector('[data-stat="updates"]') || {}).textContent.trim(),
+        badges: [...document.querySelectorAll('.store-card .store-badge')].map((el) => el.textContent.trim()),
+        action: (document.querySelector('.store-card [data-action]') || {}).textContent.trim()
+      })
+    })()`))
+    check('Web Store kurulum sonrası rozet ve sayaçları güncelliyor',
+      afterInstall.installed === '1' && afterInstall.updates === '1' &&
+        afterInstall.badges.includes('Kurulu') && afterInstall.badges.includes('Güncelleme') &&
+        afterInstall.action === 'Güncelle', JSON.stringify(afterInstall))
+
+    const filterResult = JSON.parse(await evaluate(storeWs, `(async () => {
+      const click = async (status) => {
+        const button = document.querySelector('[data-status="' + status + '"]')
+        button.click()
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        return { cards: document.querySelectorAll('.store-card').length, pressed: button.getAttribute('aria-pressed') }
+      }
+      const updates = await click('updates')
+      const installedOnly = await click('installed')
+      const all = await click('all')
+      const sort = document.querySelector('#sortSelect')
+      sort.value = 'name'
+      sort.dispatchEvent(new Event('change', { bubbles: true }))
+      return JSON.stringify({ updates, installed: installedOnly, all, sort: sort.value, cards: document.querySelectorAll('.store-card').length })
+    })()`))
+    check('Web Store durum filtresi ve sıralama çalışıyor',
+      filterResult.updates.cards === 1 && filterResult.updates.pressed === 'true' &&
+        filterResult.installed.cards === 1 && filterResult.all.cards === 1 &&
+        filterResult.sort === 'name' && filterResult.cards === 1,
+      JSON.stringify(filterResult))
+
+    const storeDetail = JSON.parse(await evaluate(storeWs, `(async () => {
+      const card = document.querySelector('.store-card')
+      card.focus()
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      const dialog = document.querySelector('#detail')
+      const result = {
+        open: !dialog.hidden,
+        title: (document.querySelector('#detailTitle') || {}).textContent || '',
+        flags: [...document.querySelectorAll('#detail .store-badge')].map((el) => el.textContent.trim()),
+        actions: [...document.querySelectorAll('#detail [data-detail-action]')].map((el) => el.dataset.detailAction)
+      }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      result.closed = dialog.hidden
+      return JSON.stringify(result)
+    })()`))
+    check('Web Store ayrıntı diyaloğu klavye ile açılıp kapanıyor',
+      storeDetail.open && storeDetail.title === 'Gece Gözü' && storeDetail.closed &&
+        storeDetail.flags.includes('Kurulu') && storeDetail.flags.includes('Güncelleme var') &&
+        storeDetail.actions.includes('update') && storeDetail.actions.includes('remove'),
+      JSON.stringify(storeDetail))
     const updates = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.checkUpdates()))()`))
     const updateId = updates && updates[0] ? updates[0].id : ''
     check('Web Store güncelleme denetimi kurulan sürümü buluyor', Array.isArray(updates) && updates.length === 1 && updates[0].available === '9.9.9', JSON.stringify(updates))

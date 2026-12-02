@@ -146,7 +146,11 @@ Doğrudan çalıştırma:
 - Katalog, kategori filtreleri, arama, ayrıntı penceresi ve izin listesi
 - Mağaza içi istatistik paneli: katalog/öne çıkan sayısı, ortalama puan, toplam kurulum,
   yüklü-etkin eklenti, bekleyen güncelleme ve kategori dağılımı
-- Tek tıkla kurma/kaldırma/etkinleştirme; kurulu durum mağazada gösterilir
+- Sıralama (öne çıkanlar, puan, kurulum, isim), durum filtresi (tümü/yüklü/güncelleme),
+  katalog yenileme ve yükleme iskeleti
+- Kartlarda “Kurulu / Devre dışı / Güncelleme” rozetleri; klavye ile açılan,
+  odak yönetimli ayrıntı diyaloğu
+- Tek tıkla kurma/kaldırma/etkinleştirme/güncelleme; kurulu durum mağazada gösterilir
 - Pakete dahil 4 eklenti: Gece Gözü, Odak Modu, Okuma Süresi, Okuma İlerlemesi
 - Mağaza kataloğu `src/store/catalog.json`; eklenti klasörleri `src/store/extensions/`
   (paketlenirken `asarUnpack` ile açılır, böylece Blink eklentileri yüklenebilir)
@@ -305,9 +309,9 @@ Doğrudan çalıştırma:
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
-- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 8 kontrolle chrome.runtime ve Web Store akış köprüsünü de doğrular
+- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 10 kontrolle chrome.runtime, Web Store akışı ve mağaza UI sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
-- `npm run dist:smoke:cdp` (47 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → istatistik paneli → kurulum → güncelleme → kaldırma), indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
+- `npm run dist:smoke:cdp` (51 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma), indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
 - `npm run test:update`: `dist/` → `feed:prepare` → yerel PUT yayın → paketli uygulamada `latest.yml`, yeni sürüm, indirme ve placeholder reddini tek koşuda doğrular; rapor `artifacts/update/update-pipeline.json`

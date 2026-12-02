@@ -26,17 +26,42 @@
     </section>
 
     <main class="store-wrap">
-      <div id="status" class="notice store-status" hidden></div>
+      <div id="status" class="notice store-status" role="status" aria-live="polite" hidden></div>
       <section id="storeStats" class="store-stats-panel" hidden></section>
       <div class="store-toolbar">
         <div class="chips" id="chips"></div>
-        <button class="btn" id="manageBtn">Yüklü eklentiler</button>
+        <div class="store-controls">
+          <div class="store-segment" id="statusFilter" role="group" aria-label="Kurulum durumu">
+            <button class="seg on" type="button" data-status="all" aria-pressed="true">Tümü</button>
+            <button class="seg" type="button" data-status="installed" aria-pressed="false">Yüklü</button>
+            <button class="seg" type="button" data-status="updates" aria-pressed="false">Güncelleme</button>
+          </div>
+          <label class="store-sort">
+            <span>Sırala</span>
+            <select id="sortSelect">
+              <option value="featured">Öne çıkanlar</option>
+              <option value="rating">Puana göre</option>
+              <option value="installs">Kuruluma göre</option>
+              <option value="name">İsme göre</option>
+            </select>
+          </label>
+          <button class="btn" id="refreshBtn" type="button">Yenile</button>
+          <button class="btn" id="manageBtn" type="button">Yüklü eklentiler</button>
+        </div>
+      </div>
+      <div id="loading" class="store-grid" hidden aria-hidden="true">
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
       </div>
       <div id="grid" class="store-grid"></div>
       <div id="empty" hidden></div>
     </main>
 
-    <div id="detail" class="detail-backdrop" hidden>
+    <div id="detail" class="detail-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
       <div class="detail-card" id="detailCard"></div>
     </div>
 

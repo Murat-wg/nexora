@@ -4,12 +4,16 @@ $('#top').innerHTML = topbar('Eklenti Mağazası')
 $('#searchIcon').innerHTML = ICONS.search
 
 const gridEl = $('#grid')
+const loadingEl = $('#loading')
 const chipsEl = $('#chips')
 const emptyEl = $('#empty')
 const detailEl = $('#detail')
 const detailCardEl = $('#detailCard')
 const statusEl = $('#status')
 const statsEl = $('#storeStats')
+const refreshBtn = $('#refreshBtn')
+const statusFilterEl = $('#statusFilter')
+const sortSelect = $('#sortSelect')
 
 let catalog = { items: [] }
 let installed = []
@@ -17,9 +21,19 @@ let category = 'Tümü'
 let query = ''
 let selectedId = null
 let statusTimer = null
+let loading = true
+let sortBy = 'featured'
+let statusFilter = 'all'
+let detailFocus = null
+const busyIds = new Set()
 
 function installedFor(item) {
   return installed.find((row) => row.storeId === item.id || row.id === item.installedId) || null
+}
+
+function updateAvailable(item) {
+  const row = installedFor(item)
+  return !!(row && isNewerVersion(item.version, row.version))
 }
 
 function showStatus(message, kind = '') {
@@ -177,12 +191,21 @@ function actionLabel(item) {
   const row = installedFor(item)
   if (!row) return { label: 'Kur', kind: 'primary', action: 'install' }
   if (!row.enabled) return { label: 'Etkinleştir', kind: '', action: 'enable' }
+  if (updateAvailable(item)) return { label: 'Güncelle', kind: 'primary', action: 'update' }
   return { label: 'Kaldır', kind: 'danger', action: 'remove' }
 }
 
 function cardFor(item) {
   const action = actionLabel(item)
-  return `<article class="store-card" data-id="${esc(item.id)}">
+  const row = installedFor(item)
+  const update = updateAvailable(item)
+  const busy = busyIds.has(item.id)
+  const badges = [
+    row ? '<span class="store-badge installed">Kurulu</span>' : '',
+    row && row.enabled === false ? '<span class="store-badge off">Devre dışı</span>' : '',
+    update ? '<span class="store-badge update">Güncelleme</span>' : ''
+  ].filter(Boolean).join('')
+  return `<article class="store-card" data-id="${esc(item.id)}" tabindex="0" role="button" aria-label="${esc(item.name)} ayrıntıları">
     ${item.featured ? '<span class="featured-tag">Öne çıkan</span>' : ''}
     <div class="store-card-head">
       <img src="${esc(item.icon)}" alt="" />
@@ -191,10 +214,11 @@ function cardFor(item) {
         <div class="meta">${esc(item.author)} · v${esc(item.version)}</div>
       </div>
     </div>
+    ${badges ? `<div class="store-badges">${badges}</div>` : ''}
     <p>${esc(item.description)}</p>
     <div class="store-card-foot">
       <div class="store-stats"><span class="store-stars">★</span> ${esc(item.rating)} · ${esc(item.installs)}</div>
-      <button class="btn ${action.kind}" data-action="${action.action}">${action.label}</button>
+      <button class="btn ${action.kind}" type="button" data-action="${action.action}"${busy ? ' disabled' : ''}>${busy ? 'İşleniyor…' : action.label}</button>
     </div>
   </article>`
 }
@@ -202,26 +226,63 @@ function cardFor(item) {
 function renderChips() {
   const categories = ['Tümü', ...new Set(catalog.items.map((item) => item.category).filter(Boolean))]
   chipsEl.innerHTML = categories
-    .map((name) => `<button class="chip ${name === category ? 'on' : ''}" data-category="${esc(name)}">${esc(name)}</button>`)
+    .map((name) => `<button class="chip ${name === category ? 'on' : ''}" type="button" data-category="${esc(name)}">${esc(name)}</button>`)
     .join('')
+}
+
+function sortItems(items) {
+  const byRating = (a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0)
+  const byInstalls = (a, b) => installCount(b.installs) - installCount(a.installs)
+  const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'tr')
+  if (sortBy === 'rating') return items.sort(byRating)
+  if (sortBy === 'installs') return items.sort(byInstalls)
+  if (sortBy === 'name') return items.sort(byName)
+  return items.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || byRating(a, b))
 }
 
 function filtered() {
   const q = query.trim().toLocaleLowerCase('tr-TR')
-  return catalog.items
+  let items = catalog.items
     .filter((item) => category === 'Tümü' || item.category === category)
     .filter((item) => !q || (item.name + ' ' + item.description + ' ' + item.author).toLocaleLowerCase('tr-TR').includes(q))
-    .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
+  if (statusFilter === 'installed') items = items.filter((item) => !!installedFor(item))
+  else if (statusFilter === 'updates') items = items.filter((item) => updateAvailable(item))
+  return sortItems(items)
+}
+
+function renderStatusFilter() {
+  statusFilterEl.querySelectorAll('[data-status]').forEach((button) => {
+    const active = button.dataset.status === statusFilter
+    button.classList.toggle('on', active)
+    button.setAttribute('aria-pressed', String(active))
+  })
+}
+
+function emptyCopy() {
+  if (statusFilter === 'updates') return ['Güncelleme yok', 'Tüm eklentiler güncel görünüyor.']
+  if (statusFilter === 'installed') return ['Yüklü eklenti yok', 'Mağazadan bir eklenti kurun.']
+  return ['Eklenti bulunamadı', 'Farklı bir arama veya kategori deneyin.']
 }
 
 function render() {
+  renderStatusFilter()
+  if (loading) {
+    loadingEl.hidden = false
+    gridEl.hidden = true
+    emptyEl.hidden = true
+    statsEl.hidden = true
+    return
+  }
+  loadingEl.hidden = true
+  gridEl.hidden = false
   renderStats()
   renderChips()
   const items = filtered()
   gridEl.innerHTML = items.map(cardFor).join('')
   emptyEl.hidden = items.length > 0
   if (!items.length) {
-    emptyEl.innerHTML = emptyState('search', 'Eklenti bulunamadı', 'Farklı bir arama veya kategori deneyin.')
+    const [title, text] = emptyCopy()
+    emptyEl.innerHTML = emptyState('search', title, text)
   }
   if (selectedId && !detailEl.hidden) renderDetail()
 }
@@ -229,15 +290,33 @@ function render() {
 function renderDetail() {
   const item = catalog.items.find((entry) => entry.id === selectedId)
   if (!item) return closeDetail()
-  const action = actionLabel(item)
+  const row = installedFor(item)
+  const update = updateAvailable(item)
   const perms = (item.permissions || []).map((p) => `<code>${esc(p)}</code>`).join(' · ') || '<code>Yok</code>'
+  const flags = [
+    row ? '<span class="store-badge installed">Kurulu</span>' : '',
+    row && row.enabled === false ? '<span class="store-badge off">Devre dışı</span>' : '',
+    update ? '<span class="store-badge update">Güncelleme var</span>' : ''
+  ].filter(Boolean).join('')
+  const actions = []
+  if (row && update) actions.push('<button class="btn primary" type="button" data-detail-action="update">Güncelle</button>')
+  if (row) actions.push('<button class="btn danger" type="button" data-detail-action="remove">Kaldır</button>')
+  if (row && row.enabled === false) actions.push('<button class="btn" type="button" data-detail-action="enable">Etkinleştir</button>')
+  if (!row) actions.push('<button class="btn primary" type="button" data-detail-action="install">Kur</button>')
   detailCardEl.innerHTML = `
+    <button class="detail-close" type="button" data-detail-action="close" aria-label="Kapat">×</button>
     <div class="detail-head">
       <img src="${esc(item.icon)}" alt="" />
       <div>
-        <h3>${esc(item.name)}</h3>
-        <p>${esc(item.author)} · v${esc(item.version)} · ${esc(item.category)}</p>
+        <h3 id="detailTitle">${esc(item.name)}</h3>
+        <p>${esc(item.author)} · ${esc(item.category)}</p>
       </div>
+    </div>
+    ${flags ? `<div class="detail-flags">${flags}</div>` : ''}
+    <div class="detail-stats">
+      <span><span class="store-stars">★</span> ${esc(item.rating)}</span>
+      <span>${esc(item.installs)} kurulum</span>
+      <span>v${esc(item.version)}</span>
     </div>
     <p class="long">${esc(item.longDescription || item.description)}</p>
     <div class="detail-perms">
@@ -245,54 +324,88 @@ function renderDetail() {
       ${perms}
     </div>
     <div class="detail-actions">
-      <button class="btn" data-detail-action="close">Kapat</button>
-      <button class="btn ${action.kind}" data-detail-action="${action.action}">${action.label}</button>
+      <button class="btn" type="button" data-detail-action="close">Kapat</button>
+      ${actions.join('')}
     </div>
   `
 }
 
 function openDetail(id) {
+  detailFocus = document.activeElement
   selectedId = id
   detailEl.hidden = false
   renderDetail()
+  const close = detailEl.querySelector('[data-detail-action="close"]')
+  if (close) close.focus()
 }
 
 function closeDetail() {
   selectedId = null
   detailEl.hidden = true
+  if (detailFocus && typeof detailFocus.focus === 'function') detailFocus.focus()
+  detailFocus = null
 }
 
 async function runAction(action, id) {
   const item = catalog.items.find((entry) => entry.id === id)
-  if (!item) return
+  if (!item || busyIds.has(id)) return
+  busyIds.add(id)
+  render()
   try {
+    const row = installedFor(item)
     if (action === 'install') {
       const result = await api.extensions.installStore(id)
       if (result.error) showStatus('Kurulamadı: ' + result.error, 'fail')
       else showStatus(result.already ? 'Eklenti zaten kurulu' : `${item.name} kuruldu`, 'done')
+    } else if (action === 'update' && row) {
+      const result = await api.extensions.installUpdate(row.id)
+      if (result.error) showStatus('Güncellenemedi: ' + result.error, 'fail')
+      else showStatus(`${item.name} güncellendi`, 'done')
     } else if (action === 'remove') {
       await api.extensions.removeStore(id)
       showStatus(`${item.name} kaldırıldı`)
-    } else if (action === 'enable') {
-      const row = installedFor(item)
-      if (row) await api.extensions.toggle(row.id, true)
+    } else if (action === 'enable' && row) {
+      await api.extensions.toggle(row.id, true)
       showStatus(`${item.name} etkinleştirildi`, 'done')
     }
   } catch (err) {
     showStatus('İşlem başarısız: ' + err.message, 'fail')
+  } finally {
+    busyIds.delete(id)
+    await refresh()
   }
-  await refresh()
 }
 
-async function refresh() {
-  try { await api.extensions.refreshCatalog() } catch { /* önbellek kullanılacak */ }
-  const [nextCatalog, nextInstalled] = await Promise.all([
-    api.extensions.catalog(),
-    api.extensions.list()
-  ])
-  catalog = nextCatalog
-  installed = nextInstalled
+function setRefreshBusy(busy) {
+  refreshBtn.disabled = busy
+  refreshBtn.textContent = busy ? 'Yenileniyor…' : 'Yenile'
+}
+
+async function refresh(options = {}) {
+  const manual = options.manual === true
+  let failure = null
+  if (manual) setRefreshBusy(true)
+  else if (!catalog.items.length) {
+    loading = true
+    render()
+  }
+  try {
+    try { await api.extensions.refreshCatalog() } catch { /* önbellek kullanılacak */ }
+    const [nextCatalog, nextInstalled] = await Promise.all([
+      api.extensions.catalog(),
+      api.extensions.list()
+    ])
+    catalog = nextCatalog
+    installed = nextInstalled
+  } catch (err) {
+    failure = err
+  }
+  loading = false
   render()
+  if (manual) {
+    setRefreshBusy(false)
+    showStatus(failure ? 'Katalog yenilenemedi: ' + (failure.message || failure) : 'Mağaza güncellendi.', failure ? 'fail' : 'done')
+  }
 }
 
 chipsEl.addEventListener('click', (event) => {
@@ -301,6 +414,20 @@ chipsEl.addEventListener('click', (event) => {
   category = chip.dataset.category
   render()
 })
+
+statusFilterEl.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-status]')
+  if (!button) return
+  statusFilter = button.dataset.status
+  render()
+})
+
+sortSelect.addEventListener('change', (event) => {
+  sortBy = event.target.value
+  render()
+})
+
+refreshBtn.addEventListener('click', () => refresh({ manual: true }))
 
 $('#searchInput').addEventListener('input', (event) => {
   query = event.target.value || ''
@@ -321,6 +448,14 @@ gridEl.addEventListener('click', (event) => {
   openDetail(card.dataset.id)
 })
 
+gridEl.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const card = event.target.closest('.store-card')
+  if (!card) return
+  event.preventDefault()
+  openDetail(card.dataset.id)
+})
+
 detailEl.addEventListener('click', (event) => {
   if (event.target === detailEl) return closeDetail()
   const button = event.target.closest('[data-detail-action]')
@@ -337,4 +472,8 @@ document.addEventListener('keydown', (event) => {
 api.onCatalog(() => refresh().catch(() => {}))
 api.onExtensions(() => refresh().catch(() => {}))
 
-refresh().catch((err) => showStatus('Mağaza yüklenemedi: ' + err.message, 'fail'))
+refresh().catch((err) => {
+  loading = false
+  render()
+  showStatus('Mağaza yüklenemedi: ' + err.message, 'fail')
+})

@@ -233,6 +233,94 @@
   color: #fff;
 }
 
+.store-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.store-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+}
+
+.seg {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: 12px inherit;
+  cursor: pointer;
+}
+
+.seg:hover {
+  color: var(--text);
+}
+
+.seg.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.store-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.store-sort select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: 12px inherit;
+  cursor: pointer;
+}
+
+.store-sort select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.store-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.store-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.store-badge.installed {
+  background: color-mix(in srgb, #22c55e 18%, transparent);
+  color: #22c55e;
+}
+
+.store-badge.update {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.store-badge.off {
+  background: var(--bg-soft);
+  color: var(--muted);
+}
+
 .store-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(254px, 1fr));
@@ -255,6 +343,25 @@
   transform: translateY(-2px);
   border-color: var(--border-strong);
   background: var(--card-hover);
+}
+
+.store-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skeleton-card {
+  height: 178px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(100deg, var(--card) 30%, var(--card-hover) 50%, var(--card) 70%);
+  background-size: 220% 100%;
+  animation: store-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes store-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
 }
 
 .store-card-head {
@@ -335,6 +442,7 @@
 }
 
 .detail-card {
+  position: relative;
   width: min(560px, 100%);
   max-height: 88vh;
   overflow: auto;
@@ -343,6 +451,46 @@
   border-radius: 18px;
   background: var(--card);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.detail-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font: 18px/1 inherit;
+  cursor: pointer;
+}
+
+.detail-close:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.detail-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.detail-flags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+
+.detail-stats {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .detail-head {
@@ -415,5 +563,22 @@
 
   .stats-bar {
     grid-template-columns: minmax(70px, 100px) 1fr 28px;
+  }
+
+  .store-toolbar,
+  .store-controls {
+    align-items: stretch;
+  }
+
+  .store-controls {
+    width: 100%;
+  }
+
+  .store-sort {
+    flex: 1;
+  }
+
+  .store-sort select {
+    flex: 1;
   }
 }
