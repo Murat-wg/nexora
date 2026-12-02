@@ -722,6 +722,29 @@ async function main() {
     })()`))
     check('Web Store mağaza sayfası render ediliyor', storeUi.cards >= 1 && storeUi.cardId === 'gece-gozu' && /9\.9\.9/.test(storeUi.version), JSON.stringify(storeUi))
 
+    const storeStats = JSON.parse(await evaluate(storeWs, `(async () => {
+      const text = (selector) => {
+        const el = document.querySelector(selector)
+        return el ? el.textContent.trim() : ''
+      }
+      return JSON.stringify({
+        panel: !!document.querySelector('#storeStats'),
+        catalog: text('[data-stat="catalog"]'),
+        featured: text('[data-stat="featured"]'),
+        rating: text('[data-stat="rating"]'),
+        installs: text('[data-stat="installs"]'),
+        installed: text('[data-stat="installed"]'),
+        updates: text('[data-stat="updates"]'),
+        categories: document.querySelectorAll('[data-category-bar]').length,
+        source: text('.stats-source')
+      })
+    })()`))
+    check('Web Store istatistik paneli katalog özetini gösteriyor',
+      storeStats.panel && storeStats.catalog === '1' && storeStats.featured === '1' && storeStats.rating === '4,8' &&
+        storeStats.installs === '12,4 B' && storeStats.installed === '0' && storeStats.updates === '0' &&
+        storeStats.categories === 1 && /fixture/.test(storeStats.source),
+      JSON.stringify(storeStats))
+
     const installed = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.installStore('gece-gozu')))()`))
     check('Web Store mağazadan uzak eklenti kuruluyor', !!(installed && installed.ok), JSON.stringify(installed))
     const updates = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.checkUpdates()))()`))

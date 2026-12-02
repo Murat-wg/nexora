@@ -103,5 +103,20 @@ check('Web Store uzak katalogden eklenti akışı güvenli biçimde kuruluyor', 
   assert.match(source, /item\.source === STORE_SOURCE/)
 })
 
+check('mağaza içi istatistik paneli katalog ve yerel durumu hesaplıyor', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'store.html'), 'utf8')
+  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'store.js'), 'utf8')
+  assert.match(html, /id="storeStats"/)
+  assert.match(source, /function installCount\(value\)/)
+  assert.match(source, /function compactCount\(value\)/)
+  assert.match(source, /function catalogStats\(\)/)
+  assert.match(source, /function renderStats\(\)/)
+  assert.match(source, /renderStats\(\)\s*\n\s*renderChips\(\)/)
+  assert.match(source, /data-stat="catalog"/)
+  assert.match(source, /data-stat="installed"/)
+  assert.match(source, /data-category-bar/)
+  assert.match(source, /isNewerVersion\(item\.version, row\.version\)/)
+})
+
 console.log('')
 console.log(`PASS — ${count} eklenti güncelleme kontrolü geçti.`)

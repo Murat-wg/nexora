@@ -9,6 +9,7 @@ const emptyEl = $('#empty')
 const detailEl = $('#detail')
 const detailCardEl = $('#detailCard')
 const statusEl = $('#status')
+const statsEl = $('#storeStats')
 
 let catalog = { items: [] }
 let installed = []
@@ -27,6 +28,149 @@ function showStatus(message, kind = '') {
   statusEl.hidden = !message
   clearTimeout(statusTimer)
   if (message) statusTimer = setTimeout(() => { statusEl.hidden = true }, 4500)
+}
+
+/* Katalogdaki "12,4 B" gibi kurulum sayılarını sayıya çevirir (B = bin, Mn = milyon). */
+function installCount(value) {
+  const text = String(value == null ? '' : value).trim().toLocaleLowerCase('tr-TR')
+  const match = text.match(/([0-9]+(?:[.,][0-9]+)*)\s*(mn|milyon|m|bin|b|k)?/)
+  if (!match) return 0
+  const number = parseFloat(match[1].replace(/\./g, '').replace(',', '.'))
+  if (!Number.isFinite(number)) return 0
+  const unit = match[2] || ''
+  if (unit === 'mn' || unit === 'milyon' || unit === 'm') return number * 1e6
+  if (unit === 'bin' || unit === 'b' || unit === 'k') return number * 1e3
+  return number
+}
+
+function compactCount(value) {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  if (value >= 1e6) return `${(value / 1e6).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} Mn`
+  if (value >= 1e3) return `${(value / 1e3).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} B`
+  return value.toLocaleString('tr-TR')
+}
+
+function isNewerVersion(remote, current) {
+  const parts = (value) => String(value || '').split('.').map((part) => {
+    const number = parseInt(part, 10)
+    return Number.isFinite(number) ? number : 0
+  })
+  const next = parts(remote)
+  const live = parts(current)
+  for (let i = 0; i < Math.max(next.length, live.length); i++) {
+    const left = next[i] || 0
+    const right = live[i] || 0
+    if (left > right) return true
+    if (left < right) return false
+  }
+  return false
+}
+
+/* Katalog ve yüklü eklenti listesinden mağaza içi özet üretir. */
+function catalogStats() {
+  const items = Array.isArray(catalog.items) ? catalog.items : []
+  const rows = Array.isArray(installed) ? installed : []
+  const byStore = new Map()
+  for (const row of rows) {
+    if (row && row.storeId) byStore.set(row.storeId, row)
+  }
+  const categories = new Map()
+  let featured = 0
+  let ratingTotal = 0
+  let ratingCount = 0
+  let installTotal = 0
+  let updates = 0
+  for (const item of items) {
+    if (!item) continue
+    if (item.featured) featured += 1
+    const rating = Number(item.rating)
+    if (Number.isFinite(rating) && rating > 0) {
+      ratingTotal += rating
+      ratingCount += 1
+    }
+    installTotal += installCount(item.installs)
+    const category = item.category || 'Diğer'
+    categories.set(category, (categories.get(category) || 0) + 1)
+    const row = byStore.get(item.id)
+    if (row && isNewerVersion(item.version, row.version)) updates += 1
+  }
+  return {
+    total: items.length,
+    featured,
+    categories: [...categories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr')),
+    rating: ratingCount ? ratingTotal / ratingCount : 0,
+    installs: installTotal,
+    installed: rows.length,
+    enabled: rows.filter((row) => row && row.enabled !== false).length,
+    updates
+  }
+}
+
+function renderStats() {
+  if (!statsEl) return
+  const stats = catalogStats()
+  if (!stats.total) {
+    statsEl.hidden = true
+    statsEl.innerHTML = ''
+    return
+  }
+  const rating = stats.rating.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const maxCategory = stats.categories.reduce((max, entry) => Math.max(max, entry[1]), 0) || 1
+  const source = catalog.source ? esc(catalog.source) : 'Yerel katalog'
+  const updated = catalog.updated ? ` · ${esc(catalog.updated)}` : ''
+  statsEl.hidden = false
+  statsEl.innerHTML = `
+    <div class="stats-head">
+      <div>
+        <h2>Mağaza istatistikleri</h2>
+        <p>${esc(catalog.name || 'Eklenti mağazası')} · ${stats.categories.length} kategori</p>
+      </div>
+      <span class="stats-source">${source}${updated}</span>
+    </div>
+    <div class="stats-grid">
+      <article class="stat-card">
+        <span class="stat-label">Katalog</span>
+        <strong data-stat="catalog">${stats.total.toLocaleString('tr-TR')}</strong>
+        <span class="stat-hint">eklenti</span>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Öne çıkan</span>
+        <strong data-stat="featured">${stats.featured.toLocaleString('tr-TR')}</strong>
+        <span class="stat-hint">editör seçimi</span>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Ortalama puan</span>
+        <strong data-stat="rating">${rating}</strong>
+        <span class="stat-hint"><span class="store-stars">★</span> kullanıcı puanı</span>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Toplam kurulum</span>
+        <strong data-stat="installs">${compactCount(stats.installs)}</strong>
+        <span class="stat-hint">katalog geneli</span>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Yüklü</span>
+        <strong data-stat="installed">${stats.installed.toLocaleString('tr-TR')}</strong>
+        <span class="stat-hint">${stats.enabled.toLocaleString('tr-TR')} etkin</span>
+      </article>
+      <article class="stat-card${stats.updates ? ' has-updates' : ''}">
+        <span class="stat-label">Güncelleme</span>
+        <strong data-stat="updates">${stats.updates.toLocaleString('tr-TR')}</strong>
+        <span class="stat-hint">${stats.updates ? 'bekliyor' : 'güncel'}</span>
+      </article>
+    </div>
+    <div class="stats-categories">
+      <h3>Kategori dağılımı</h3>
+      <div class="stats-bars">
+        ${stats.categories.map(([name, count]) => `
+          <div class="stats-bar" data-category-bar="${esc(name)}">
+            <span class="stats-bar-name">${esc(name)}</span>
+            <span class="stats-bar-track"><i style="width:${Math.round((count / maxCategory) * 100)}%"></i></span>
+            <span class="stats-bar-count">${count.toLocaleString('tr-TR')}</span>
+          </div>`).join('')}
+      </div>
+    </div>
+  `
 }
 
 function actionLabel(item) {
@@ -71,6 +215,7 @@ function filtered() {
 }
 
 function render() {
+  renderStats()
   renderChips()
   const items = filtered()
   gridEl.innerHTML = items.map(cardFor).join('')
