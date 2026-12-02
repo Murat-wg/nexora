@@ -39,7 +39,7 @@ Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-kar
 | --- | --- | --- |
 | İçe aktarmada neyin geri kurulamadığını söyler | `nexora://import` → “Ne geri kurulamadı?” kartı; neden grupları ve örnek adresler; ilk kurulum özetinde atlanan öğe sayısı | `src/main/import-skipped.js`, `npm run test:session`, `npm run test:visual` |
 | Eklenti sınırı nettir | [Eklenti kapsamı](eklenti-kapsami.md): CRX2/CRX3, izin onayı, HTTPS güncelleme; tam `chrome.*` API eşdeğerliği yok | `npm run test:extensions` |
-| Performans iddia değil kanıttır | [Üçlü performans raporu](performans-karsilastirma.md): Nexora / Edge / Chrome satırları, bu turda üçü de ölçüldü | `npm run perf:compare` |
+| Performans iddia değil kanıttır | [Üçlü performans raporu](performans-karsilastirma.md) ve [standart benchmark seti](benchmark-seti.md): Nexora / Edge / Chrome satırları, bu turda üçü de ölçüldü | `npm run perf:compare`, `npm run bench:standard` |
 | Arka plan sekmesi belleği şişirmez | Etkin ve bölünmüş ekrandakiler dışındaki `WebContentsView` hiyerarşiden ayrılır; sayfa durumu korunur | `npm run test:tab-memory` |
 
 ## Bilinçli hayır listesi
@@ -57,6 +57,7 @@ Bu ayrım ölçümlere de yansır: [üçlü performans raporunda](performans-kar
 - Soğuk açılış medyanı 1,5 sn altında kalsın (son ölçüm: 834 ms).
 - Sekme başına renderer belleği 90 MiB altında kalsın (son ölçüm: 89,12 MiB — hedefin altında, fakat önceki turlar 93,05 ve 88,16 MiB olduğu için ±4 MiB tekrar gürültüsüyle kalıcı başarı iddia edilmez; 20 sekme, yerel fixture).
 - Üçlü performans raporunda ölçülemeyen tarayıcı “ölçülmedi” olarak açıkça yer alsın; vekil sonuç gerçek ölçüm gibi sunulmasın (bu turda üç tarayıcı da ölçüldü).
+- Standart benchmark setinde DOM, JS, Canvas ve yerleşim senaryoları aynı makinede Nexora/Edge/Chrome için ölçülsün; sonuçlar [benchmark-seti.md](benchmark-seti.md) dosyasında yayınlansın.
 - İçe aktarmada atlanan her öğe nedeniyle birlikte arayüzde raporlansın; rapora gizli alan karışmasın.
 - Gizli ayar/about:blank dışı hassas alan sızdırma sayısı **0** olsun.
 - Kaydedilmiş oturum çoklu pencere geri kurulumu testlerde doğrulansın.

@@ -15,7 +15,8 @@ PDF/Office/arşiv dosyalarının güvenli açılışı, hesap gerektirmeyen klas
 senkronizasyonu ve varsayılan kapalı telemetri isteyen Windows kullanıcısıdır.
 Ayrıntılar: [`docs/konumlandirma.md`](docs/konumlandirma.md). Eklentilerin destek sınırı
 [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde; ölçüm kanıtı
-[`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) raporunda
+[`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) ve
+[`docs/benchmark-seti.md`](docs/benchmark-seti.md) raporlarında
 (Nexora / Edge / Chrome; üçü de bu makinede ölçüldü).
 
 ## İlk kurulum ve tek adımlı geçiş
@@ -317,13 +318,16 @@ Doğrudan çalıştırma:
 - `npm run test:update`: `dist/` → `feed:prepare` → yerel PUT yayın → paketli uygulamada `latest.yml`, yeni sürüm, indirme ve placeholder reddini tek koşuda doğrular; rapor `artifacts/update/update-pipeline.json`
 - `npm run test:visual`: içe aktarma raporunu paketli uygulamada CDP ile doğrular; ekran görüntüsü `artifacts/visual/import-skipped.png`, rapor `artifacts/visual/import-skipped.json`
 - `npm run test:memory-target`: 20 sekme yükünü 5 kez tekrarlar, sekme başına renderer özel baytını **24 MiB** eşik ve ±2 MiB toleransla doğrular; ham veri `artifacts/performance/memory-target.json`
+- `npm run test:benchmark`: standart benchmark setinin senaryo, fixture, gizlilik ve çıktı sözleşmesini tarayıcı başlatmadan denetler
 - Yerel HTTP fixture sunucuları gerçek indirme ve PWA manifest senaryolarını besler; harici ağ gerekmez
-- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, güncelleme hattı, görsel doğrulama, bellek hedefi, performans profili ve yükleyici sözleşmesi
+- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, güncelleme hattı, görsel doğrulama, bellek hedefi, standart benchmark seti, performans profili ve yükleyici sözleşmesi
 - CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,update,visual,logs}/**` olarak yüklenir; CDP, güncelleme hattı, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
 - `npm run perf:compare`: Nexora, Edge ve varsa Chrome için soğuk açılış, sekme belleği ve CPU karşılaştırması yapar; sonuçlar [`docs/performans-karsilastirma.md`](docs/performans-karsilastirma.md) dosyasına yazılır
+- `npm run bench:standard`: Nexora, Edge ve varsa Chrome için yerel standart benchmark setini (DOM güncelleme, JS hesaplama, Canvas çizim, yerleşim) çalıştırır; sonuçlar [`docs/benchmark-seti.md`](docs/benchmark-seti.md) ve `artifacts/performance/benchmark-standard.json` dosyalarına yazılır
+- `NEXORA_BENCH_RUNS` (varsayılan 3), `NEXORA_BENCH_DURATION_MS` (varsayılan 2000) ve `NEXORA_BENCH_BROWSERS` ile benchmark ayarlanır; resmî Speedometer/JetStream/MotionMark sonuçları değildir, yerel ve tekrarlanabilir sentetik bir settir
 - `NEXORA_COMPARE_TABS` (varsayılan 20), `NEXORA_COMPARE_SECONDS` (varsayılan 10) ve `NEXORA_COMPARE_WORKLOAD_RUNS` (varsayılan 3) ile yük ayarlanır; `NEXORA_COMPARE_BROWSERS=nexora` tek tarayıcıya odaklanır
 - Çalışma kümesi işletim sistemi önbelleğine göre kaydığı için bellek kararı özel bayt üzerinden verilir; 90 MiB çalışma kümesi değeri raporda bilgi olarak kalır
 - Arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin/bölünmüş görünümler kompozitör yüzeyi tutar, sayfa durumu korunur

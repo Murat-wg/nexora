@@ -1,0 +1,265 @@
+{
+  "environment": {
+    "measuredAt": "2026-12-02T11:00:02.976Z",
+    "os": "win32 10.0.26200 (x64)",
+    "cpuModel": "AMD Ryzen 3 2200G with Radeon Vega Graphics",
+    "logicalCores": 4,
+    "totalMemoryGiB": 13.91,
+    "nodeVersion": "v24.22.0",
+    "nexoraVersion": "1.3.0.0",
+    "note": "Makine adı, kullanıcı adı ve mutlak profil yolu rapora yazılmaz."
+  },
+  "config": {
+    "runs": 3,
+    "durationMs": 2000,
+    "benchmarks": [
+      {
+        "id": "dom",
+        "label": "DOM güncelleme",
+        "unit": "işlem/sn",
+        "metric": "opsPerSec",
+        "description": "300 satırın her turda yeniden yazılması"
+      },
+      {
+        "id": "js",
+        "label": "JS hesaplama",
+        "unit": "puan",
+        "metric": "score",
+        "description": "tam sayı, tipik dizi, metin ve sıralama iş yükü"
+      },
+      {
+        "id": "canvas",
+        "label": "Canvas çizim",
+        "unit": "FPS",
+        "metric": "fps",
+        "description": "kare başına 200 daire çizimi"
+      },
+      {
+        "id": "layout",
+        "label": "Yerleşim (layout)",
+        "unit": "işlem/sn",
+        "metric": "opsPerSec",
+        "description": "yazma/okuma dönüşümlü zorunlu yerleşim"
+      }
+    ],
+    "flags": "geçici profil, eklenti yok, arka plan ağı kapalı, arka plan kısıtlamaları azaltıldı"
+  },
+  "browsers": [
+    {
+      "id": "nexora",
+      "label": "Nexora (paketli)",
+      "available": true,
+      "version": "1.3.0.0"
+    },
+    {
+      "id": "edge",
+      "label": "Microsoft Edge",
+      "available": true,
+      "version": "158.0.4370.45"
+    },
+    {
+      "id": "chrome",
+      "label": "Google Chrome",
+      "available": true,
+      "version": "158.0.8127.89"
+    }
+  ],
+  "baselineId": "nexora",
+  "results": [
+    {
+      "id": "nexora",
+      "label": "Nexora (paketli)",
+      "version": "1.3.0.0",
+      "available": true,
+      "benchmarks": {
+        "dom": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 54251,
+          "min": 38221,
+          "max": 58897,
+          "samples": [
+            58897,
+            54251,
+            38221
+          ],
+          "errors": []
+        },
+        "js": {
+          "available": true,
+          "metric": "score",
+          "unit": "puan",
+          "score": 34658410,
+          "min": 32443224,
+          "max": 36681659,
+          "samples": [
+            34658410,
+            32443224,
+            36681659
+          ],
+          "errors": []
+        },
+        "canvas": {
+          "available": true,
+          "metric": "fps",
+          "unit": "FPS",
+          "score": 75.3,
+          "min": 75,
+          "max": 75.5,
+          "samples": [
+            75,
+            75.5,
+            75.3
+          ],
+          "errors": []
+        },
+        "layout": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 1244038,
+          "min": 1174900,
+          "max": 1407900,
+          "samples": [
+            1407900,
+            1174900,
+            1244038
+          ],
+          "errors": []
+        }
+      },
+      "index": 100
+    },
+    {
+      "id": "edge",
+      "label": "Microsoft Edge",
+      "version": "158.0.4370.45",
+      "available": true,
+      "benchmarks": {
+        "dom": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 53978,
+          "min": 50513,
+          "max": 56273,
+          "samples": [
+            53978,
+            56273,
+            50513
+          ],
+          "errors": []
+        },
+        "js": {
+          "available": true,
+          "metric": "score",
+          "unit": "puan",
+          "score": 39962036,
+          "min": 39660340,
+          "max": 40063942,
+          "samples": [
+            39962036,
+            40063942,
+            39660340
+          ],
+          "errors": []
+        },
+        "canvas": {
+          "available": true,
+          "metric": "fps",
+          "unit": "FPS",
+          "score": 75.1,
+          "min": 68.3,
+          "max": 75.3,
+          "samples": [
+            75.1,
+            68.3,
+            75.3
+          ],
+          "errors": []
+        },
+        "layout": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 1417100,
+          "min": 1415900,
+          "max": 1436800,
+          "samples": [
+            1417100,
+            1415900,
+            1436800
+          ],
+          "errors": []
+        }
+      },
+      "index": 106.8
+    },
+    {
+      "id": "chrome",
+      "label": "Google Chrome",
+      "version": "158.0.8127.89",
+      "available": true,
+      "benchmarks": {
+        "dom": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 45590,
+          "min": 45194,
+          "max": 48691,
+          "samples": [
+            48691,
+            45590,
+            45194
+          ],
+          "errors": []
+        },
+        "js": {
+          "available": true,
+          "metric": "score",
+          "unit": "puan",
+          "score": 36576225,
+          "min": 35849810,
+          "max": 36719218,
+          "samples": [
+            35849810,
+            36576225,
+            36719218
+          ],
+          "errors": []
+        },
+        "canvas": {
+          "available": true,
+          "metric": "fps",
+          "unit": "FPS",
+          "score": 75.7,
+          "min": 75.4,
+          "max": 75.8,
+          "samples": [
+            75.4,
+            75.8,
+            75.7
+          ],
+          "errors": []
+        },
+        "layout": {
+          "available": true,
+          "metric": "opsPerSec",
+          "unit": "işlem/sn",
+          "score": 1138300,
+          "min": 1113544,
+          "max": 1166500,
+          "samples": [
+            1113544,
+            1166500,
+            1138300
+          ],
+          "errors": []
+        }
+      },
+      "index": 95
+    }
+  ]
+}

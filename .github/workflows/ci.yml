@@ -127,6 +127,16 @@ jobs:
       - name: Gizlilik kanıtı (dış ağ isteği 0)
         run: npm run test:privacy
 
+      - name: Benchmark seti sözleşmesi
+        run: npm run test:benchmark
+
+      - name: Standart benchmark seti
+        run: npm run bench:standard
+        env:
+          NEXORA_BENCH_RUNS: '1'
+          NEXORA_BENCH_BROWSERS: 'nexora'
+          NEXORA_BENCH_NO_DOCS: '1'
+
       - name: Performans profili
         run: npm run perf:profile
         env:
