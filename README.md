@@ -305,7 +305,7 @@ Doğrudan çalıştırma:
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 8 kontrolle chrome.runtime ve Web Store akış köprüsünü de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
-- `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
+- `npm run dist:smoke:cdp` (46 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → kurulum → güncelleme → kaldırma), indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
 - `npm run test:update`: `dist/` → `feed:prepare` → yerel PUT yayın → paketli uygulamada `latest.yml`, yeni sürüm, indirme ve placeholder reddini tek koşuda doğrular; rapor `artifacts/update/update-pipeline.json`

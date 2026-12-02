@@ -23,6 +23,7 @@ let chromeWs = null
 let loginServer = null
 let pwaServer = null
 let fixtureServer = null
+let storeServer = null
 let smokeData = null
 const sockets = []
 let seq = 1
@@ -451,6 +452,44 @@ function startFixtureServer(zip) {
   })
 }
 
+function startStoreServer() {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1')
+    if (url.pathname === '/store/catalog.json') {
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({
+        name: 'Nexora Eklenti Mağazası',
+        version: '1.0.0',
+        updated: '2026-12-02T09:00:00.000Z',
+        source: 'fixture',
+        items: [
+          {
+            id: 'gece-gozu',
+            name: 'Gece Gözü',
+            version: '9.9.9',
+            author: 'Nexora',
+            category: 'Görüm',
+            icon: 'nexora://assets/store-icons/moon.svg',
+            description: 'CDP Smoke Web Store katalog akışı için fixture eklentisi.',
+            longDescription: 'Uzak katalogdan indirilen eklentinin senkron sürüm bilgisi.',
+            permissions: ['<all_urls>'],
+            rating: 4.8,
+            installs: '12,4 B',
+            featured: true,
+            path: 'gece-gozu'
+          }
+        ]
+      }))
+      return
+    }
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+    res.end('not found')
+  })
+  return new Promise((resolve) => {
+    server.listen(0, '0.0.0.0', () => resolve({ server, port: server.address().port }))
+  })
+}
+
 async function waitFor(predicate, timeout = 10000, interval = 200) {
   const until = Date.now() + timeout
   while (Date.now() < until) {
@@ -646,6 +685,56 @@ async function main() {
       return { list: Array.isArray(list), hasInstall: typeof nexora.extensions.installFile === 'function', hasUpdates: typeof nexora.extensions.checkUpdates === 'function' };
     })()`)
     check('eklenti list/install/update köprüsü', r && r.list && r.hasInstall && r.hasUpdates, JSON.stringify(r))
+  }
+
+  // Web Store akışı: uzak katalog -> kurulum -> güncelleme.
+  {
+    const started = await startStoreServer()
+    storeServer = started.server
+    const storeOrigin = `http://127.0.0.1:${started.port}`
+    const catalogUrl = `${storeOrigin}/store/catalog.json`
+
+    const extensionsWs = await openInternal('extensions', 'openExtensions')
+    const hadCatalogUrl = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.settings.get()))()`)).extensionCatalogUrl || ''
+    await evaluate(extensionsWs, `(async () => { await nexora.settings.set('extensionCatalogUrl', ${JSON.stringify(catalogUrl)}); return true })()`)
+    const refreshed = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.refreshCatalog()))()`))
+    const catalog = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.catalog()))()`))
+    const storeItem = catalog && Array.isArray(catalog.items) ? catalog.items[0] : null
+    check('Web Store uzak katalog listeliyor',
+      !!(refreshed && Array.isArray(refreshed.items) && refreshed.items.length === 1 && storeItem && storeItem.version === '9.9.9' && Number(storeItem.rating) > 0 && storeItem.featured === true),
+      JSON.stringify({ count: refreshed && refreshed.items ? refreshed.items.length : -1, version: storeItem && storeItem.version, rating: storeItem && storeItem.rating }))
+
+    await evaluate(await chrome(), `window.nexora.createTab({ url: 'nexora://store' })`)
+    const storeTarget = await waitForTarget((t) => t.type === 'page' && /^nexora:\/\/store(\/|$)/.test(t.url))
+    const storeWs = await connect(storeTarget.webSocketDebuggerUrl, (t) => /^nexora:\/\/store(\/|$)/.test(t.url))
+    const storeUi = JSON.parse(await evaluate(storeWs, `(async () => {
+      const due = Date.now() + 15000
+      while (Date.now() < due && !document.querySelector('.store-card')) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      const card = document.querySelector('.store-card')
+      return JSON.stringify({
+        title: (document.querySelector('#top h1') || {}).textContent || '',
+        cards: document.querySelectorAll('.store-card').length,
+        cardId: card ? card.dataset.id : '',
+        version: card ? ((card.querySelector('.meta') || {}).textContent || '') : ''
+      })
+    })()`))
+    check('Web Store mağaza sayfası render ediliyor', storeUi.cards >= 1 && storeUi.cardId === 'gece-gozu' && /9\.9\.9/.test(storeUi.version), JSON.stringify(storeUi))
+
+    const installed = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.installStore('gece-gozu')))()`))
+    check('Web Store mağazadan uzak eklenti kuruluyor', !!(installed && installed.ok), JSON.stringify(installed))
+    const updates = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.checkUpdates()))()`))
+    const updateId = updates && updates[0] ? updates[0].id : ''
+    check('Web Store güncelleme denetimi kurulan sürümü buluyor', Array.isArray(updates) && updates.length === 1 && updates[0].available === '9.9.9', JSON.stringify(updates))
+    const applied = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.installUpdate(${JSON.stringify(updateId)})))()`))
+    check('Web Store güncelleme kuruluyor', !!(applied && applied.ok), JSON.stringify(applied))
+    const removed = JSON.parse(await evaluate(extensionsWs, `(async () => JSON.stringify(await nexora.extensions.remove(${JSON.stringify(updateId)})))()`))
+    check('Web Store kurulum sonrası temizleniyor', Array.isArray(removed), JSON.stringify(removed))
+
+    await evaluate(extensionsWs, `(async () => { await nexora.settings.set('extensionCatalogUrl', ${JSON.stringify(hadCatalogUrl)}); return true })()`)
+    storeServer.close()
+    storeServer = null
   }
 
   // PWA kurulum / sürüm denetimi / güncelleme / çevrimdışı önbellek.
@@ -945,6 +1034,9 @@ main()
     }
     if (fixtureServer) {
       try { fixtureServer.close() } catch { /* yoksay */ }
+    }
+    if (storeServer) {
+      try { storeServer.close() } catch { /* yoksay */ }
     }
     if (smokeData) {
       try { fs.rmSync(smokeData, { recursive: true, force: true }) } catch { /* yoksay */ }
