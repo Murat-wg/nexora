@@ -220,6 +220,12 @@ if (internal) {
       checkUpdates: () => invoke('internal:extensions:check-updates'),
       installUpdate: (id) => invoke('internal:extensions:install-update', id)
     },
+    runtime: {
+      getManifest: (id) => invoke('internal:extensions:runtime-manifest', id),
+      getURL: (arg) => invoke('internal:extensions:runtime-get-url', arg || {}),
+      getTheme: (id) => invoke('internal:extensions:runtime-theme', id),
+      getBackground: (id) => invoke('internal:extensions:runtime-background', id)
+    },
     nativeMessaging: {
       list: () => invoke('internal:native-messaging:list'),
       setEnabled: (value) => invoke('internal:native-messaging:set-enabled', value),

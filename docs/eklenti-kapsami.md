@@ -23,6 +23,7 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 | Uzak mağaza kataloğu | `extensionCatalogUrl` ile HTTPS katalog çekilir, önbelleğe alınır, çevrimdışı geri dönüş yapılır | `refreshCatalog()`, `catalog()` |
 | Native messaging | Kullanıcı onaylı host manifest kaydı, HKCU kayıt defteri entegrasyonu ve stdio host çalıştırma | `NativeMessagingManager` |
 | Sekme/pencere köprüsü | Eklenti/pop-up tarafından açılan normal web sekmeleri ve pencereleri Nexora modeline bağlanır | `web-contents-created`, `browser-window-created` |
+| chrome.runtime köprüsü | `chrome.runtime.getManifest/getURL/getTheme/getBackground` sorgu API’si ve Theme/MV3 background bilgisi | `ExtensionManager`, `chrome:extensions-runtime-*`, `internal:extensions:runtime-*` |
 
 ## Güvenlik sınırları
 
@@ -38,7 +39,7 @@ Bu belge, “destekliyoruz” ile “desteklemiyoruz” arasındaki çizgiyi ür
 
 | Kapsam dışı | Neden |
 | --- | --- |
-| Tam `chrome.*` API eşdeğerliği | Blink uyumluluğu vardır; her Chrome API’sini birebir sunmak ürün hedefi değildir. Sekme/pencere köprüsü temel akışları Nexora modeline bağlar. |
+| Tam `chrome.*` API eşdeğerliği | Blink uyumluluğu vardır; her Chrome API’sini birebir sunmak ürün hedefi değildir. Sekme/pencere köprüsü temel akışları Nexora modeline bağlar. `chrome.runtime` sorgu yüzeyi ve Theme/MV3 background bilgisi bu aşamada eklenmiştir. |
 | MV3 service worker yaşam döngüsü eşdeğerliği | MV3 manifest kabul edilir; uzun süreli worker, alarm ve olay yeniden başlatma davranışı Chrome ile birebir garanti edilmez. |
 | Chrome Web Store girişi, satın alma, uzantı senkronizasyonu | Hesap zorunluluğu yoktur; uzak HTTPS katalog ve paket içi katalog desteklenir, tam mağaza API’si desteklenmez. |
 | Sessiz/otomatik eklenti güncellemesi | `extensionAutoUpdate` açıksa HTTPS güncellemeleri denetlenir; izin değişmeyenler sessiz kurulur, izin değişenler onay bekler. |
@@ -64,10 +65,10 @@ eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe de
 
 ## Doğrulama
 
-- `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı ve `extensions.js` kaynak sözleşmesi (6 kontrol).
+- `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı ve `extensions.js`/`preload`/`ipc` kaynak sözleşmesi (7 kontrol).
 - `npm run test:security` — yürütülebilir uzantı engelleme, indirme/dosya yolları, güncelleme feed doğrulaması (10 kontrol).
 - `npm run test:sync` — gizli alanların senkron paketine girmemesi (9 kontrol).
-- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 197/197.
+- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 210/210.
 - `npm run test:privacy` — temiz profilde 14 saniyede dış ağ isteği **0**; güncelleme denetimi tetiklenmediği sürece eklenti ağı da sessizdir.
 
 Bu kapsam, [konumlandırma](konumlandirma.md) belgesindeki “tam Chrome eklenti API parity — hayır” maddesinin uygulama karşılığıdır.

@@ -1962,6 +1962,31 @@ class NexoraWindow {
     }
   }
 
+  /* chrome.* runtime API eşdeğeri: manifest, URL, tema ve background bilgisi. */
+  getExtensionManifest(id) {
+    const ext = this.ctx.extensions
+    if (!ext || typeof ext.getManifest !== 'function') return { ok: false, error: 'Eklenti yöneticisi hazır değil' }
+    return ext.getManifest(id)
+  }
+
+  getExtensionURL(id, path) {
+    const ext = this.ctx.extensions
+    if (!ext || typeof ext.getURL !== 'function') return { ok: false, error: 'Eklenti yöneticisi hazır değil' }
+    return ext.getURL(id, path)
+  }
+
+  getExtensionTheme(id) {
+    const ext = this.ctx.extensions
+    if (!ext || typeof ext.getTheme !== 'function') return { ok: false, error: 'Eklenti yöneticisi hazır değil' }
+    return ext.getTheme(id)
+  }
+
+  getExtensionBackground(id) {
+    const ext = this.ctx.extensions
+    if (!ext || typeof ext.getBackground !== 'function') return { ok: false, error: 'Eklenti yöneticisi hazır değil' }
+    return ext.getBackground(id)
+  }
+
   async checkExtensionUpdates() {
     if (!this.ctx.extensions || typeof this.ctx.extensions.checkUpdates !== 'function') {
       this.toast('Eklenti yöneticisi hazır değil')

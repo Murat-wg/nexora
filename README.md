@@ -135,6 +135,8 @@ Doğrudan çalıştırma:
 - `update_url` bildirimi JSON veya `gupdate` XML olabilir; sürüm ve CRX adresi
   ayrı okunur (aynı adresin ikili CRX sanılması hatası giderildi)
 - Eklentiler kalıcı oturumda tutulur; gizli pencerelerde çalışmaz
+- `chrome.runtime` eşdeğeri: `getManifest`, `getURL`, `getTheme`, `getBackground`;
+  `Theme` renkleri ve MV3 `service_worker` / `scripts` background bilgisi içerir
 - Eklenti desteği deneyseldir ve güvenlik uyarısı içerir; desteklenenler ve kapsam dışı API'ler [`docs/eklenti-kapsami.md`](docs/eklenti-kapsami.md) belgesinde
 
 ### Eklenti mağazası
@@ -297,7 +299,7 @@ Doğrudan çalıştırma:
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
-- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler
+- `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 7 kontrolle chrome.runtime köprü sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run dist:smoke:cdp`: gerçek Electron/Blink sürecinde CDP üzerinden indirme, arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler

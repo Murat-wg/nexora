@@ -100,6 +100,85 @@ class ExtensionManager {
     return [...this.loadedById.values()]
   }
 
+  /* chrome.runtime.getManifest / getURL / getTheme / getBackground eşdeğeri. */
+  getManifest(id) {
+    const key = String(id || '')
+    const item = this.stored().find((row) => row.id === key || row.storeId === key)
+    if (!item) return { ok: false, error: 'Eklenti bulunamadı' }
+    try {
+      const manifest = this.manifestAt(item.path)
+      const loaded = this.loaded().find((ext) => ext.id === item.id)
+      return {
+        ok: true,
+        id: item.id,
+        name: manifest.name,
+        version: manifest.version,
+        manifest,
+        enabled: !!(loaded && item.enabled !== false) && !this.disabled.has(item.id)
+      }
+    } catch (err) {
+      return { ok: false, error: err.message || String(err) }
+    }
+  }
+
+  getURL(id, relPath) {
+    const key = String(id || '')
+    const item = this.stored().find((row) => row.id === key || row.storeId === key)
+    if (!item) return { ok: false, error: 'Eklenti bulunamadı' }
+    const clean = String(relPath || '').replace(/^\/+/, '')
+    const url = `chrome-extension://${item.id}/${clean ? clean.replace(/^\/+/, '') : ''}`
+    return { ok: true, id: item.id, url, path: item.path }
+  }
+
+  getTheme(id) {
+    const found = this.getManifest(id)
+    if (!found.ok) return found
+    const manifest = found.manifest || {}
+    const theme = manifest.theme || {}
+    const colors = theme.colors || {}
+    const merged = {
+      background_color: colors.background_color || null,
+      theme_color: colors.theme_color || null,
+      icon_url: colors.icon_url || null
+    }
+    const colorsOut = {}
+    if (merged.background_color) colorsOut.backgroundColor = merged.background_color
+    if (merged.theme_color) colorsOut.themeColor = merged.theme_color
+    if (merged.icon_url) colorsOut.iconUrl = merged.icon_url
+    const themeOut = { name: theme.name || null, colors: colorsOut }
+    if (typeof theme.id === 'string' && theme.id) themeOut.id = theme.id
+    if (typeof theme.author === 'string' && theme.author) themeOut.author = theme.author
+    if (theme.fallback_url) themeOut.fallbackUrl = theme.fallback_url
+    return {
+      ok: true,
+      id: found.id,
+      name: found.name,
+      version: found.version,
+      theme: themeOut
+    }
+  }
+
+  getBackground(id) {
+    const found = this.getManifest(id)
+    if (!found.ok) return found
+    const manifest = found.manifest || {}
+    const background = manifest.background || {}
+    const scripts = Array.isArray(background.scripts) ? background.scripts : []
+    const serviceWorker = background.service_worker || null
+    const type = serviceWorker ? 'service-worker' : (scripts.length ? 'scripts' : null)
+    const backgroundOut = { type, serviceWorker, scripts }
+    if (typeof background.strict_min_version === 'string') backgroundOut.strictMinVersion = background.strict_min_version
+    if (typeof background.type === 'string') backgroundOut.type = background.type
+    if (typeof background.page !== 'string') backgroundOut.page = background.page || null
+    return {
+      ok: true,
+      id: found.id,
+      name: found.name,
+      version: found.version,
+      background: backgroundOut
+    }
+  }
+
   list() {
     const loaded = new Map(this.loaded().map((ext) => [ext.id, ext]))
     const rows = []

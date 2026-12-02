@@ -4,6 +4,7 @@
  *   npm run test:extensions
  */
 
+/* Eklenti güncelleme ve chrome.runtime köprü denetimi */
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
@@ -67,6 +68,24 @@ check('extensions.js bildirim ve CRX adreslerini ayrı alıyor', () => {
   assert.match(source, /safeUpdateURL\(item\.updateUrl\)/)
   assert.match(source, /net\.fetch\(manifest\.url, \{ signal: controller\.signal \}\)/)
   assert.match(source, /await response\.text\(\)/)
+})
+
+check('chrome.runtime getManifest/getURL/getTheme/getBackground köprüsü tamamlandı', () => {
+  const chromeSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'preload', 'chrome.js'), 'utf8')
+  const ipcSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'ipc.js'), 'utf8')
+  const extSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'extensions.js'), 'utf8')
+  assert.match(chromeSource, /runtime:\s*\{/)
+  assert.match(chromeSource, /getManifest:\s*\(id\)\s*=>\s*invoke\(['"]chrome:extensions-runtime-manifest['"]/)
+  assert.match(chromeSource, /getURL:\s*\(arg\)\s*=>\s*invoke\(['"]chrome:extensions-runtime-get-url['"]/)
+  assert.match(chromeSource, /getTheme:\s*\(id\)\s*=>\s*invoke\(['"]chrome:extensions-runtime-theme['"]/)
+  assert.match(chromeSource, /getBackground:\s*\(id\)\s*=>\s*invoke\(['"]chrome:extensions-runtime-background['"]/)
+  assert.match(ipcSource, /ipcMain\.handle\(['"]chrome:extensions-runtime-manifest['"]/)
+  assert.match(ipcSource, /ipcMain\.handle\(['"]chrome:extensions-runtime-get-url['"]/)
+  assert.match(ipcSource, /ipcMain\.handle\(['"]chrome:extensions-runtime-theme['"]/)
+  assert.match(ipcSource, /ipcMain\.handle\(['"]chrome:extensions-runtime-background['"]/)
+  assert.match(extSource, /getManifest\(id\)/)
+  assert.match(extSource, /getTheme\(id\)/)
+  assert.match(extSource, /getBackground\(id\)/)
 })
 
 console.log('')

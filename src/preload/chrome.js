@@ -1,6 +1,6 @@
 'use strict'
 
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, invoke } = require('electron')
 
 const send = (channel, payload) => ipcRenderer.send(channel, payload)
 const on = (channel, cb) => ipcRenderer.on(channel, (_event, payload) => cb(payload))
@@ -29,6 +29,15 @@ contextBridge.exposeInMainWorld('nexora', {
   omniboxSelect: (index) => send('chrome:omnibox-select', index),
   omniboxAccept: (arg) => send('chrome:omnibox-accept', arg),
   omniboxHide: () => send('chrome:omnibox-hide'),
+
+  runtime: {
+    id: () => Promise.resolve('nexora'),
+    getManifest: (id) => invoke('chrome:extensions-runtime-manifest', id),
+    getURL: (arg) => invoke('chrome:extensions-runtime-get-url', arg || {}),
+    getTheme: (id) => invoke('chrome:extensions-runtime-theme', id),
+    getBackground: (id) => invoke('chrome:extensions-runtime-background', id),
+    lastError: null
+  },
 
   toggleBookmark: () => send('chrome:bookmark-toggle'),
   openBookmarks: () => send('chrome:bookmarks-open'),

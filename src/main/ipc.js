@@ -373,6 +373,31 @@ function registerIpc(ctx) {
     if (win && typeof win.checkExtensionUpdates === 'function') win.checkExtensionUpdates()
   })
 
+  ipcMain.handle('chrome:extensions-runtime-manifest', async (event, id) => {
+    const win = winFor(event)
+    if (!win) return
+    return win.getExtensionManifest(id)
+  })
+
+  ipcMain.handle('chrome:extensions-runtime-get-url', async (event, arg) => {
+    const win = winFor(event)
+    if (!win) return
+    const options = arg || {}
+    return win.getExtensionURL(options.id, options.path)
+  })
+
+  ipcMain.handle('chrome:extensions-runtime-theme', async (event, id) => {
+    const win = winFor(event)
+    if (!win) return
+    return win.getExtensionTheme(id)
+  })
+
+  ipcMain.handle('chrome:extensions-runtime-background', async (event, id) => {
+    const win = winFor(event)
+    if (!win) return
+    return win.getExtensionBackground(id)
+  })
+
   ipcMain.on('chrome:pwa-updates', (e) => {
     const win = winFor(e)
     if (win && typeof win.checkPwaUpdates === 'function') win.checkPwaUpdates()
@@ -1179,6 +1204,27 @@ function registerIpc(ctx) {
     const result = await ctx.extensions.installUpdate(id)
     ctx.broadcastInternal('internal:extensions', ctx.extensions.list())
     return result
+  })
+
+  ipcMain.handle('internal:extensions:runtime-manifest', async (event, id) => {
+    requireInternal(event)
+    return ctx.extensions.getManifest(String(id == null ? '' : id))
+  })
+
+  ipcMain.handle('internal:extensions:runtime-get-url', async (event, arg) => {
+    requireInternal(event)
+    const options = arg || {}
+    return ctx.extensions.getURL(String(options.id == null ? '' : options.id), String(options.path || ''))
+  })
+
+  ipcMain.handle('internal:extensions:runtime-theme', async (event, id) => {
+    requireInternal(event)
+    return ctx.extensions.getTheme(String(id == null ? '' : id))
+  })
+
+  ipcMain.handle('internal:extensions:runtime-background', async (event, id) => {
+    requireInternal(event)
+    return ctx.extensions.getBackground(String(id == null ? '' : id))
   })
 
   ipcMain.handle('internal:http:request', async (event, arg) => {
