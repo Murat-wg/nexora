@@ -24,8 +24,36 @@
         </div>
       </div>
 
+      <div class="dl-toolbar">
+        <div class="search">
+          <svg viewBox="0 0 16 16" width="15" height="15"><circle cx="7" cy="7" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.3 10.3L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input class="input" id="q" type="search" placeholder="Dosya adı veya adres ara" autocomplete="off" />
+        </div>
+        <div class="segmented" id="filters">
+          <button class="on" data-filter="all">Tümü</button>
+          <button data-filter="active">Etkin</button>
+          <button data-filter="done">Tamamlanan</button>
+          <button data-filter="failed">Başarısız</button>
+        </div>
+        <div class="segmented" id="category-filters">
+          <button class="on" data-category="all">Tüm kategoriler</button>
+          <button data-category="image">Görsel</button>
+          <button data-category="video">Video</button>
+          <button data-category="audio">Ses</button>
+          <button data-category="archive">Arşiv</button>
+          <button data-category="document">Belge</button>
+          <button data-category="executable">Yürütülebilir</button>
+          <button data-category="other">Diğer</button>
+        </div>
+      </div>
+
       <div id="list" class="fade-in"></div>
     </div>
+
+    <dialog id="detail" class="detail-dialog">
+      <div id="detailBody" class="detail-body"></div>
+      <div class="detail-foot"><button class="btn" id="detailClose">Kapat</button></div>
+    </dialog>
 
     <script src="shared/pages.js"></script>
     <script src="downloads.js"></script>

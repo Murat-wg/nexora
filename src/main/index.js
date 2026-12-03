@@ -475,6 +475,19 @@ function bootstrap() {
       if (!win.destroyed) win.toast('Güvenli gezinme: indirme engellendi')
     }
   })
+  downloads.on('notice', (payload) => {
+    const message = payload && payload.message
+    if (!message) return
+    for (const win of ctx.windows) {
+      if (!win.destroyed) win.toast(message)
+    }
+  })
+  downloads.on('threat', (info) => {
+    const name = (info && info.filename) || 'İndirilen dosya'
+    for (const win of ctx.windows) {
+      if (!win.destroyed) win.toast(`Windows Defender tehdit buldu: ${name}`)
+    }
+  })
   const fileAssoc = registerOpenWith(store.get('settings'))
   telemetry.info('Nexora başlatıldı', {
     version: app.getVersion(),
@@ -653,6 +666,7 @@ if (!gotLock) {
   })
 
   app.on('before-quit', () => {
+    if (downloads) downloads.persistActive()
     if (store) store.flush()
     if (telemetry) telemetry.close()
     if (safeBrowsing) safeBrowsing.close()

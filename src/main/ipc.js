@@ -12,6 +12,7 @@ const { openWithStatus, applyOpenWith } = require('./file-assoc')
 const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
+const { categoryFor } = require('./downloads')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -965,11 +966,13 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:downloads:action', async (event, arg) => {
     requireInternal(event)
     const win = winFor(event)
-    const { action, id } = arg || {}
+    const { action, id, value } = arg || {}
     switch (action) {
       case 'archive': {
         const rec = ctx.downloads.get(id)
-        if (rec && rec.path) {
+        if (rec && (rec.threat || (rec.scan && rec.scan.state === 'threat'))) {
+          if (win) win.toast('Tehdit olarak işaretlenen dosya arşivde açılmaz')
+        } else if (rec && rec.path) {
           try {
             const info = ctx.archives.addRecent(rec.path)
             if (win) win.openArchive(info.path)
@@ -983,7 +986,9 @@ function registerIpc(ctx) {
       }
       case 'open': {
         const rec = ctx.downloads.get(id)
-        if (rec && isExecutableFile(rec.path)) {
+        if (rec && (rec.threat || (rec.scan && rec.scan.state === 'threat'))) {
+          if (win) win.toast('Tehdit olarak işaretlenen dosya açılmaz')
+        } else if (rec && isExecutableFile(rec.path)) {
           if (win) win.toast('Yürütülebilir dosyalar Nexora tarafından açılmaz')
         } else {
           await ctx.downloads.open(id)
@@ -996,10 +1001,57 @@ function registerIpc(ctx) {
       case 'cancel': ctx.downloads.cancel(id); break
       case 'retry': ctx.downloads.retry(id); break
       case 'remove': ctx.downloads.remove(id); break
+      case 'verify': await ctx.downloads.verifyHash(id, value); break
+      case 'scan': ctx.downloads.scan(id); break
       case 'clear': ctx.downloads.clear(); break
       case 'folder': await ctx.downloads.openFolder(); break
+      case 'mirrors': {
+        const { url, mirrors } = arg || {}
+        if (typeof url === 'string') {
+          ctx.downloads.setMirrors(url, mirrors)
+        }
+        break
+      }
+      case 'schedule': {
+        const { id, at } = arg || {}
+        if (typeof id === 'number') {
+          if (at === null || at === undefined) ctx.downloads.unscheduleDownload(id)
+          else ctx.downloads.scheduleDownload(id, at)
+        }
+        break
+      }
+      case 'auto-retry': {
+        const { id } = arg || {}
+        if (typeof id === 'number') await ctx.downloads.autoRetry(id)
+        break
+      }
     }
     return ctx.downloads.list()
+  })
+
+  ipcMain.handle('internal:downloads:mirrors', (event, arg) => {
+    requireInternal(event)
+    const { url } = arg || {}
+    if (typeof url === 'string') return ctx.downloads.getMirrors(url)
+    return []
+  })
+
+  ipcMain.handle('internal:downloads:speed-history', (event, arg) => {
+    requireInternal(event)
+    const { id } = arg || {}
+    if (typeof id === 'number') return ctx.downloads.getSpeedHistory(id)
+    return []
+  })
+
+  ipcMain.handle('internal:downloads:category', (event, arg) => {
+    requireInternal(event)
+    const { filename, mime } = arg || {}
+    return categoryFor(filename, mime)
+  })
+
+  ipcMain.handle('internal:downloads:tcp-status', (event) => {
+    requireInternal(event)
+    return ctx.downloads.tcpStatus()
   })
 
   /* ----------------------------- arşivler ---------------------------- */

@@ -26,6 +26,17 @@ const env = { ...process.env }
 
 const feedConfig = applyFeedOverride({ root, args, env })
 
+/* C++ TCP eklentisi paketlemeden önce derlenir. Derleme başarısız olursa
+   build-native.js sıfır koduyla çıkar ve uygulama JS `net` yedeğiyle paketlenir. */
+const nativeBuild = spawnSync(process.execPath, [path.join(__dirname, 'build-native.js')], {
+  cwd: root,
+  env,
+  stdio: 'inherit'
+})
+if (nativeBuild.status !== 0) {
+  console.warn('[tcp] native derleme başarısız; JavaScript yedeğiyle devam ediliyor.')
+}
+
 if (!fs.existsSync(bin)) {
   console.error('electron-builder bulunamadı. Önce `npm install` çalıştırın.')
   cleanup(feedConfig)

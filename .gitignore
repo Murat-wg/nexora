@@ -3,5 +3,6 @@ dist/
 feed/
 certs/
 artifacts/
+native/tcp/build/
 *.log
 2588

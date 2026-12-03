@@ -651,6 +651,125 @@ a:hover {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
+.badge-state.warn {
+  color: #d97706;
+  background: color-mix(in srgb, #d97706 15%, transparent);
+}
+
+.dl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.dl-toolbar .search {
+  max-width: 460px;
+}
+
+.detail-dialog {
+  width: min(680px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  overflow: auto;
+}
+
+.detail-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.52);
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px 10px;
+}
+
+.detail-body h3 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.detail-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 22px 18px;
+}
+
+.detail-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.verify-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.verify-row .input {
+  flex: 1;
+  min-width: 240px;
+}
+
+.verify-result {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.verify-result.ok {
+  color: var(--ok);
+}
+
+.verify-result.fail {
+  color: var(--danger);
+}
+
+.badge-cat {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.speed-graph-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 4px;
+}
+
+.speed-graph {
+  background: var(--hover);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.speed-graph-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* ---------------------------------- hata --------------------------------- */
 
 .error-wrap {

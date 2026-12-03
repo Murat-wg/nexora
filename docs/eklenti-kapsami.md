@@ -67,7 +67,7 @@ eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe de
 ## Doğrulama
 
 - `npm run test:extensions` — bildirim ayrıştırıcı, HTTPS/loopback kuralı, chrome.runtime köprü sözleşmesi, Web Store katalog/akış kaynak denetimi ve mağaza UI sözleşmesi (10 kontrol).
-- `npm run dist:smoke:cdp` — paketli uygulamada uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma Web Store akışını uçtan uca doğrular (51 kontrol).
+- `npm run dist:smoke:cdp` — paketli uygulamada uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma Web Store akışını uçtan uca doğrular (52 kontrol).
 - `npm run test:security` — yürütülebilir uzantı engelleme, indirme/dosya yolları, güncelleme feed doğrulaması (10 kontrol).
 - `npm run test:sync` — gizli alanların senkron paketine girmemesi (9 kontrol).
 - `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 210/210.

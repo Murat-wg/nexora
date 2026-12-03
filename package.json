@@ -33,6 +33,8 @@
     "test:http-safety": "node scripts/test-http-safety.js",
     "test:native-messaging": "node scripts/test-native-messaging.js",
     "test:downloads": "node scripts/test-download-manager.js",
+    "test:tcp": "node scripts/test-tcp.js",
+    "build:native": "node scripts/build-native.js",
     "test:isolation": "node scripts/test-process-isolation.js",
     "test:tab-memory": "node scripts/test-tab-memory.js",
     "test:privacy": "node scripts/test-network-zero.js",
@@ -53,7 +55,8 @@
   },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "node-gyp": "^13.1.0"
   },
   "overrides": {
     "minimatch": "11.0.9",
@@ -65,11 +68,13 @@
     "files": [
       "src/**/*",
       "assets/**/*",
+      "native/tcp/build/Release/*.node",
       "package.json"
     ],
     "asarUnpack": [
       "src/store/extensions/**/*",
       "src/main/worker/**/*",
+      "native/**/*.node",
       "node_modules/7zip-bin/win/x64/7za.exe"
     ],
     "win": {

@@ -60,7 +60,14 @@ if (internal) {
 
     downloads: {
       list: () => invoke('internal:downloads:list'),
-      action: (action, id) => invoke('internal:downloads:action', { action, id })
+      action: (action, id, value) => invoke('internal:downloads:action', { action, id, value }),
+      mirrors: (url) => invoke('internal:downloads:mirrors', { url }),
+      setMirrors: (url, mirrors) => invoke('internal:downloads:action', { action: 'mirrors', url, mirrors }),
+      schedule: (id, at) => invoke('internal:downloads:action', { action: 'schedule', id, at }),
+      speedHistory: (id) => invoke('internal:downloads:speed-history', { id }),
+      category: (filename, mime) => invoke('internal:downloads:category', { filename, mime }),
+      autoRetry: (id) => invoke('internal:downloads:action', { action: 'auto-retry', id }),
+      tcpStatus: () => invoke('internal:downloads:tcp-status')
     },
 
     archives: {

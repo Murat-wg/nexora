@@ -36,6 +36,14 @@ let info = null
 let fileAssocStatus = null
 let telemetryStatus = null
 let safeBrowsingStatus = null
+let tcpStatus = null
+
+function tcpStatusLabel() {
+  if (!settings.downloadTcpEngine) return 'Kapalı — düz HTTP indirmeleri Chromium üzerinden yapılır'
+  if (!tcpStatus) return 'Durum alınamadı'
+  const backend = tcpStatus.native ? 'C++ Winsock' : 'JS yedeği (Node net)'
+  return `${backend} hazır · yalnızca http://`
+}
 
 function settingRow(label, desc, control) {
   return `<div class="setting">
@@ -52,14 +60,16 @@ function switchControl(key) {
 }
 
 function segmentedControl(key, options) {
+  const current = String(settings[key] ?? '')
   return `<div class="segmented">${options
-    .map(([value, label]) => `<button data-seg="${key}" data-value="${esc(value)}" class="${settings[key] === value ? 'on' : ''}">${esc(label)}</button>`)
+    .map(([value, label]) => `<button data-seg="${key}" data-value="${esc(value)}" class="${current === String(value) ? 'on' : ''}">${esc(label)}</button>`)
     .join('')}</div>`
 }
 
 function selectControl(key, options) {
+  const current = String(settings[key] ?? '')
   return `<select class="select" data-select="${key}">${options
-    .map(([value, label]) => `<option value="${esc(value)}" ${settings[key] === value ? 'selected' : ''}>${esc(label)}</option>`)
+    .map(([value, label]) => `<option value="${esc(value)}" ${current === String(value) ? 'selected' : ''}>${esc(label)}</option>`)
     .join('')}</select>`
 }
 
@@ -225,6 +235,49 @@ function render() {
             <button class="btn" id="openFolderBtn">${ICONS.folder} Klasörü aç</button>
           </div>
         </div>`
+    )}
+    ${card(
+      'İndirme davranışı',
+      'Kuyruk, hız sınırı ve indirme güvenliği',
+      settingRow('Eşzamanlı indirme', 'Aynı anda etkin olacak indirme sayısı; diğerleri sırada bekler', selectControl('downloadConcurrency', [
+        ['1', '1 dosya'],
+        ['2', '2 dosya'],
+        ['3', '3 dosya'],
+        ['4', '4 dosya'],
+        ['5', '5 dosya'],
+        ['6', '6 dosya']
+      ])) +
+        settingRow('Hız sınırı', 'Tüm etkin indirmeler için yaklaşık üst sınır', selectControl('downloadSpeedLimit', [
+          ['0', 'Sınırsız'],
+          ['256', '256 KB/s'],
+          ['512', '512 KB/s'],
+          ['1024', '1 MB/s'],
+          ['2048', '2 MB/s'],
+          ['5120', '5 MB/s']
+        ])) +
+        settingRow('Parçalı indirme (deneysel)', 'Aralık destekleyen HTTP(S) sunucularında dosyayı paralel parçalara böler; kaydetmeden önce sor seçeneğiyle kullanılmaz', switchControl('segmentedDownloads')) +
+        settingRow('C++ TCP aktarımı (deneysel)', 'Düz http:// indirmelerinde yerleşik C++ Winsock motorunu kullanır; HTTPS, proxy, çerez ve TLS Chromium üzerinde kalır', switchControl('downloadTcpEngine')) +
+        settingRow('TCP motor durumu', 'Etkin arka uç ve derleme durumu', `<span class="desc" data-no-i18n style="max-width:320px;text-align:right">${esc(tcpStatusLabel())}</span>`) +
+        settingRow('Yükleyici uyarısı', 'EXE/MSI indirmelerinde başlamadan önce güvenlik onayı iste', switchControl('warnInstallers')) +
+        settingRow('Windows Defender taraması', 'Tamamlanan yürütülebilir ve arşiv dosyalarını yerel Defender ile tara', switchControl('scanDownloads')) +
+        settingRow('Proxy', 'HTTP(S) proxy kuralları (ör. http=127.0.0.1:8080;https=127.0.0.1:8080;bypass=localhost)', `<input class="input" id="downloadProxyInput" value="${esc(settings.downloadProxy || '')}" style="width: 320px" />`) +
+        settingRow('Otomatik yeniden deneme', 'Başarısız olan indirmeleri aralıklı olarak tekrar dene', switchControl('downloadAutoRetry')) +
+        settingRow('Maksimum tekrar deneme', 'Otomatik yeniden deneme için en fazla deneme sayısı', selectControl('downloadMaxRetries', [
+          ['0', 'Yok'],
+          ['1', '1 deneme'],
+          ['2', '2 deneme'],
+          ['3', '3 deneme'],
+          ['5', '5 deneme'],
+          ['10', '10 deneme']
+        ])) +
+        settingRow('Tekrar deneme gecikmesi', 'İlk yeniden deneme arasındaki bekleme süresi (saniye)', selectControl('downloadRetryDelay', [
+          ['1', '1 sn'],
+          ['5', '5 sn'],
+          ['10', '10 sn'],
+          ['30', '30 sn'],
+          ['60', '1 dk']
+        ])) +
+        settingRow('Hız grafiği', 'İndirme ayrıntılarında hız geçmişi grafiğini göster', switchControl('downloadSpeedGraph'))
     )}
 
     <div class="section-title">Güvenlik ve performans</div>
@@ -606,6 +659,10 @@ function wire() {
       const value = event.target.value.trim() || 'nexora://newtab'
       if (value !== settings.homepage) await save('homepage', value)
     }
+    if (event.target.id === 'downloadProxyInput') {
+      const value = event.target.value.trim()
+      if (value !== settings.downloadProxy) await save('downloadProxy', value)
+    }
   }, true)
 }
 
@@ -626,6 +683,9 @@ async function init() {
   }
   if (api.safeBrowsing && api.safeBrowsing.status) {
     safeBrowsingStatus = await api.safeBrowsing.status().catch(() => null)
+  }
+  if (api.downloads && api.downloads.tcpStatus) {
+    tcpStatus = await api.downloads.tcpStatus().catch(() => null)
   }
   if (api.onSafeBrowsing) {
     api.onSafeBrowsing((status) => {
