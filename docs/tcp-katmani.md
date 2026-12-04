@@ -1,13 +1,15 @@
 # C++ TCP/IP katmanı
 
 Nexora, indirme yöneticisinin düz HTTP aktarımlarında kullanabileceği gerçek bir
-Winsock TCP katmanı içerir. Katman üç parçadan oluşur:
+Winsock TCP katmanı içerir. Katman şu parçalardan oluşur:
 
 | Katman | Dosya | Görev |
 | --- | --- | --- |
 | C++ eklenti | `native/tcp/tcp_addon.cc` | Winsock soketleri, bağlantı iş parçacıkları, thread-safe olay köprüsü |
 | JS köprüsü | `src/main/tcp.js` | `connect`, `createServer`, olaylar, `net` yedeği, durum bilgisi |
 | HTTP istemcisi | `src/main/tcp-http.js` | HTTP/1.1 istek satırı, başlık/gövde ayrıştırma, chunked, yönlendirme |
+| FTP istemcisi | `src/main/ftp.js` | USER/PASS, pasif/aktif mod, FTPS, SIZE/REST, RETR |
+| FTP akış motoru | `src/main/ftp-download.js` | Aralık/boyut yokken tek akış indirmesi, SHA-256, hız/duraklatma |
 
 ## Mimari
 
@@ -17,7 +19,10 @@ renderer (nexora://)
       ▼
 ana süreç (src/main)
   ├─ downloads.js ──► tcp-http.js ──► tcp.js ──► nexora_tcp.node (C++ / Winsock)
-  │                                    └──────► node:net (yedek)
+  │        │                           └──────► node:net (yedek)
+  │        └────────► ftp.js ─────────► tcp.js (düz FTP)
+  │                     └────────────► node:net / node:tls (FTPS)
+  │        └────────► ftp-download.js (tek akış)
   └─ IPC: internal:downloads:tcp-status
 ```
 
@@ -76,6 +81,23 @@ zorla devre dışı bırakır (testlerde kullanılır).
   `Chromium ağ katmanı` gösterir.
 - Ayarlar sayfasındaki **TCP motor durumu** satırı etkin arka ucu gösterir.
 
+### FTP ve FTPS
+
+FTP, Chromium'da desteklenmediği için `ftp://`, `ftps://` ve `ftpes://`
+gezinmeleri yakalanır ve doğrudan indirme yöneticisine devredilir. Düz FTP,
+`downloadTcpEngine` ayarından bağımsız olarak bu katmanın soketleri üzerinden
+çalışır; FTPS'te TLS, Node.js TLS yığınıyla sağlanır.
+
+- **Pasif/aktif mod**: önce EPSV, sonra PASV denenir; ikisi de yoksa EPRT/PORT
+  ile aktif moda geçilir.
+- **Aralık desteği**: `SIZE` ve `REST` varsa HTTP Range gibi parçalı indirme
+  yapılır. Yoksa dosya tek `RETR` akışıyla geçici dosyaya yazılır, SHA-256
+  hesaplanır ve hedefe taşınır.
+- **TLS doğrulaması**: `ftpVerifyTls` (varsayılan açık) sistem güven deposunu
+  kullanır. Kapatmak bağlantıyı gizlice dinlemeye açık hale getirir.
+- **Bounce koruması**: veri bağlantısı her zaman kontrol bağlantısının
+  sunucusuna açılır; PASV yanıtındaki IP yok sayılır.
+
 TCP motoru Chromium'un güvenlik ağını (proxy, çerez, HSTS, güvenli gezinme)
 atladığı için varsayılan olarak kapalıdır. Yalnızca güvenilen düz HTTP
 kaynaklarında açılması önerilir.
@@ -90,7 +112,9 @@ kaynaklarında açılması önerilir.
 | HTTP/2, HTTP/3, QUIC | Bu katmanda yok; Chromium yönetir |
 | Proxy / PAC | Desteklenmez; Chromium yönetir |
 | Kimlik doğrulama / çerez | Desteklenmez; Chromium yönetir |
-| FTP / Torrent | Desteklenmez |
+| FTP (`ftp://`) | Desteklenir: pasif (EPSV→PASV) ve aktif (EPRT/PORT), `SIZE`/`REST` yokluğunda tek akış |
+| FTPS (`ftpes://`, `ftps://`) | Desteklenir: açık `AUTH TLS` ve örtük TLS (varsayılan port 990) |
+| Torrent | Desteklenmez |
 
 ## Derleme
 
@@ -111,17 +135,22 @@ başarısız olursa paketleme durmaz; uygulama JS yedeğiyle çalışır.
 
 ```powershell
 npm run test:tcp
+npm run test:ftp
 ```
 
 Testler loopback üzerinde gerçek TCP yankısı, HTTP Range, chunked gövde,
 yönlendirme, `probeRange` ve dört parçalı `SegmentedDownload` akışını sınar.
 Ayrıca aynı paket `NEXORA_TCP_BACKEND=js` ile alt süreçte yeniden koşulur;
-iki arka uç da doğrulanır. Harici ağ gerekmez.
+iki arka uç da doğrulanır. `test:ftp` ise loopback FTP/FTPS sunucusuna karşı
+pasif/aktif mod, `SIZE`/`REST` yokluğunda akış indirmesi, açık/örtük TLS ve
+aktif TLS veri kanalı, kimlik doğrulama ve iptal yollarını sınar. Harici ağ
+gerekmez.
 
 ## Sınırlamalar
 
 - **Windows'a özgü**: C++ tarafı Winsock kullanır; diğer platformlarda JS yedeği devreye girer.
-- **TLS yok**: şifreli indirmeler her zaman Chromium üzerinden yapılır.
+- **HTTP TLS yok**: şifreli HTTP indirmeler her zaman Chromium üzerinden yapılır.
+- **FTP TLS**: FTPS, Node.js TLS yığınıyla bu katmanın dışında sonlandırılır; düz FTP C++ soketlerini kullanır.
 - **HTTP/2 yok**: düz TCP motoru HTTP/1.1 konuşur.
 - **Tek soket / parça**: her Range isteği ayrı bir TCP bağlantısı açar.
 - **Yeniden deneme**: bağlantı koparsa mevcut parça dosyası korunur ve motor kaldığı yerden devam eder.

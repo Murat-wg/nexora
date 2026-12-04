@@ -278,8 +278,8 @@ function showDetails(item) {
       <dt>Kategori</dt><dd>${esc(categoryLabel(item))}</dd>
       <dt>Adres</dt><dd>${esc(item.url || '—')}</dd>
       <dt>Boyut</dt><dd>${esc(fmtBytes(item.total || item.received))}</dd>
-      <dt>İndirme biçimi</dt><dd>${item.mode === 'segmented' ? 'Parçalı (HTTP Range)' : 'Normal'}</dd>
-      <dt>Aktarım</dt><dd>${item.transport === 'tcp' ? 'TCP (düz HTTP)' : 'Chromium ağ katmanı'}</dd>
+      <dt>İndirme biçimi</dt><dd>${item.mode === 'segmented' ? (item.stream ? 'Tek akış (FTP)' : 'Parçalı (HTTP Range)') : 'Normal'}</dd>
+      <dt>Aktarım</dt><dd>${item.transport === 'tcp' ? 'TCP (düz HTTP)' : item.transport === 'ftp' ? 'FTP / FTPS' : 'Chromium ağ katmanı'}</dd>
       <dt>Kayıt yolu</dt><dd>${esc(item.path || '—')}</dd>
       <dt>Bitiş</dt><dd>${item.endedAt ? esc(new Date(item.endedAt).toLocaleString('tr-TR')) : '—'}</dd>
       <dt>Zamanlama</dt><dd>${item.scheduled ? new Date(item.scheduleAt || 0).toLocaleString('tr-TR') : 'Zamanlanmamış'}</dd>

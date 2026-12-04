@@ -258,6 +258,8 @@ function render() {
         settingRow('Parçalı indirme (deneysel)', 'Aralık destekleyen HTTP(S) sunucularında dosyayı paralel parçalara böler; kaydetmeden önce sor seçeneğiyle kullanılmaz', switchControl('segmentedDownloads')) +
         settingRow('C++ TCP aktarımı (deneysel)', 'Düz http:// indirmelerinde yerleşik C++ Winsock motorunu kullanır; HTTPS, proxy, çerez ve TLS Chromium üzerinde kalır', switchControl('downloadTcpEngine')) +
         settingRow('TCP motor durumu', 'Etkin arka uç ve derleme durumu', `<span class="desc" data-no-i18n style="max-width:320px;text-align:right">${esc(tcpStatusLabel())}</span>`) +
+        settingRow('FTP indirmeleri', 'ftp://, ftps:// ve ftpes:// desteklenir. Pasif/aktif mod, SIZE/REST olmayan sunucularda tek akış ve örtük/açık FTPS otomatik seçilir', `<span class="desc" data-no-i18n style="max-width:320px;text-align:right">Desteklenir · FTP + FTPS</span>`) +
+        settingRow('FTP TLS doğrulaması', 'FTPS sertifikasını sistem güven deposuna göre doğrular. Kapatmak bağlantıyı gizlice dinlemeye açık hale getirir', switchControl('ftpVerifyTls')) +
         settingRow('Yükleyici uyarısı', 'EXE/MSI indirmelerinde başlamadan önce güvenlik onayı iste', switchControl('warnInstallers')) +
         settingRow('Windows Defender taraması', 'Tamamlanan yürütülebilir ve arşiv dosyalarını yerel Defender ile tara', switchControl('scanDownloads')) +
         settingRow('Proxy', 'HTTP(S) proxy kuralları (ör. http=127.0.0.1:8080;https=127.0.0.1:8080;bypass=localhost)', `<input class="input" id="downloadProxyInput" value="${esc(settings.downloadProxy || '')}" style="width: 320px" />`) +

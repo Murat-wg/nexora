@@ -16,6 +16,7 @@ hız sınırı, SHA-256, isteğe bağlı parçalı indirme ve Windows Defender t
 | **Hız limitleme** | KB/s cinsinden toplam üst sınır; native ve parçalı indirmelerde uygulanır |
 | **Bölünmüş indirme** | HTTP Range ile paralel parça indirme; desteklenmeyen sunucularda native akışa döner |
 | **C++ TCP aktarımı** | Deneysel; düz `http://` parçalı indirmelerinde yerleşik Winsock motorunu kullanır (ayrıntı: [`tcp-katmani.md`](tcp-katmani.md)) |
+| **FTP / FTPS** | `ftp://`, `ftps://` ve `ftpes://` indirmeleri; pasif/aktif mod, açık/örtük TLS, `SIZE`/`REST` yokluğunda tek akış |
 | **EXE/MSI uyarısı** | Varsayılanı **İptal** olan onay diyaloğu; yürütülebilir dosyalar otomatik açılmaz |
 | **Kategori sistemi** | Dosya uzantısı/MIME ile otomatik kategorileme (görsel, video, ses, arşiv, belge, yürütülebilir, diğer) |
 | **Hız grafiği** | Ayrıntı diyaloğunda son 40 hız örneğinin çubuk grafiği |
@@ -34,6 +35,7 @@ hız sınırı, SHA-256, isteğe bağlı parçalı indirme ve Windows Defender t
 | `downloadSegments` | `4` | Parçalı indirme aralık sayısı (2–8) |
 | `segmentedDownloads` | `false` | HTTP Range parçalı indirme (deneysel) |
 | `downloadTcpEngine` | `false` | Düz HTTP parçalı indirmelerinde C++ TCP motoru |
+| `ftpVerifyTls` | `true` | FTPS sertifika doğrulaması (sistem güven deposu) |
 | `scanDownloads` | `true` | Riskli dosyaları Defender ile tara |
 | `warnInstallers` | `true` | EXE/MSI onayı isteme |
 | `downloadAutoRetry` | `true` | Başarısız indirmeleri otomatik tekrar dene |
@@ -49,7 +51,7 @@ Tüm anahtarlar yerel `nexora.json` dosyasında tutulur; senkron paketine girmez
 
 - **HTTP/2**: Chromium'un ağ katmanı tarafından otomatik kullanılır; sunucu destekliyorsa negotiation otomatik yapılır.
 - **HTTP/3 / QUIC**: Chromium ayarlarına bağlı olarak otomatik etkinleştirilir; indirme yöneticisi ek yapılandırma gerektirmez.
-- **FTP**: Chromium FTP desteği sınırlıdır ve kaldırılmakta; `ftp:` şemalı indirmeler güvenilir olmayabilir.
+- **FTP**: Chromium FTP desteğini kaldırdığı için `ftp://`, `ftps://` ve `ftpes://` adresleri yakalanıp indirme yöneticisine devredilir. Pasif mod (EPSV→PASV) yoksa aktif moda (EPRT/PORT) geçilir. `SIZE`/`REST` yoksa dosya tek akışla indirilir. FTPS sertifikaları `ftpVerifyTls` açıkken sistem güven deposuyla doğrulanır.
 - **Torrent**: Yerel olarak desteklenmez; WebTorrent gibi bir kütüphane eklenmesi gerekir.
 - **Proxy**: Electron `session.setProxy` üzerinden uygulanır; yalnızca `will-download` akışında etkilidir.
 
@@ -58,9 +60,10 @@ Tüm anahtarlar yerel `nexora.json` dosyasında tutulur; senkron paketine girmez
 ```powershell
 npm run test:downloads   # 11 kontrol: kuykur, Range, SHA-256, Defender, otomatik deneme, zamanlama
 npm run test:tcp         # 11 kontrol: C++ TCP / JS net yedeği, HTTP Range, chunked, yönlendirme
+npm run test:ftp         # 20 kontrol: pasif/aktif FTP, FTPS (açık/örtük/aktif TLS), SIZE/REST yokluğu, akış indirmesi
 npm run test:security    # yürütülebilir açma engeli ve IPC yolları
-npm run test:parity      # preload ↔ ipcMain kanal eşleşmesi (213 kanal)
-npm run dist:smoke:cdp   # 52 kontrol: normal + parçalı indirme, SHA-256, geçici dosya temizliği
+npm run test:parity      # preload ↔ ipcMain kanal eşleşmesi (214 kanal)
+npm run dist:smoke:cdp   # 54 kontrol: normal + parçalı indirme, SHA-256, geçici dosya temizliği
 ```
 
 `test:downloads` gerçek bir loopback HTTP sunucusuna karşı `206 Partial Content`

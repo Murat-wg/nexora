@@ -71,6 +71,7 @@ const DEFAULT_SETTINGS = {
   downloadSpeedLimit: 0, // KB/s, 0 = sınırsız
   segmentedDownloads: false,
   downloadTcpEngine: false, // düz http:// indirmelerinde C++ TCP motoru; HTTPS Chromium'da kalır
+  ftpVerifyTls: true, // FTPS sertifika doğrulaması; kapatılırsa yalnızca bilinçli kullanım için
   scanDownloads: true,
   warnInstallers: true,
   restoreSession: true,

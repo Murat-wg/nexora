@@ -65,6 +65,9 @@ jobs:
       - name: C++ TCP katmanı denetimi
         run: npm run test:tcp
 
+      - name: FTP/FTPS katmanı denetimi
+        run: npm run test:ftp
+
       - name: Süreç izolasyonu ve çökme kurtarma denetimi
         run: node scripts/test-process-isolation.js
 

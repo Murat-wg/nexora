@@ -383,8 +383,10 @@ napi_value BuildSocket(napi_env env, TcpSocket* sock, napi_value dispatch) {
     TcpSocket* s = UnwrapSocket(e, self);
     if (s == nullptr) return nullptr;
     MarkClosing(s);
-    JoinSocket(s);
+    /* Önce soketi kapat: okuyucu iş parçacığı `recv` içinde bekliyorsa
+       ancak bu şekilde uyanır. Aksi hâlde `join` kilitlenebilir. */
     CloseFd(s);
+    JoinSocket(s);
     ReleaseRef(s);
     napi_value undefined = nullptr;
     napi_get_undefined(e, &undefined);
@@ -472,8 +474,8 @@ napi_value BuildSocket(napi_env env, TcpSocket* sock, napi_value dispatch) {
     TcpSocket* s = static_cast<TcpSocket*>(data);
     if (s == nullptr) return;
     MarkClosing(s);
-    JoinSocket(s);
     CloseFd(s);
+    JoinSocket(s);
     if (s->tsfn != nullptr) {
       napi_release_threadsafe_function(s->tsfn, napi_tsfn_release);
       s->tsfn = nullptr;

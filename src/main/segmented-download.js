@@ -483,6 +483,20 @@ function probeRange(url, session, requestFactory = electronRequest) {
       const lastModified = String(response.headers['last-modified'] || '')
       const disposition = String(response.headers['content-disposition'] || '')
 
+      /* Sunucu aralık desteğinin olmadığını açıkça bildiriyorsa (FTP akışı,
+         bazı dinamik uç noktalar) 206 denemesi yapmadan akış moduna geç. */
+      if (acceptRanges === 'none') {
+        finish({
+          supported: false,
+          total: contentRange && contentRange.total != null ? contentRange.total : contentLength,
+          etag,
+          lastModified,
+          disposition,
+          acceptRanges
+        })
+        return
+      }
+
       if (status === 206 && contentRange && contentRange.total != null) {
         finish({
           supported: true,

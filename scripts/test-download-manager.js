@@ -53,7 +53,12 @@ check('indirme yöneticisi güvenli gezinme ve açma sözleşmesini koruyor', ()
     /cleanupTemp\(/,
     /transportFactory\(/,
     /tcpStatus\(\)/,
-    /downloadTcpEngine/
+    /downloadTcpEngine/,
+    /createFtpRequestFactory/,
+    /FtpStreamDownload/,
+    /startFtpStream\(/,
+    /retryFtp\(/,
+    /ftpVerifyTls/
   ]
   for (const pattern of patterns) assert.match(downloads, pattern)
 })
@@ -72,6 +77,7 @@ check('ayarlar, IPC ve preload yeni indirme eylemlerini eşleştiriyor', () => {
   assert.match(store, /downloadProxy/)
   assert.match(store, /downloadSpeedGraph/)
   assert.match(store, /downloadTcpEngine/)
+  assert.match(store, /ftpVerifyTls:\s*true/)
 
   const ipc = source('src/main/ipc.js')
   assert.match(ipc, /case 'verify':/)

@@ -18,8 +18,10 @@ const {
   sha256File
 } = require('./download-utils')
 const { SegmentedDownload, probeRange } = require('./segmented-download')
+const { FtpStreamDownload } = require('./ftp-download')
 const tcpTransport = require('./tcp')
 const { createTcpRequestFactory, isTcpEligible } = require('./tcp-http')
+const { createFtpRequestFactory, isFtpEligible, parseFtpUrl } = require('./ftp')
 
 let nextId = 1
 
@@ -148,7 +150,7 @@ class DownloadManager extends EventEmitter {
         rec.scheduleAt = Number(rec.scheduleAt || 0)
         rec.mirrorUrls = Array.isArray(rec.mirrorUrls) ? rec.mirrorUrls : []
         rec.speedHistory = Array.isArray(rec.speedHistory) ? rec.speedHistory : []
-        rec.transport = rec.transport === 'tcp' ? 'tcp' : 'chromium'
+        rec.transport = rec.transport === 'tcp' || rec.transport === 'ftp' ? rec.transport : 'chromium'
         if (rec.scan && rec.scan.state === 'pending') {
           rec.scan = { state: 'error', detail: 'Tarama tamamlanmadı' }
         }
@@ -225,12 +227,25 @@ class DownloadManager extends EventEmitter {
     return this._tcpFactory
   }
 
+  /**
+   * FTP için Chromium'da hiçbir aktarım yolu yoktur; bu yüzden FTP her
+   * zaman C++ TCP katmanını (yoksa JS `net` yedeğini) kullanır. FTPS
+   * bağlantılarında TLS, Node.js TLS yığınıyla sağlanır.
+   */
+  ftpFactory() {
+    return createFtpRequestFactory(tcpTransport, {
+      verifyTls: this.settings().ftpVerifyTls !== false
+    })
+  }
+
   transportFactory(url) {
+    if (isFtpEligible(url)) return this.ftpFactory()
     const factory = this.tcpFactory()
     return factory && isTcpEligible(url) ? factory : null
   }
 
   transportName(url) {
+    if (isFtpEligible(url)) return 'ftp'
     return this.transportFactory(url) ? 'tcp' : 'chromium'
   }
 
@@ -238,7 +253,9 @@ class DownloadManager extends EventEmitter {
     return {
       ...tcpTransport.status(),
       enabled: this.tcpEnabled(),
-      eligibleProtocols: ['http:']
+      ftpEnabled: true,
+      eligibleProtocols: ['http:'],
+      ftpProtocols: ['ftp:', 'ftps:', 'ftpes:']
     }
   }
 
@@ -405,7 +422,7 @@ class DownloadManager extends EventEmitter {
   begin({ event, item, session, isPrivate, url, mirrors }) {
     let protocol = ''
     try { protocol = new URL(url).protocol } catch { protocol = '' }
-    if (!['http:', 'https:', 'blob:', 'data:', 'file:'].includes(protocol)) {
+    if (!['http:', 'https:', 'blob:', 'data:', 'file:', 'ftp:', 'ftps:', 'ftpes:'].includes(protocol)) {
       try { event.preventDefault() } catch { /* yoksay */ }
       try { item.cancel() } catch { /* yoksay */ }
       return
@@ -648,8 +665,31 @@ class DownloadManager extends EventEmitter {
     })
   }
 
+  /**
+   * Chromium `ftp://`, `ftps://` ve `ftpes://` adreslerini yüklemediği için
+   * indirme doğrudan buradan başlatılır. Adres çözümlenemezse `false` döner.
+   */
+  startFtp(url, session, opts = {}) {
+    const parsed = parseFtpUrl(url)
+    if (!parsed || parsed.directory) {
+      this.emit('notice', { message: 'Geçersiz FTP adresi: bir dosya belirtin.' })
+      return false
+    }
+    const filename = parsed.filename || filenameFromURL(url) || 'indirme'
+    this.startTakeover({
+      url,
+      filename,
+      mime: 'application/octet-stream',
+      session,
+      isPrivate: opts.private,
+      category: categoryFor(filename, ''),
+      ftp: true
+    })
+    return true
+  }
+
   /** Toplam baytı ve aralık desteğini sınayıp parçalı indirmeyi başlatır. */
-  startTakeover({ url, filename, mime, session, isPrivate, category = '', mirrors = [] }) {
+  startTakeover({ url, filename, mime, session, isPrivate, category = '', mirrors = [], ftp = false }) {
     let target = ''
     try {
       fs.mkdirSync(this.dir(), { recursive: true })
@@ -667,6 +707,8 @@ class DownloadManager extends EventEmitter {
       private: isPrivate,
       mode: 'segmented'
     })
+    rec.ftp = !!ftp
+    if (rec.ftp) rec.transport = 'ftp'
     rec.category = category || categoryFor(filename, mime)
     rec.mirrorUrls = mirrors.slice()
     if (mirrors.length) this.mirrorUrls.set(url, mirrors.slice())
@@ -682,11 +724,34 @@ class DownloadManager extends EventEmitter {
     const factory = this.transportFactory(rec.url)
     const probe = await probeRange(rec.url, entry.session, factory || undefined)
     if (rec.state === 'cancelled') return
-    if (!probe || !probe.supported || !probe.total) {
+    if (!probe) {
+      if (rec.ftp) {
+        this.failFtp(rec)
+        return
+      }
       this.fallbackNative(rec, entry.session)
       return
     }
-    rec.transport = factory ? 'tcp' : 'chromium'
+    if (!probe.supported || !probe.total) {
+      /* FTP'de aralık/boyut yoksa Chromium yedeği yoktur; tek akış indirmesine
+         geçilir. Diğer protokollerde normal indirmeye düşülür. */
+      if (rec.ftp) {
+        rec.total = probe.total || 0
+        rec.etag = probe.etag || ''
+        rec.lastModified = probe.lastModified || ''
+        rec.probe = probe
+        if (this.runningCount() >= this.concurrency()) {
+          this.queueEntry(rec)
+        } else {
+          rec.state = 'progressing'
+          this.startSegmented(rec, entry, probe)
+        }
+        return
+      }
+      this.fallbackNative(rec, entry.session)
+      return
+    }
+    rec.transport = this.transportName(rec.url)
     rec.total = probe.total
     rec.etag = probe.etag || ''
     rec.lastModified = probe.lastModified || ''
@@ -700,11 +765,16 @@ class DownloadManager extends EventEmitter {
   }
 
   startSegmented(rec, entry, probe) {
+    if (rec.ftp && (!probe || probe.supported === false)) {
+      this.startFtpStream(rec, entry, probe)
+      return
+    }
     rec.state = 'progressing'
     rec.queued = false
     rec.error = ''
+    rec.stream = false
     const request = this.transportFactory(rec.url) || undefined
-    rec.transport = request ? 'tcp' : 'chromium'
+    rec.transport = this.transportName(rec.url)
     const engine = new SegmentedDownload({
       id: rec.id,
       url: rec.url,
@@ -779,6 +849,104 @@ class DownloadManager extends EventEmitter {
         this.autoRetry(rec.id)
       }
     })
+  }
+
+  /* FTP'de SIZE/REST yoksa tek RETR akışı kullanılır. */
+  startFtpStream(rec, entry, probe) {
+    rec.state = 'progressing'
+    rec.queued = false
+    rec.error = ''
+    rec.stream = true
+    rec.transport = 'ftp'
+    rec.total = (probe && probe.total) || rec.total || 0
+    const engine = new FtpStreamDownload({
+      id: rec.id,
+      url: rec.url,
+      targetPath: rec.path,
+      total: rec.total,
+      speedLimit: this.speedLimitBps(),
+      request: this.transportFactory(rec.url),
+      tempPath: `${rec.path}.nexora-part`
+    })
+    entry.engine = engine
+    let lastTick = Date.now()
+    let lastBytes = rec.received || 0
+
+    engine.on('progress', ({ received, total, paused }) => {
+      rec.received = received
+      if (total) rec.total = total
+      rec.paused = !!paused
+      const now = Date.now()
+      const dt = now - lastTick
+      if (dt > 250) {
+        rec.speed = Math.max(0, ((received - lastBytes) / dt) * 1000)
+        this.sampleSpeed(rec.id, rec.speed, rec.received)
+        lastTick = now
+        lastBytes = received
+      }
+      this.changed()
+    })
+
+    engine.start().then((result) => {
+      entry.engine = null
+      if (rec.state === 'cancelled') return
+      rec.state = 'completed'
+      rec.received = result.received || rec.total
+      rec.total = result.total || rec.total
+      rec.endedAt = Date.now()
+      rec.speed = 0
+      rec.paused = false
+      rec.throttled = false
+      rec.queued = false
+      rec.sha256 = result.hash || ''
+      rec.hashState = rec.sha256 ? 'done' : ''
+      rec.archive = !!isArchiveFile(rec.path, rec.mime, rec.filename)
+      this.clearRetryState(rec.id)
+      this.clearSpeedHistory(rec.id)
+      this.changed()
+      this.saveHistory()
+      this.pump()
+      this.finalize(rec)
+    }).catch((error) => {
+      entry.engine = null
+      this.queue = this.queue.filter((id) => id !== rec.id)
+      if (error && error.code === 'cancelled') {
+        rec.state = 'cancelled'
+      } else {
+        rec.state = 'interrupted'
+        rec.error = error && error.message ? error.message : 'FTP indirmesi başarısız'
+        rec.canResume = true
+      }
+      rec.endedAt = Date.now()
+      rec.speed = 0
+      rec.paused = false
+      rec.queued = false
+      rec.userPaused = false
+      this.changed()
+      this.saveHistory()
+      this.pump()
+      if (rec.state === 'interrupted' && this.autoRetry()) {
+        this.autoRetry(rec.id)
+      }
+    })
+  }
+
+  /* FTP'de Chromium yedeği yoktur: sunucuya ulaşılamıyorsa kayıt hata
+     durumunda kalır, sessizce başka bir aktarıma geçilmez. */
+  failFtp(rec) {
+    const tempDir = `${rec.path}.nexora-part`
+    fsp.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+    fsp.rm(`${rec.path}.nexora-merge`, { force: true }).catch(() => {})
+    rec.state = 'interrupted'
+    rec.error = 'FTP sunucusuna bağlanılamadı veya dosya bulunamadı.'
+    rec.canResume = true
+    rec.endedAt = Date.now()
+    rec.speed = 0
+    rec.paused = false
+    rec.queued = false
+    this.changed()
+    this.saveHistory()
+    this.emit('notice', { message: rec.error })
   }
 
   fallbackNative(rec, session) {
@@ -1135,6 +1303,10 @@ class DownloadManager extends EventEmitter {
     }
 
     const session = (entry && entry.session) || this.lastSession
+    if (rec.ftp) {
+      this.retryFtp(rec, session)
+      return this.list()
+    }
     if (!rec.url || !session || typeof session.downloadURL !== 'function') return this.list()
 
     const mirrors = this.getMirrors(rec.url)
@@ -1161,6 +1333,23 @@ class DownloadManager extends EventEmitter {
       this.emit('notice', { message: 'İndirme yeniden başlatılamadı: ' + err.message })
     }
     return this.list()
+  }
+
+  async retryFtp(rec, session) {
+    const entry = this.byId.get(rec.id)
+    if (!entry || !rec.url) return
+    rec.state = 'probing'
+    rec.error = ''
+    rec.endedAt = 0
+    rec.canResume = false
+    rec.queued = false
+    rec.throttled = false
+    rec.userPaused = false
+    rec.stream = false
+    rec.probe = null
+    if (session) entry.session = session
+    this.changed()
+    await this.probeAndStart(rec, entry)
   }
 
   async retrySegmented(rec, session, overrideUrl = null) {

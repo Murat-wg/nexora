@@ -718,6 +718,20 @@ class NexoraWindow {
     return tab
   }
 
+  /* Chromium `ftp://`, `ftps://` ve `ftpes://` adreslerini yüklemez;
+     indirmeyi doğrudan yöneticiye devreder. Dönüş değeri gezinmenin
+     durdurulup durdurulmadığını belirtir. */
+  startFtpDownload(url, wc) {
+    const downloads = this.ctx && this.ctx.downloads
+    if (!downloads || typeof downloads.startFtp !== 'function') {
+      this.toast('FTP indirmeleri kullanılamıyor')
+      return true
+    }
+    const started = downloads.startFtp(url, wc ? wc.session : null, { private: !!this.incognito })
+    if (started) this.toast('FTP indirmesi indirme yöneticisine eklendi')
+    return true
+  }
+
   loadURL(tab, target, opts = {}) {
     if (!tab || !target) return
 
@@ -727,6 +741,11 @@ class NexoraWindow {
         this.showBlocked(tab, target, check)
         return
       }
+    }
+
+    if (/^(?:ftp|ftpes|ftps):\/\//i.test(target)) {
+      this.startFtpDownload(target, tab.wc)
+      return
     }
 
     let finalTarget = target
@@ -1015,6 +1034,10 @@ class NexoraWindow {
         else this.toast('Bu adres uygulama kapsamı dışında')
         return { action: 'deny' }
       }
+      if (/^(?:ftp|ftpes|ftps):\/\//i.test(url)) {
+        this.startFtpDownload(url, tab.wc)
+        return { action: 'deny' }
+      }
       if (/^(blob|data):/i.test(url)) {
         /* Bu URL'ler yeni sekmede kaynak renderer'a bağlı kalamaz;
            Edge/Chromium gibi doğrudan indirmeye yönlendiriyoruz. */
@@ -1038,6 +1061,11 @@ class NexoraWindow {
     wc.on('will-prevent-unload', (event) => event.preventDefault())
 
     wc.on('will-navigate', (event, url) => {
+      if (/^(?:ftp|ftpes|ftps):\/\//i.test(url)) {
+        event.preventDefault()
+        this.startFtpDownload(url, tab.wc)
+        return
+      }
       const blocked = this.checkSafeBrowsing(url)
       if (blocked && blocked.blocked) {
         event.preventDefault()
@@ -2625,7 +2653,7 @@ class NexoraWindow {
         { label: 'Bağlantıyı yeni sekmede aç', click: () => this.createTab(params.linkURL) },
         { label: 'Bağlantıyı gizli pencerede aç', click: () => this.ctx.createWindow({ incognito: true, url: params.linkURL }) },
         { label: 'Bağlantı adresini kopyala', click: () => clipboard.writeText(params.linkURL) },
-        { label: 'Bağlantıyı farklı kaydet', click: () => tab.wc.downloadURL(params.linkURL) },
+        { label: 'Bağlantıyı farklı kaydet', click: () => /^(?:ftp|ftpes|ftps):\/\//i.test(params.linkURL) ? this.startFtpDownload(params.linkURL, tab.wc) : tab.wc.downloadURL(params.linkURL) },
         sep()
       )
     }
@@ -2633,7 +2661,7 @@ class NexoraWindow {
     if (params.mediaType === 'image' && params.srcURL) {
       template.push(
         { label: 'Resmi yeni sekmede aç', click: () => this.createTab(params.srcURL) },
-        { label: 'Resmi farklı kaydet', click: () => tab.wc.downloadURL(params.srcURL) },
+        { label: 'Resmi farklı kaydet', click: () => /^(?:ftp|ftpes|ftps):\/\//i.test(params.srcURL) ? this.startFtpDownload(params.srcURL, tab.wc) : tab.wc.downloadURL(params.srcURL) },
         { label: 'Resmi kopyala', click: () => tab.wc.copyImageAt(params.x, params.y) },
         { label: 'Resim adresini kopyala', click: () => clipboard.writeText(params.srcURL) },
         sep()

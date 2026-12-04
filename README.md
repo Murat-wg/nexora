@@ -327,6 +327,7 @@ Doğrudan çalıştırma:
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
+- `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
 - `npm run build:native`: C++ TCP eklentisini node-gyp ile derler (`--strict` ile hata koda yansır)
 - `npm run dist:smoke:cdp` (54 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma), normal, parçalı ve C++ TCP indirmeyi (Range + SHA-256 + geçici dosya temizliği), arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
@@ -427,6 +428,8 @@ nexora/
 │  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
 │  ├─ test-download-manager.js  Kuyruk/Range/SHA-256/Defender denetimi (test:downloads)
 │  ├─ test-tcp.js             C++ TCP katmanı ve HTTP/TCP aktarımı (test:tcp)
+│  ├─ test-ftp.js             Pasif/aktif FTP ve FTPS aktarımı (test:ftp)
+│  ├─ ftp-fixture.js          Loopback FTP/FTPS test sunucusu
 │  ├─ build-native.js         C++ TCP eklentisi derlemesi (build:native)
 │  ├─ profile-performance.js  Performans/bellek profili (perf:profile)
 │  ├─ uninstall-cleanup.nsh   HKCU+HKLM "Birlikte aç" temizliği
@@ -440,6 +443,8 @@ nexora/
    │  ├─ downloads.js         İndirme yöneticisi, kuyruk, tarama ve geçmiş
    │  ├─ download-utils.js    Range/SHA-256/Defender saf yardımcıları
    │  ├─ segmented-download.js HTTP Range parçalı indirme motoru
+   │  ├─ ftp.js               FTP/FTPS istemcisi (pasif/aktif, TLS, RETR)
+   │  ├─ ftp-download.js      FTP tek akış indirme motoru
    │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
