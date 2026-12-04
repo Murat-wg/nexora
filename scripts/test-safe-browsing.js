@@ -165,7 +165,7 @@ check('yerleşik liste dosyası yükleniyor ve alan adları sayılıyor', () => 
   }
 })
 
-check('güvenli gezinme gezinme, yönlendirme ve indirme katmanlarına bağlı', () => {
+check('güvenli gezinme gezinme ve yönlendirme katmanlarına bağlı', () => {
   const browser = source('src/main/browser-window.js')
   assert.match(browser, /checkSafeBrowsing\(/)
   assert.match(browser, /showBlocked\(/)
@@ -174,11 +174,6 @@ check('güvenli gezinme gezinme, yönlendirme ve indirme katmanlarına bağlı',
   assert.match(browser, /tryHttpsFallback\(/)
   assert.match(browser, /safeBrowsing\.upgrade\(/)
   assert.match(browser, /pendingHttps/)
-
-  const downloads = source('src/main/downloads.js')
-  assert.match(downloads, /attach\(session, isPrivate = false, blocked = null\)/)
-  assert.match(downloads, /event\.preventDefault\(\)[\s\S]{0,200}item\.cancel\(\)/)
-  assert.match(source('src/main/index.js'), /safeBrowsing\.isBlocked\(url\)/)
 })
 
 check('engel sayfası ve ayarlar arayüzü mevcut', () => {

@@ -26,17 +26,6 @@ const env = { ...process.env }
 
 const feedConfig = applyFeedOverride({ root, args, env })
 
-/* C++ TCP eklentisi paketlemeden önce derlenir. Derleme başarısız olursa
-   build-native.js sıfır koduyla çıkar ve uygulama JS `net` yedeğiyle paketlenir. */
-const nativeBuild = spawnSync(process.execPath, [path.join(__dirname, 'build-native.js')], {
-  cwd: root,
-  env,
-  stdio: 'inherit'
-})
-if (nativeBuild.status !== 0) {
-  console.warn('[tcp] native derleme başarısız; JavaScript yedeğiyle devam ediliyor.')
-}
-
 if (!fs.existsSync(bin)) {
   console.error('electron-builder bulunamadı. Önce `npm install` çalıştırın.')
   cleanup(feedConfig)
@@ -51,6 +40,23 @@ try {
   console.error('electron-builder başlatılamadı:', err.message)
 } finally {
   cleanup(feedConfig)
+}
+
+/* electron-updater için `app-update.yml` zorunludur; `--publish never` ile
+   electron-builder bunu üretmeyebilir. En az provider + url ile oluştur. */
+if (status === 0) {
+  try {
+    const resources = path.join(root, 'dist', 'win-unpacked', 'resources')
+    if (fs.existsSync(resources)) {
+      const target = path.join(resources, 'app-update.yml')
+      if (!fs.existsSync(target)) {
+        const url = (feedConfig && feedConfig.url) || env.NEXORA_UPDATE_URL || 'https://updates.nexora.example/win'
+        fs.writeFileSync(target, 'provider: generic\nurl: ' + url + '\n', 'utf8')
+      }
+    }
+  } catch {
+    /* yoksay */
+  }
 }
 
 process.exit(status)

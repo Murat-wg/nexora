@@ -64,16 +64,6 @@ const DEFAULT_SETTINGS = {
   bookmarkBar: true,
   startup: 'newtab', // newtab | restore
   suggestions: true,
-  downloadsDir: '',
-  askWhereToSave: false,
-  downloadConcurrency: 3,
-  downloadSegments: 4,
-  downloadSpeedLimit: 0, // KB/s, 0 = sınırsız
-  segmentedDownloads: false,
-  downloadTcpEngine: false, // düz http:// indirmelerinde C++ TCP motoru; HTTPS Chromium'da kalır
-  ftpVerifyTls: true, // FTPS sertifika doğrulaması; kapatılırsa yalnızca bilinçli kullanım için
-  scanDownloads: true,
-  warnInstallers: true,
   restoreSession: true,
   backgroundBlur: true,
   sendDoNotTrack: true,
@@ -114,19 +104,10 @@ const DEFAULT_SETTINGS = {
   telemetryEnabled: false,
   telemetryEndpoint: '',
 
-  /* İndirme yöneticisi ek ayarları. */
-  downloadProxy: '', // PAC veya proxy listesi (ör. http=127.0.0.1:8080;https=127.0.0.1:8080)
-  downloadAutoRetry: true,
-  downloadMaxRetries: 3,
-  downloadRetryDelay: 10, // saniye
-  downloadSpeedGraph: true,
-  downloadCategoryImages: 'image',
-  downloadCategoryVideos: 'video',
   downloadCategoryAudios: 'audio',
   downloadCategoryArchives: 'archive',
   downloadCategoryDocuments: 'document',
   downloadCategoryExecutables: 'executable',
-  downloadCategoryOther: 'other'
 }
 
 /* Profil ayarları dışında tutulan, cihaza özel ilk kurulum durumu.

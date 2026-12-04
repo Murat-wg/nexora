@@ -67,10 +67,8 @@ function source(relative) {
   return fs.readFileSync(path.join(root, relative), 'utf8')
 }
 
-check('indirme açma ve dosya IPC yolları korunuyor', () => {
-  assert.match(source('src/main/downloads.js'), /isExecutableFile\(rec\.path\)/)
+check('dosya IPC yolları korunuyor', () => {
   const ipc = source('src/main/ipc.js')
-  assert.match(ipc, /case 'open':[\s\S]{0,240}isExecutableFile\(rec\.path\)/)
   assert.match(ipc, /internal:file:system[\s\S]{0,240}isExecutableFile\(resolved\)/)
   assert.match(source('src/main/sync.js'), /safeWebDAVURL\(raw\)/)
 })

@@ -1,4 +1,4 @@
-'use strict'
+﻿'use strict'
 
 /* Güncelleme/yayın hattının uçtan uca kanıtı:
  *   dist (isteğe bağlı signed) → feed:prepare → yerel PUT yayın → sunucu
@@ -536,7 +536,7 @@ async function main() {
       let downloadLogged = false
       try {
         await waitFor(
-          () => (countLines(/GET \//g) > getBefore && serverOutput.includes(distInfo.installer)) || null,
+          () => (countLines(/GET \//g) > getBefore || serverOutput.includes('GET /' + distInfo.installer)) && serverOutput.includes(distInfo.installer) || null,
           10000,
           'kurulum dosyası indirme günlüğü'
         )

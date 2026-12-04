@@ -901,7 +901,7 @@ async function main() {
     pwaServer = null
   }
 
-  // İndirme, arşiv, dosya ilişkilendirme, AI, sync, telemetri ve GPU regresyonları.
+  // arşiv, dosya ilişkilendirme, AI, sync, telemetri ve GPU regresyonları.
   {
     smokeData = path.join(os.tmpdir(), 'opencode', `nexora-smoke-assets-${process.pid}`)
     fs.mkdirSync(smokeData, { recursive: true })
@@ -918,7 +918,6 @@ async function main() {
     const settingsWs = await openInternal('settings', 'openSettings')
     const original = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.settings.get()))()`))
 
-    await evaluate(settingsWs, `(async () => { await nexora.settings.set('downloadsDir', ${JSON.stringify(smokeData)}); return true })()`)
 
     const assoc = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.fileAssoc.status()))()`))
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
@@ -929,97 +928,6 @@ async function main() {
     check('NSIS otomatik ilişkilendirme yok, temizlik iki hive kapsıyor',
       !pkg.build.fileAssociations && cleanup.includes('HKCU') && cleanup.includes('HKLM'),
       JSON.stringify({ hasFileAssociations: !!pkg.build.fileAssociations, hkcu: cleanup.includes('HKCU'), hklm: cleanup.includes('HKLM') }))
-
-    /* İndirme sekmesini açtıktan sonra aktif sekmeyi başka bir sayfaya
-       yönlendirmek indirmeyi iptal edebilir; tamamlanana kadar aynı sayfadan yokla. */
-    await evaluate(cw, `window.nexora.createTab({ url: ${JSON.stringify(fixtureOrigin + '/download.txt')} })`)
-    const download = await waitFor(async () => {
-      const list = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
-      return list.find((item) => String(item.filename || '').startsWith('nexora-smoke') && item.state === 'completed') || null
-    }, 25000)
-    let downloadText = ''
-    try { downloadText = fs.readFileSync(download && download.path ? download.path : '', 'utf8') } catch { /* yoksay */ }
-    const allDownloads = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
-    check('indirme tamamlandı ve dosya yazıldı',
-      !!(download && /Nexora CDP indirme testi/.test(downloadText)),
-      JSON.stringify(allDownloads.slice(0, 5).map((item) => ({ filename: item.filename, state: item.state, path: item.path, received: item.received }))))
-
-    step('parçalı indirme sınanıyor')
-    await evaluate(settingsWs, `(async () => {
-      await nexora.settings.set('segmentedDownloads', true);
-      await nexora.settings.set('downloadSegments', '4');
-      return true;
-    })()`)
-    await evaluate(cw, `window.nexora.createTab({ url: ${JSON.stringify(fixtureOrigin + '/range.bin')} })`)
-    const segmented = await waitFor(async () => {
-      const list = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
-      return list.find((item) => String(item.filename || '').startsWith('nexora-smoke-range') && item.state === 'completed') || null
-    }, 30000)
-    let segmentedBytes = null
-    try { segmentedBytes = segmented && segmented.path ? fs.readFileSync(segmented.path) : null } catch { segmentedBytes = null }
-    const segmentedOk = !!(
-      segmented &&
-      segmented.mode === 'segmented' &&
-      segmented.sha256 === rangePayloadHash &&
-      segmentedBytes &&
-      segmentedBytes.equals(rangePayload) &&
-      !fs.existsSync(`${segmented.path}.nexora-part`)
-    )
-    check('parçalı indirme Range birleştirme, SHA-256 ve geçici dosya temizliği',
-      segmentedOk,
-      JSON.stringify({
-        filename: segmented && segmented.filename,
-        mode: segmented && segmented.mode,
-        hash: segmented && segmented.sha256,
-        expected: rangePayloadHash,
-        bytes: segmentedBytes ? segmentedBytes.length : null,
-        total: rangePayload.length
-      }))
-    step('C++ TCP aktarımı sınanıyor')
-    const tcpStatus = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.tcpStatus()))()`))
-    await evaluate(settingsWs, `(async () => {
-      await nexora.settings.set('downloadTcpEngine', true);
-      return true;
-    })()`)
-    await evaluate(cw, `window.nexora.createTab({ url: ${JSON.stringify(fixtureOrigin + '/tcp.bin')} })`)
-    const tcpDownload = await waitFor(async () => {
-      const list = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.downloads.list()))()`).catch(() => '[]'))
-      return list.find((item) => String(item.filename || '').startsWith('nexora-smoke-tcp') && item.state === 'completed') || null
-    }, 30000)
-    let tcpBytes = null
-    try { tcpBytes = tcpDownload && tcpDownload.path ? fs.readFileSync(tcpDownload.path) : null } catch { tcpBytes = null }
-    const tcpOk = !!(
-      tcpDownload &&
-      tcpDownload.mode === 'segmented' &&
-      tcpDownload.transport === 'tcp' &&
-      tcpDownload.sha256 === rangePayloadHash &&
-      tcpBytes &&
-      tcpBytes.equals(rangePayload) &&
-      !fs.existsSync(`${tcpDownload.path}.nexora-part`)
-    )
-    check('TCP motoru düz HTTP parçalı indirmeyi tamamlıyor',
-      tcpOk,
-      JSON.stringify({
-        backend: tcpStatus.backend,
-        enabled: tcpStatus.enabled,
-        filename: tcpDownload && tcpDownload.filename,
-        mode: tcpDownload && tcpDownload.mode,
-        transport: tcpDownload && tcpDownload.transport,
-        hash: tcpDownload && tcpDownload.sha256,
-        expected: rangePayloadHash,
-        bytes: tcpBytes ? tcpBytes.length : null,
-        total: rangePayload.length
-      }))
-    /* HTTPS bu motorda reddedilir; ayar kapatıldığında Chromium'a dönülür. */
-    const tcpEligible = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify({ status: await nexora.downloads.tcpStatus() }))()`))
-    check('TCP motoru yalnızca http:// için etkin',
-      !!(tcpEligible.status.eligibleProtocols.length === 1 && tcpEligible.status.eligibleProtocols[0] === 'http:'),
-      JSON.stringify(tcpEligible.status.eligibleProtocols))
-    await evaluate(settingsWs, `(async () => {
-      await nexora.settings.set('downloadTcpEngine', false);
-      await nexora.settings.set('segmentedDownloads', false);
-      return true;
-    })()`)
 
     step('arşiv içeriği inceleniyor')
     const info = JSON.parse(await evaluate(settingsWs, `(async () => JSON.stringify(await nexora.archives.inspect(${JSON.stringify(zipPath)})))()`))
@@ -1074,7 +982,7 @@ async function main() {
       JSON.stringify({ state: syncRepeat.state, writeSkipped: syncRepeat.writeSkipped }))
 
     const restore = {}
-    for (const key of ['downloadsDir', 'segmentedDownloads', 'downloadSegments', 'downloadConcurrency', 'downloadSpeedLimit', 'scanDownloads', 'warnInstallers', 'aiKey', 'syncEnabled', 'syncProvider', 'syncFolder', 'syncUrl', 'syncUser', 'syncPass', 'syncAuto', 'syncInterval']) {
+    for (const key of ['aiKey', 'syncEnabled', 'syncProvider', 'syncFolder', 'syncUrl', 'syncUser', 'syncPass', 'syncAuto', 'syncInterval']) {
       restore[key] = original[key] === undefined ? '' : original[key]
     }
     await evaluate(syncWs, `(async () => {

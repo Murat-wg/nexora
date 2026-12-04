@@ -6,7 +6,6 @@ const { EventEmitter } = require('node:events')
 const { app, protocol, session, nativeTheme, Menu, dialog, shell, ipcMain } = require('electron')
 
 const { Store, DEFAULT_SETTINGS, DEFAULT_STATE } = require('./store')
-const { DownloadManager } = require('./downloads')
 const { NativeMessagingManager } = require('./native-messaging')
 const { ExtensionManager } = require('./extensions')
 const { ArchiveManager } = require('./archives')
@@ -138,7 +137,6 @@ function serveInternal(request) {
 }
 
 let store
-let downloads
 let extensions
 let nativeMessaging
 let archives
@@ -169,13 +167,6 @@ function getUserAgent() {
 function attachSession(sess, isPrivate = false) {
   if (sessionSetup.has(sess)) return
   sessionSetup.add(sess)
-  downloads.attach(sess, isPrivate, (url) => {
-    try {
-      return !!(safeBrowsing && safeBrowsing.isBlocked(url))
-    } catch {
-      return false
-    }
-  })
 
   const ua = ctx.ua
   if (ua) sess.setUserAgent(ua)
@@ -300,7 +291,6 @@ function attachSession(sess, isPrivate = false) {
 function createContext() {
   Object.assign(ctx, {
     store,
-    downloads,
     extensions,
     archives,
     adblock,
@@ -419,7 +409,6 @@ function bootstrap() {
   })
   store.data.settings = { ...DEFAULT_SETTINGS, ...(store.data.settings || {}) }
 
-  downloads = new DownloadManager(store)
   extensions = new ExtensionManager(store, {
     extensionsRoot: path.join(path.dirname(store.file), 'Extensions'),
     sessionPartition: activeProfile && activeProfile.partition ? activeProfile.partition : 'persist:nexora'
@@ -441,10 +430,6 @@ function bootstrap() {
   translator = new Translator(store)
   importer = new Importer(store)
   Object.assign(ctx, { passwords, permissions, sessions, translator, importer, telemetry, nativeMessaging })
-  downloads.on('changed', () => {
-    ctx.refreshChrome()
-    ctx.broadcastInternal('internal:downloads', downloads.list())
-  })
   archives.on('changed', (list) => ctx.broadcastInternal('internal:archives', list))
   adblock.on('changed', (status) => {
     ctx.refreshChrome()
@@ -470,24 +455,6 @@ function bootstrap() {
     safeBrowsing.on('changed', (status) => ctx.broadcastInternal('internal:safe-browsing', status))
     safeBrowsing.configure()
   }
-  downloads.on('blocked', () => {
-    for (const win of ctx.windows) {
-      if (!win.destroyed) win.toast('Güvenli gezinme: indirme engellendi')
-    }
-  })
-  downloads.on('notice', (payload) => {
-    const message = payload && payload.message
-    if (!message) return
-    for (const win of ctx.windows) {
-      if (!win.destroyed) win.toast(message)
-    }
-  })
-  downloads.on('threat', (info) => {
-    const name = (info && info.filename) || 'İndirilen dosya'
-    for (const win of ctx.windows) {
-      if (!win.destroyed) win.toast(`Windows Defender tehdit buldu: ${name}`)
-    }
-  })
   const fileAssoc = registerOpenWith(store.get('settings'))
   telemetry.info('Nexora başlatıldı', {
     version: app.getVersion(),
@@ -666,7 +633,6 @@ if (!gotLock) {
   })
 
   app.on('before-quit', () => {
-    if (downloads) downloads.persistActive()
     if (store) store.flush()
     if (telemetry) telemetry.close()
     if (safeBrowsing) safeBrowsing.close()
