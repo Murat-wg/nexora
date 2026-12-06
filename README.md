@@ -227,11 +227,18 @@ Doğrudan çalıştırma:
 
 ### Güvenli gezinme (Safe Browsing + HTTPS önceliği)
 - `safeBrowsing` varsayılan açıktır; yerleşik `src/store/safe-browsing.json`
-  listesindeki zararlı/kimlik avı alan adları ve alt alan adları engellenir
-- İsteğe bağlı tehdit listesi yalnızca `https://` adresinden alınır; JSON
-  (`domains`/`hosts`) veya satır tabanlı liste (hosts dosyası, düz alan adı,
-  URL, `||alan^`) desteklenir. 5 MB / 100.000 alan adı sınırı ve 15 sn zaman
-  aşımı uygulanır; önbellek profil klasöründe tutulur ve günde bir yenilenir
+  listesindeki **100.000** zararlı/kimlik avı alan adı ve alt alan adı
+  engellenir. Kaynaklar: yerleşik test alan adları, OpenPhish Community Feed,
+  CERT Polska uyarı listesi ve Phishing.Database (MIT); ad/adres/lisans
+  bilgisi dosyanın `sources` alanında taşınır. Liste yalnızca geliştirme
+  sırasında `npm run update:safe-browsing-list` ile yenilenir; uygulama
+  varsayılan olarak hiçbir dış ağ çağırmaz ve listeyi **ilk sorguda**
+  yükleyerek açılış yolunu beklemez
+- İsteğe bağlı tehdit listesi yalnızca kullanıcı Ayarlar'da bir `https://`
+  adresi verdiğinde alınır; JSON (`domains`/`hosts`) veya satır tabanlı
+  liste (hosts dosyası, düz alan adı, URL, `||alan^`) desteklenir. 5 MB /
+  100.000 alan adı sınırı ve 15 sn zaman aşımı uygulanır; önbellek profil
+  klasöründe tutulur ve günde bir yenilenir
 - Engellenen adres `nexora://blocked` sayfasına yönlendirilir; kullanıcı
   bilinçli olarak **Yine de aç** diyebilir. Aynı alan adından başlatılan
   indirmeler de engellenir
@@ -328,6 +335,9 @@ Doğrudan çalıştırma:
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
+- `npm run test:default-browser` (8 kontrol): opt-in `RegisteredApplications`/`Capabilities` kaydı, Windows `UserChoice`'a dokunmama, kaldırıcı temizliği ve IPC/preload eşleşmesi
+- `npm run test:drm` (21 kontrol): yerel CDM taraması, EME probu ve bilgi çubuğu betikleri, bildirim tekilleştirme, dışa açma sınırı ve sistem tarayıcısı adayları
+- `npm run update:safe-browsing-list`: OpenPhish, CERT Polska ve Phishing.Database kaynaklarını indirip yerleşik tehdit listesini üretir (yalnızca geliştirme sırasında ağ çağrısı yapar; uygulama asla çağırmaz)
 - `npm run build:native`: C++ TCP eklentisini node-gyp ile derler (`--strict` ile hata koda yansır)
 - `npm run dist:smoke:cdp` (54 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma), normal, parçalı ve C++ TCP indirmeyi (Range + SHA-256 + geçici dosya temizliği), arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
@@ -354,7 +364,7 @@ Doğrudan çalıştırma:
 ### Tanılama, telemetri ve çökme raporları
 - Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token, `şifre: ...` / `token=...` biçimindeki serbest metin sırları ve URL sorgu gizlileri kaydedilmez
 - `npm run test:security`: yürütülebilir dosya engeli, WebDAV HTTPS kuralı ve log kırmızılama denetimlerini çalıştırır
-- `npm run test:safe-browsing`: liste ayrıştırma, alan adı eşleşmesi, HTTPS yükseltme/geri dönüş kodları, uzak liste doğrulaması ve gezinme/indirme kancalarını denetler
+- `npm run test:safe-browsing`: liste ayrıştırma, alan adı eşleşmesi, HTTPS yükseltme/geri dönüş kodları, uzak liste doğrulaması, gezinme/indirme kancaları ve yerleşik listenin büyüklüğü/kaynak metadata'sı (≥10.000 benzersiz kayıt, metadata bloklanmıyor) denetler
 - Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
 - `nexora://diagnostics` sayfası günlükleri, çökme raporlarını ve bekleyen kuyruk sayısını gösterir; kuyruk elle gönderilebilir, günlükler ve raporlar temizlenebilir (kuyruk için ayrı temizleme düğmesi yoktur)
@@ -421,6 +431,9 @@ nexora/
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
 │  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
 │  ├─ test-safe-browsing.js   Güvenli gezinme/HTTPS önceliği denetimi (test:safe-browsing)
+│  ├─ test-default-browser.js Varsayılan tarayıcı kaydı denetimi (test:default-browser)
+│  ├─ test-drm.js             DRM/EME algılama ve sistem tarayıcısı denetimi (test:drm)
+│  ├─ update-safe-browsing-list.js Yerleşik tehdit listesi üretimi (update:safe-browsing-list)
 │  ├─ test-process-isolation.js Süreç izolasyonu ve çökme kurtarma denetimi (test:isolation)
 │  ├─ test-session-import.js   Oturum içe aktarma denetimi (test:session)
 │  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)

@@ -35,6 +35,7 @@
     "test:downloads": "node scripts/test-download-manager.js",
     "test:default-browser": "node scripts/test-default-browser.js",
     "test:drm": "node scripts/test-drm.js",
+    "update:safe-browsing-list": "node scripts/update-safe-browsing-list.js",
     "test:tcp": "node scripts/test-tcp.js",
     "test:ftp": "node scripts/test-ftp.js",
     "build:native": "node scripts/build-native.js",
