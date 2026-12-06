@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('nexora', {
   toggleBookmark: () => send('chrome:bookmark-toggle'),
   openBookmarks: () => send('chrome:bookmarks-open'),
   openHistory: () => send('chrome:history-open'),
+  openDownloads: () => send('chrome:downloads-open'),
   openArchives: () => send('chrome:archives-open'),
   openArchiveFile: (filePath) => send('chrome:archive-open', filePath),
   openSettings: () => send('chrome:settings-open'),

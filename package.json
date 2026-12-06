@@ -2,7 +2,7 @@
   "name": "nexora",
   "productName": "Nexora",
   "version": "1.3.0",
-  "description": "Nexora - TÃ¼rkÃ§e, gizlilik ve yerel iÅŸ akÄ±ÅŸÄ± odaklÄ± Blink tarayÄ±cÄ±",
+  "description": "Nexora - Türkçe, gizlilik ve yerel iş akışı odaklı Blink tarayıcı",
   "main": "src/main/index.js",
   "author": {
     "name": "Nexora",
@@ -32,6 +32,10 @@
     "test:extensions": "node scripts/test-extension-update.js",
     "test:http-safety": "node scripts/test-http-safety.js",
     "test:native-messaging": "node scripts/test-native-messaging.js",
+    "test:downloads": "node scripts/test-download-manager.js",
+    "test:tcp": "node scripts/test-tcp.js",
+    "test:ftp": "node scripts/test-ftp.js",
+    "build:native": "node scripts/build-native.js",
     "test:isolation": "node scripts/test-process-isolation.js",
     "test:tab-memory": "node scripts/test-tab-memory.js",
     "test:privacy": "node scripts/test-network-zero.js",
@@ -65,11 +69,13 @@
     "files": [
       "src/**/*",
       "assets/**/*",
+      "native/tcp/build/Release/*.node",
       "package.json"
     ],
     "asarUnpack": [
       "src/store/extensions/**/*",
       "src/main/worker/**/*",
+      "native/**/*.node",
       "node_modules/7zip-bin/win/x64/7za.exe"
     ],
     "win": {

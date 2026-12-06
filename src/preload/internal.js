@@ -58,6 +58,18 @@ if (internal) {
       importJSON: () => invoke('internal:pick-json')
     },
 
+    downloads: {
+      list: () => invoke('internal:downloads:list'),
+      action: (action, id, value) => invoke('internal:downloads:action', { action, id, value }),
+      mirrors: (url) => invoke('internal:downloads:mirrors', { url }),
+      setMirrors: (url, mirrors) => invoke('internal:downloads:action', { action: 'mirrors', url, mirrors }),
+      schedule: (id, at) => invoke('internal:downloads:action', { action: 'schedule', id, at }),
+      speedHistory: (id) => invoke('internal:downloads:speed-history', { id }),
+      category: (filename, mime) => invoke('internal:downloads:category', { filename, mime }),
+      autoRetry: (id) => invoke('internal:downloads:action', { action: 'auto-retry', id }),
+      tcpStatus: () => invoke('internal:downloads:tcp-status')
+    },
+
     archives: {
       list: () => invoke('internal:archives:list'),
       open: () => invoke('internal:archives:open'),
@@ -239,6 +251,7 @@ if (internal) {
     shell: (action, target) => invoke('internal:shell', { action, target }),
     appInfo: () => invoke('internal:shell', { action: 'app-info' }),
 
+    onDownloads: (cb) => on('internal:downloads', cb),
     onArchives: (cb) => on('internal:archives', cb),
     onExtensions: (cb) => on('internal:extensions', cb),
     onCatalog: (cb) => on('internal:extensions-catalog', cb),

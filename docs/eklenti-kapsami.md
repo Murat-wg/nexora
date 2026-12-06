@@ -70,7 +70,7 @@ eklendiğinde karar güncellenir. Tek başına “Chrome’da var” gerekçe de
 - `npm run dist:smoke:cdp` — paketli uygulamada uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma Web Store akışını uçtan uca doğrular (52 kontrol).
 - `npm run test:security` — yürütülebilir uzantı engelleme, indirme/dosya yolları, güncelleme feed doğrulaması (10 kontrol).
 - `npm run test:sync` — gizli alanların senkron paketine girmemesi (9 kontrol).
-- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 207/207.
+- `npm run test:parity` — preload ve `ipcMain` kanal eşleşmesi; eklenti kanalları dahil 210/210.
 - `npm run test:privacy` — temiz profilde 14 saniyede dış ağ isteği **0**; güncelleme denetimi tetiklenmediği sürece eklenti ağı da sessizdir.
 
 Bu kapsam, [konumlandırma](konumlandirma.md) belgesindeki “tam Chrome eklenti API parity — hayır” maddesinin uygulama karşılığıdır.

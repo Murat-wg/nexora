@@ -144,6 +144,10 @@ function handleShortcut(win, input) {
     win.openInternal('history')
     return true
   }
+  if (key === 'j') {
+    win.openInternal('downloads')
+    return true
+  }
   if (key === 'a' && shift) {
     win.openInternal('archives')
     return true

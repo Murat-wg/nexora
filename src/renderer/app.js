@@ -19,6 +19,8 @@ const els = {
   star: $('#starBtn'),
   starIcon: $('#starIcon'),
   archives: $('#archivesBtn'),
+  downloads: $('#downloadsBtn'),
+  dlBadge: $('#dlBadge'),
   ai: $('#aiBtn'),
   adblock: $('#adblockBtn'),
   adBadge: $('#adBadge'),
@@ -468,6 +470,13 @@ function renderToolbar() {
   els.star.classList.toggle('starred', starred)
   els.star.title = starred ? 'Yer iminden çıkar (Ctrl+D)' : 'Yer imlerine ekle (Ctrl+D)'
 
+  if (state.downloads && state.downloads.count > 0) {
+    els.dlBadge.hidden = false
+    els.dlBadge.textContent = String(state.downloads.count)
+  } else {
+    els.dlBadge.hidden = true
+  }
+
   const ad = state.adblock || {}
   els.adblock.classList.toggle('disabled', ad.enabled === false)
   els.adblock.title = ad.enabled === false
@@ -548,6 +557,7 @@ els.reload.addEventListener('click', () => api.nav(state.loading ? 'stop' : 'rel
 els.home.addEventListener('click', () => api.nav('home'))
 els.star.addEventListener('click', () => api.toggleBookmark())
 els.archives.addEventListener('click', () => api.openArchives())
+els.downloads.addEventListener('click', () => api.openDownloads())
 els.ai.addEventListener('click', () => api.openAI())
 els.adblock.addEventListener('click', () => api.openAdblock())
 els.apps.addEventListener('click', () => api.openApps())

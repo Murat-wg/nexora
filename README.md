@@ -50,6 +50,7 @@ altına alınır.
 
 | Yeni sekme | Sayfada bul | İndirmeler |
 | --- | --- | --- |
+| ![Yeni sekme](docs/newtab.png) | ![Sayfada bul](docs/arama.png) | ![İndirmeler](docs/indirmeler.png) |
 
 | Sekme grupları | Otomatik güncelleme | Nexora menüsü |
 | --- | --- | --- |
@@ -158,11 +159,29 @@ Doğrudan çalıştırma:
   güncelleme akışı eklenti kapsam testleriyle doğrulanıyor; `npm run test:extensions`
   Web Store akışı kaynak denetimini içerir
 
-### Yer imleri, geçmiş
+### Yer imleri, geçmiş, indirmeler
 - Yer imi çubuğu ve yıldız ile tek tık ekleme/çıkarma
 - Yer imleri sayfası: arama, yeniden adlandırma, silme
 - Geçmiş sayfası: günlere göre gruplama, arama, tek kayıt/tümünü temizleme
+- İndirme yöneticisi: ilerleme, duraklat/devam/iptal, klasörde göster, aç
 - Edge/Chromium gibi bağlantı, `window.open`, blob/data ve `Content-Disposition` indirmeleri
+- Eşzamanlılık kuyruğu (varsayılan 3), KB/s cinsinden toplam hız sınırı ve kuyruk rozeti
+- Tamamlanan her dosya için yerel SHA-256; beklenen özetle doğrulama ve panoya kopyalama
+- Windows Defender ile isteğe bağlı yerel tarama; tehdit bulunan dosya açılmaz
+- EXE/MSI indirmelerinde varsayılanı **İptal** olan güvenlik onayı; yürütülebilir dosyalar hiçbir yoldan otomatik açılmaz
+- Deneysel HTTP Range parçalı indirme: sunucu desteklemiyorsa güvenli native akışa döner, kesilen indirme parçalarından devam eder
+- Deneysel C++ TCP aktarımı: düz `http://` parçalı indirmelerinde yerleşik Winsock motorunu kullanır (N-API; JS `net` yedeğiyle); HTTPS/proxy/çerez Chromium'da kalır
+- İndirmeler sayfasında arama, durum ve kategori filtresi (tümü/etkin/tamamlanan/başarısız), ayrıntı diyaloğu, hız grafiği ve yeniden tarama
+- Kategori sistemi: dosya uzantısı/MIME ile otomatik kategorileme (görsel, video, ses, arşiv, belge, yürütülebilir, diğer)
+- Zamanlanmış indirme: belirli bir tarihte indirme başlatma (en fazla 24 gün ileri)
+- Otomatik yeniden deneme: başarısız indirmeler aralıklı olarak tekrar denenir (maks deneme ve gecikme ayarlanabilir)
+- Aynalı sunucu desteği: birden fazla URL fallback; bir ayna başarısız olursa bir sonraki denenir
+- Proxy desteği: HTTP(S) proxy kuralları (ör. `http=127.0.0.1:8080;https=127.0.0.1:8080;bypass=localhost`)
+- Ayarlardan indirme klasörü seçme, **Kaydetmeden önce sor**, hız sınırı, eşzamanlılık, tarama, otomatik deneme, proxy ve uyarı seçenekleri
+- İndirme geçmişi yeniden başlatmada korunur; geçmiş kayıtlarında aç/arşiv eylemleri çalışır (gizli oturumlar hariç)
+- Kesilen indirmeler yeniden başlatılabilir ise **Devam et** düğmesi gösterilir
+- Bildirim çubuğu ve araç çubuğunda indirme rozeti
+- Ayrıntılar ve sınırlar: [`docs/indirme-guvenligi.md`](docs/indirme-guvenligi.md)
 
 ### Sıkıştırılmış dosyalar
 - `nexora://archives`, araç çubuğundaki arşiv düğmesi, menü veya `Ctrl+Shift+A` ile arşiv görüntüleyici
@@ -306,6 +325,10 @@ Doğrudan çalıştırma:
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 10 kontrolle chrome.runtime, Web Store akışı ve mağaza UI sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
+- `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
+- `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
+- `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
+- `npm run build:native`: C++ TCP eklentisini node-gyp ile derler (`--strict` ile hata koda yansır)
 - `npm run dist:smoke:cdp` (54 kontrol): gerçek Electron/Blink sürecinde CDP üzerinden Web Store uçtan uca akışını (uzak katalog → mağaza sayfası → istatistik paneli → sıralama/filtre → ayrıntı diyaloğu → kurulum → rozetler → güncelleme → kaldırma), normal, parçalı ve C++ TCP indirmeyi (Range + SHA-256 + geçici dosya temizliği), arşiv, dosya ilişkilendirme durumu, AI, sync, PWA, telemetri, site izolasyonu/çökme kurtarma ve GPU akışlarını sınar
 - `npm run test:isolation`: site izolasyonu varsayılanı, renderer sandbox sözleşmesi, çökmeband akışı ve yeniden yükleme davranışını kaynak düzeyinde denetler
 - `npm run test:privacy`: temiz profille paketlenmiş uygulamayı 14 saniye CDP ile izler, placeholder güncelleme adresi varken dış ağ isteği sayısının **0** olduğunu kanıtlar; rapor `artifacts/privacy/network-zero.json`
@@ -356,7 +379,7 @@ Doğrudan çalıştırma:
 | `Ctrl+F` / `F3` | Sayfa içinde ara |
 | `Ctrl+G` / `Ctrl+Shift+G` | Sonraki / önceki eşleşme |
 | `Ctrl+D` | Yer imine ekle / çıkar |
-| `Ctrl+H` / `Ctrl+Shift+O` | Geçmiş / yer imleri |
+| `Ctrl+H` / `Ctrl+J` / `Ctrl+Shift+O` | Geçmiş / indirmeler / yer imleri |
 | `Ctrl+Shift+B` | Yer imi çubuğunu aç/kapat |
 | `Ctrl+P` / `Ctrl+S` / `Ctrl+U` | Yazdır / kaydet / kaynağı görüntüle |
 | `Ctrl+Shift+S` | Bölünmüş ekranı aç/kapat |
@@ -380,6 +403,7 @@ Doğrudan çalıştırma:
 nexora/
 ├─ package.json               Electron ve electron-builder yapılandırması
 ├─ assets/                    Uygulama simgeleri
+├─ native/tcp/                C++ Winsock TCP eklentisi (N-API, binding.gyp)
 ├─ .github/workflows/ci.yml  Statik, regresyon, performans ve yükleyici CI işleri
 ├─ scripts/                   İmzalama, test ve güncelleme akışı betikleri
 │  ├─ build.js                electron-builder sarmalayıcısı (dist/dist:dir)
@@ -402,7 +426,11 @@ nexora/
 │  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)
 │  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)
 │  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
+│  ├─ test-download-manager.js  Kuyruk/Range/SHA-256/Defender denetimi (test:downloads)
+│  ├─ test-tcp.js             C++ TCP katmanı ve HTTP/TCP aktarımı (test:tcp)
+│  ├─ test-ftp.js             Pasif/aktif FTP ve FTPS aktarımı (test:ftp)
 │  ├─ ftp-fixture.js          Loopback FTP/FTPS test sunucusu
+│  ├─ build-native.js         C++ TCP eklentisi derlemesi (build:native)
 │  ├─ profile-performance.js  Performans/bellek profili (perf:profile)
 │  ├─ uninstall-cleanup.nsh   HKCU+HKLM "Birlikte aç" temizliği
 │  └─ update-server.js        Yerel akış sunucusu (feed:serve)
