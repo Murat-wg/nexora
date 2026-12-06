@@ -35,6 +35,7 @@ let settings = {}
 let info = null
 let fileAssocStatus = null
 let defaultBrowserState = null
+let drmState = null
 let telemetryStatus = null
 let safeBrowsingStatus = null
 let tcpStatus = null
@@ -136,6 +137,13 @@ function defaultBrowserText() {
     return `Kayıtlar tamam; Windows varsayılanı siz seçmediniz (su an: ${s.httpChosen || 'bilinmiyor'}).`
   }
   return 'Nexora, Windows varsayılan tarayıcı listesinde değil.'
+}
+
+function drmStatusText() {
+  if (!drmState) return 'DRM durumu okunamadı.'
+  const wv = drmState.widevine
+  if (wv && wv.available) return `Widevine CDM bulundu: ${wv.path}`
+  return 'Widevine CDM yok — DRM gerektiren içerikler (Netflix, Spotify vb.) Nexora’da oynatılamaz; sayfada sistem tarayıcısında açma önerisi gösterilir.'
 }
 
 async function renderNativeMessagingHosts(hosts) {
@@ -353,6 +361,11 @@ function render() {
       'Kayıt yalnızca siz onay verdiğinizde yazılır; Windows varsayılanını Ayarlar sayfasında siz seçersiniz',
       settingRow('Windows listesine ekle', 'Nexora http/https için listeye eklenir ve Ayarlar sayfası açılır', switchControl('defaultBrowser')) +
         `<div class="setting"><div class="setting-main"><div class="label" id="defaultBrowserStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(defaultBrowserText())}</div><div class="desc">Windows 8+ varsayılanı yalnızca kullanıcı değiştirebilir; Nexora otomatik değiştirmez.</div></div><div class="setting-control"><button class="btn" id="refreshDefaultBrowserBtn" type="button">Durumu yenile</button><button class="btn" id="openDefaultBrowserBtn" type="button" style="margin-left:8px">Ayarları aç</button></div></div>`
+    )}
+    ${card(
+      'DRM (Widevine)',
+      'EME gerektiren içerikler (Netflix, Spotify, Prime Video vb.) Nexora’da oynatılamaz',
+      `<div class="setting"><div class="setting-main"><div class="label" id="drmStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(drmStatusText())}</div><div class="desc">CDM yalnızca lisanslı dağıtımlarda bulunur; Nexora bilgi çubuğuyla sayfayı sistem tarayıcısında açma seçeneği sunar.</div></div></div>`
     )}
 
     <div class="section-title">AI ve senkronizasyon</div>
@@ -718,6 +731,11 @@ async function init() {
   }
   if (api.defaultBrowser && api.defaultBrowser.status) {
     defaultBrowserState = await api.defaultBrowser.status().catch(() => null)
+  }
+  if (api.drm && api.drm.status) {
+    drmState = await api.drm.status().catch(() => null)
+    const label = $('#drmStatus')
+    if (label) label.textContent = drmStatusText()
   }
   if (api.telemetry && api.telemetry.status) {
     telemetryStatus = await api.telemetry.status().catch(() => null)

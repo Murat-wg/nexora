@@ -10,6 +10,7 @@ const {
 } = require('./util')
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
 const { defaultBrowserStatus, applyDefaultBrowser, openDefaultBrowserSettings } = require('./default-browser')
+const drm = require('./drm')
 const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
@@ -1708,6 +1709,56 @@ function registerIpc(ctx) {
     } catch {
       return { ok: false, error: 'Şifre kaydedilemedi' }
     }
+  })
+
+  /* ------------------------------ DRM / EME ---------------------------- */
+
+  ipcMain.handle('internal:drm:status', (event) => {
+    requireInternal(event)
+    return { widevine: drm.widevineStatus(), stats: drm.statsSnapshot() }
+  })
+
+  /* Sayfa EME isteğini bildirir; yalnızca CDM yoksa ve daha önce
+     bildirilmediyse sayfaya bilgi çubuğu enjekte edilir. */
+  ipcMain.handle('web:drm:report', async (event, keySystem) => {
+    const origin = senderOrigin(event)
+    if (!origin) return { ok: false, error: 'yetkisiz' }
+    const ks = String(keySystem || '').slice(0, 160)
+    if (!drm.isDrmKeySystem(ks)) return { ok: true, notify: false }
+    drm.recordReport()
+    if (drm.widevineStatus().available) return { ok: true, notify: false }
+    let url = ''
+    try {
+      url = (event.senderFrame && event.senderFrame.url) || event.sender.getURL() || ''
+    } catch {
+      url = ''
+    }
+    const notified = await drm.notify(event.sender, url, ks)
+    return { ok: true, notify: notified }
+  })
+
+  /* Yalnızca bilgi çubuğu gösterilmiş sayfada ve sınırlı sayıda çalışır;
+     açılacak adres sayfanın kendi adresidir, sayfa tarafından verilmez. */
+  ipcMain.handle('web:drm:open-external', async (event) => {
+    const origin = senderOrigin(event)
+    if (!origin) return { ok: false, error: 'yetkisiz' }
+    let url = ''
+    try {
+      url = (event.senderFrame && event.senderFrame.url) || event.sender.getURL() || ''
+    } catch {
+      url = ''
+    }
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'geçersiz adres' }
+    if (!drm.canOpen(event.sender, url)) return { ok: false, error: 'önce bilgi çubuğu gösterilmeli' }
+    drm.noteOpen(event.sender, url)
+    const isDefault = () => {
+      try {
+        return defaultBrowserStatus().isDefault
+      } catch {
+        return false
+      }
+    }
+    return drm.openInSystemBrowser(url, { isDefault })
   })
 
   /* -------------------------- geliştirici araçları -------------------- */

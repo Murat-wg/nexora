@@ -68,6 +68,12 @@ jobs:
       - name: FTP/FTPS katmanı denetimi
         run: npm run test:ftp
 
+      - name: Varsayılan tarayıcı kaydı denetimi
+        run: npm run test:default-browser
+
+      - name: DRM/EME algılama denetimi
+        run: npm run test:drm
+
       - name: Süreç izolasyonu ve çökme kurtarma denetimi
         run: node scripts/test-process-isolation.js
 

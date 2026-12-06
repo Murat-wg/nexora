@@ -34,6 +34,10 @@ if (internal) {
       set: (enabled) => invoke('internal:file-assoc:set', !!enabled)
     },
 
+    drm: {
+      status: () => invoke('internal:drm:status')
+    },
+
     defaultBrowser: {
       status: () => invoke('internal:default-browser:status'),
       set: (enabled) => invoke('internal:default-browser:set', !!enabled),
@@ -277,6 +281,12 @@ if (internal) {
     credentials: {
       find: (origin) => invoke('web:credentials:find', origin),
       save: (entry) => invoke('web:credentials:save', entry || {})
+    },
+    /* EME/DRM bildirimi: ana süreç yalnızca http(s) origin'i ve bilgi
+       çubuğu gösterilmiş sayfaları kabul eder. */
+    drm: {
+      report: (keySystem) => invoke('web:drm:report', String(keySystem || '')),
+      openExternal: (url) => invoke('web:drm:open-external', String(url || ''))
     }
   })
 }

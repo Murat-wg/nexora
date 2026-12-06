@@ -34,6 +34,7 @@
     "test:native-messaging": "node scripts/test-native-messaging.js",
     "test:downloads": "node scripts/test-download-manager.js",
     "test:default-browser": "node scripts/test-default-browser.js",
+    "test:drm": "node scripts/test-drm.js",
     "test:tcp": "node scripts/test-tcp.js",
     "test:ftp": "node scripts/test-ftp.js",
     "build:native": "node scripts/build-native.js",

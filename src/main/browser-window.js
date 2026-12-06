@@ -27,6 +27,7 @@ const {
   buildSearchURL,
   SEARCH_ENGINES
 } = require('./util')
+const drm = require('./drm')
 
 const ROOT = path.join(__dirname, '..')
 const CHROME_PRELOAD = path.join(ROOT, 'preload', 'chrome.js')
@@ -1153,6 +1154,9 @@ class NexoraWindow {
         return
       }
       tab.url = url
+      /* EME probu erken kurulur; sayfa isteği daha sonra reddederse
+         bilgi çubuğu gösterilir. */
+      if (/^https?:\/\//i.test(url)) drm.installProbe(wc, url).catch(() => {})
       tab.loading = wc.isLoading()
       /* HTTPS yüklemesi başarıyla tamamlandıysa geri dönüş kaydı gerekmez. */
       tab.pendingHttps = null
@@ -1188,6 +1192,7 @@ class NexoraWindow {
       if (!/^https?:\/\//i.test(tab.url)) return
 
       wc.executeJavaScript(buildAutofillScript(settings.passwordManager !== false), true).catch(() => {})
+      drm.installProbe(wc, tab.url).catch(() => {})
 
       if (
         settings.pwaSuggestions !== false &&
