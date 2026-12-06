@@ -111,6 +111,7 @@ const DEFAULT_SETTINGS = {
   webSecurity: true,
   /* Dosya ilişkilendirmeleri ve tanılama varsayılan olarak kapalıdır. */
   fileAssociations: false,
+  defaultBrowser: false,
   telemetryEnabled: false,
   telemetryEndpoint: '',
 

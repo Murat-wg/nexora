@@ -34,6 +34,7 @@ const ENGINES = [
 let settings = {}
 let info = null
 let fileAssocStatus = null
+let defaultBrowserState = null
 let telemetryStatus = null
 let safeBrowsingStatus = null
 let tcpStatus = null
@@ -124,6 +125,17 @@ function fileAssocText() {
       ? `Kayıt kısmi: ${s.missing.length} uzantı eksik.`
       : 'Nexora Birlikte aç listesinde değil.'
   return base + (s.exeDefaultSafe ? ' .exe varsayılan uygulaması değişmedi.' : ' UYARI: .exe varsayılanı Nexora oldu.')
+}
+
+function defaultBrowserText() {
+  const s = defaultBrowserState
+  if (!s) return 'Kayıt durumu okunamadı.'
+  if (!s.supported) return 'Bu platformda Windows kayıt defteri kullanılmıyor.'
+  if (s.isDefault) return 'Nexora, http ve https için varsayılan tarayıcı.'
+  if (s.registered && s.progIdRegistered) {
+    return `Kayıtlar tamam; Windows varsayılanı siz seçmediniz (su an: ${s.httpChosen || 'bilinmiyor'}).`
+  }
+  return 'Nexora, Windows varsayılan tarayıcı listesinde değil.'
 }
 
 async function renderNativeMessagingHosts(hosts) {
@@ -336,6 +348,12 @@ function render() {
       settingRow('Birlikte aç kayıtları', 'Arşivler, PDF, görseller ve ofis dosyaları Nexora ile açılabilir', switchControl('fileAssociations')) +
         `<div class="setting"><div class="setting-main"><div class="label" id="fileAssocStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(fileAssocText())}</div><div class="desc">.exe dosyaları çalıştırılmaz; güvenli bilgi sayfasında gösterilir.</div></div><div class="setting-control"><button class="btn" id="refreshFileAssocBtn" type="button">Durumu yenile</button></div></div>`
     )}
+    ${card(
+      'Varsayılan tarayıcı',
+      'Kayıt yalnızca siz onay verdiğinizde yazılır; Windows varsayılanını Ayarlar sayfasında siz seçersiniz',
+      settingRow('Windows listesine ekle', 'Nexora http/https için listeye eklenir ve Ayarlar sayfası açılır', switchControl('defaultBrowser')) +
+        `<div class="setting"><div class="setting-main"><div class="label" id="defaultBrowserStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(defaultBrowserText())}</div><div class="desc">Windows 8+ varsayılanı yalnızca kullanıcı değiştirebilir; Nexora otomatik değiştirmez.</div></div><div class="setting-control"><button class="btn" id="refreshDefaultBrowserBtn" type="button">Durumu yenile</button><button class="btn" id="openDefaultBrowserBtn" type="button" style="margin-left:8px">Ayarları aç</button></div></div>`
+    )}
 
     <div class="section-title">AI ve senkronizasyon</div>
     ${card(
@@ -472,6 +490,12 @@ function wire() {
         const label = $('#fileAssocStatus')
         if (label) label.textContent = fileAssocText()
       }
+      if (key === 'defaultBrowser') {
+        const result = await api.defaultBrowser.set(value)
+        defaultBrowserState = (result && result.status) || await api.defaultBrowser.status()
+        const label = $('#defaultBrowserStatus')
+        if (label) label.textContent = defaultBrowserText()
+      }
       if (key === 'telemetryEnabled') {
         telemetryStatus = await api.telemetry.status()
         const label = $('#telemetryStatusText')
@@ -569,6 +593,18 @@ function wire() {
       fileAssocStatus = await api.fileAssoc.status()
       const label = $('#fileAssocStatus')
       if (label) label.textContent = fileAssocText()
+      return
+    }
+
+    if (event.target.closest('#refreshDefaultBrowserBtn')) {
+      defaultBrowserState = await api.defaultBrowser.status()
+      const label = $('#defaultBrowserStatus')
+      if (label) label.textContent = defaultBrowserText()
+      return
+    }
+
+    if (event.target.closest('#openDefaultBrowserBtn')) {
+      await api.defaultBrowser.openSettings()
       return
     }
 
@@ -679,6 +715,9 @@ async function init() {
   settings.language = settings.language || 'tr'
   if (api.fileAssoc && api.fileAssoc.status) {
     fileAssocStatus = await api.fileAssoc.status().catch(() => null)
+  }
+  if (api.defaultBrowser && api.defaultBrowser.status) {
+    defaultBrowserState = await api.defaultBrowser.status().catch(() => null)
   }
   if (api.telemetry && api.telemetry.status) {
     telemetryStatus = await api.telemetry.status().catch(() => null)

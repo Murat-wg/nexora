@@ -34,6 +34,12 @@ if (internal) {
       set: (enabled) => invoke('internal:file-assoc:set', !!enabled)
     },
 
+    defaultBrowser: {
+      status: () => invoke('internal:default-browser:status'),
+      set: (enabled) => invoke('internal:default-browser:set', !!enabled),
+      openSettings: () => invoke('internal:default-browser:open-settings')
+    },
+
     telemetry: {
       status: () => invoke('internal:telemetry:status'),
       logs: (limit) => invoke('internal:telemetry:logs', limit),

@@ -1,5 +1,6 @@
 ; Nexora "Birlikte aç → Nexora" kayıtlarını kaldırır.
-; Varsayılan uygulama ilişkilendirmelerine dokunulmaz.
+; Kullanıcı onayıyla yazılan varsayılan tarayıcı kayıtları da temizlenir;
+; Windows UserChoice varsayılanı kaldırıcı tarafından değiştirilmez.
 ; Kullanıcı başına ve makine genelinde kurulumlar temizlenir.
 
 !macro NEXORA_CLEAN_EXT ROOT EXT
@@ -8,6 +9,10 @@
 
 !macro NEXORA_CLEAN_HIVE ROOT
   DeleteRegKey ${ROOT} "Software\Classes\Nexora.File"
+  DeleteRegKey ${ROOT} "Software\Classes\Nexora.URL"
+  DeleteRegKey ${ROOT} "Software\Classes\nexora"
+  DeleteRegKey ${ROOT} "Software\Nexora"
+  DeleteRegValue ${ROOT} "Software\RegisteredApplications" "Nexora"
 
   !insertmacro NEXORA_CLEAN_EXT ${ROOT} exe
   !insertmacro NEXORA_CLEAN_EXT ${ROOT} jpeg

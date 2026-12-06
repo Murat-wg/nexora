@@ -9,6 +9,7 @@ const {
   isExecutableFile, safeWebDAVURL
 } = require('./util')
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
+const { defaultBrowserStatus, applyDefaultBrowser, openDefaultBrowserSettings } = require('./default-browser')
 const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
@@ -613,6 +614,33 @@ function registerIpc(ctx) {
     const win = winFor(event)
     if (win) win.setSetting('fileAssociations', value)
     return applyOpenWith(value)
+  })
+
+  /* --------------------- varsayilan tarayici kaydi -------------------- */
+
+  ipcMain.handle('internal:default-browser:status', (event) => {
+    requireInternal(event)
+    return defaultBrowserStatus()
+  })
+
+  ipcMain.handle('internal:default-browser:set', (event, enabled) => {
+    requireInternal(event)
+    const value = !!enabled
+    const win = winFor(event)
+    if (win) win.setSetting('defaultBrowser', value)
+    else {
+      const settings = ctx.store.get('settings') || {}
+      ctx.store.set('settings', { ...settings, defaultBrowser: value })
+    }
+    const result = applyDefaultBrowser(value)
+    /* Kayitlar yazildiktan sonra son adim (UserChoice) icin Ayarlar acilir. */
+    if (value && result && result.applied) openDefaultBrowserSettings()
+    return result
+  })
+
+  ipcMain.handle('internal:default-browser:open-settings', (event) => {
+    requireInternal(event)
+    return openDefaultBrowserSettings()
   })
 
   /* ----------------------- tanılama ve telemetri ---------------------- */
