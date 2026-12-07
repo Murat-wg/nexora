@@ -111,5 +111,36 @@ check('paketlenmiş feed doğrulanıp arka plan denetimi durduruluyor', () => {
   assert.equal(pkg.scripts['dist:dir'], 'node scripts/build.js --win --dir')
 })
 
+check('imzalı dağıtım hattı sözleşmesi korunuyor', () => {
+  const pkg = JSON.parse(source('package.json'))
+  assert.equal(pkg.scripts['dist:signed'], 'node scripts/signed-build.js')
+  assert.equal(pkg.scripts['sign:verify'], 'node scripts/verify-signature.js')
+
+  /* dist:signed, derlemeyi build.js'e devreder ve çıktıyı doğrular. */
+  const signed = source('scripts/signed-build.js')
+  assert.match(signed, /build\.js/)
+  assert.match(signed, /verify-signature\.js/)
+  assert.match(signed, /publisherName/)
+
+  const verify = source('scripts/verify-signature.js')
+  assert.match(verify, /--require-valid/)
+  assert.match(verify, /NotSigned/)
+  assert.match(verify, /HashMismatch/)
+
+  const releaseCheck = source('scripts/check-release.js')
+  assert.match(releaseCheck, /CSC_LINK/)
+  assert.match(releaseCheck, /NEXORA_UPDATE_URL/)
+
+  /* CI her push'ta imzalı derleme + doğrulama yapar. */
+  const ci = source('.github/workflows/ci.yml')
+  assert.match(ci, /npm run dist:signed/)
+  assert.match(ci, /verify-signature\.js/)
+
+  /* Yayın akışı secret'ları ve imza zincirini zorunlu tutar. */
+  const release = source('.github/workflows/release.yml')
+  assert.match(release, /check-release\.js/)
+  assert.match(release, /--require-valid/)
+})
+
 console.log('')
 console.log(`PASS — ${count} güvenlik kontrolü geçti.`)

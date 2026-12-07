@@ -347,7 +347,8 @@ Doğrudan çalıştırma:
 - `npm run test:memory-target`: 20 sekme yükünü 5 kez tekrarlar, sekme başına renderer özel baytını **24 MiB** eşik ve ±2 MiB toleransla doğrular; ham veri `artifacts/performance/memory-target.json`
 - `npm run test:benchmark`: standart benchmark setinin senaryo, fixture, gizlilik ve çıktı sözleşmesini tarayıcı başlatmadan denetler
 - İndirme testleri gerçek bir loopback HTTP sunucusunda `206 Partial Content`, parça birleştirme ve SHA-256 akışını doğrular; yerel HTTP fixture sunucuları indirme ve PWA manifest senaryolarını besler, harici ağ gerekmez
-- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows kurulum/CDP/regresyon, güncelleme hattı, görsel doğrulama, bellek hedefi, standart benchmark seti, performans profili ve yükleyici sözleşmesi
+- `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows'da **imzalı** kurulum/CDP/regresyon (her push'ta `cert:dev` → `dist:signed` → `verify-signature`), güncelleme hattı, görsel doğrulama, bellek hedefi, standart benchmark seti, performans profili ve yükleyici sözleşmesi
+- `.github/workflows/release.yml`: `vX.Y.Z` etiği (package.json sürümüyle eşleşmeli) veya elle çalıştırmada secret'lardan imzalı sürüm üretir, imza zincirini `Valid` doğrular, `test:update` ile güncelleme hattını uçtan uca koşar ve `NEXORA_PUBLISH_TOKEN` tanımlıysa feed'i yayınlar
 - CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,update,visual,logs}/**` olarak yüklenir; CDP, güncelleme hattı, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
 
 ### Performans ve bellek profilleme
@@ -363,7 +364,7 @@ Doğrudan çalıştırma:
 
 ### Tanılama, telemetri ve çökme raporları
 - Yerel günlükler her zaman `logs/nexora.log` altına kırmızılanmış olarak yazılır; parola/anahtar/token, `şifre: ...` / `token=...` biçimindeki serbest metin sırları ve URL sorgu gizlileri kaydedilmez
-- `npm run test:security`: yürütülebilir dosya engeli, WebDAV HTTPS kuralı ve log kırmızılama denetimlerini çalıştırır
+- `npm run test:security` (11 kontrol): yürütülebilir dosya engeli, WebDAV HTTPS kuralı, log kırmızılama, feed placeholder reddi ve **imzalı dağıtım hattı sözleşmesi** (`dist:signed` → `build.js` devri, imza doğrulama, CI'da zorunlu imzalı kurulum, yayın akışı secret/zincir kontrolleri) denetimlerini çalıştırır
 - `npm run test:safe-browsing`: liste ayrıştırma, alan adı eşleşmesi, HTTPS yükseltme/geri dönüş kodları, uzak liste doğrulaması, gezinme/indirme kancaları ve yerleşik listenin büyüklüğü/kaynak metadata'sı (≥10.000 benzersiz kayıt, metadata bloklanmıyor) denetler
 - Telemetri ve çökme raporları varsayılan kapalıdır; **Ayarlar → Tanılama ve çökme raporları** ile açılır
 - Uç nokta yalnızca geçerli `https://` olabilir; `.example` ve kullanıcı bilgisi içeren adresler reddedilir
@@ -415,12 +416,15 @@ nexora/
 ├─ assets/                    Uygulama simgeleri
 ├─ native/tcp/                C++ Winsock TCP eklentisi (N-API, binding.gyp)
 ├─ .github/workflows/ci.yml  Statik, regresyon, performans ve yükleyici CI işleri
+├─ .github/workflows/release.yml İmzalı sürüm/yayın akışı (secret'lar + dist:signed)
 ├─ scripts/                   İmzalama, test ve güncelleme akışı betikleri
 │  ├─ build.js                electron-builder sarmalayıcısı (dist/dist:dir)
 │  ├─ feed-config.js          Derleme zamanı feed doğrulaması
 │  ├─ test-update-pipeline.js  Güncelleme/yayın hattı uçtan uca testi
 │  ├─ make-dev-cert.js        Yerel test sertifikası (cert:dev)
-│  ├─ signed-build.js         İmzalı derleme (dist:signed, --no-sign)
+│  ├─ signed-build.js         İmzalı derleme (dist:signed, --no-sign); build.js'e devreder ve çıktıyı doğrular
+│  ├─ verify-signature.js     Authenticode imza/zincir doğrulaması (sign:verify, --require-valid, --json)
+│  ├─ check-release.js        Yayın secret'ları ve etiket↔sürüm kontrolü (release.yml)
 │  ├─ build-inno.js           Inno Setup derlemesi (dist:inno)
 │  ├─ nexora-inno.iss         Inno kurulum/kaldırma sözleşmesi
 │  ├─ smoke-inno.js           Inno sessiz kurulum testi (test:inno)
@@ -600,20 +604,28 @@ içindeki kullanıcı verisine dokunmaz. NSIS artifact'leri ve
 
 ### Kod imzalama
 
-Sertifika yoksa paket **imzasız** üretilir (Windows SmartScreen uyarı gösterebilir).
+Sertifika yoksa `npm run dist` paketi **imzasız** üretilir (Windows SmartScreen
+uyarısı gösterebilir). İmzalı dağıtımın giriş noktası `npm run dist:signed`'tır:
+
+- `certs/dev-cert.json` (üretilmişse) veya `CSC_LINK` / `CSC_KEY_PASSWORD`
+  ortam değişkenleriyle `electron-builder` her yürütülebilir dosyayı, kurulum
+  paketini ve kaldırıcıyı otomatik olarak imzalar; zaman damgası eklenir
+- Derleme ortak `scripts/build.js` üzerinden yürür; böylece imzalı ve imzasız
+  çıktı arasında native TCP eklentisi, `app-update.yml` üretimi ve feed
+  doğrulaması açısından fark kalmaz
+- Derleme sonrası çıktı `scripts/verify-signature.js` ile doğrulanır: imza
+  yoksa (`NotSigned`) veya bütünlük bozuksa (`HashMismatch`) süreç hata
+  koduyla çıkar. `npm run sign:verify` ile elle denetlenebilir
+- `node scripts/signed-build.js --no-sign` sertifika aramadan imzasız çıktı üretir
+
 Üretim için ticari bir kod imzalama sertifikası alın ve ortam değişkenleriyle
 derlemeye verin:
 
 ```powershell
 $env:CSC_LINK = "C:\sertifika\nexora.pfx"      # veya base64 / URL
 $env:CSC_KEY_PASSWORD = "pfx-parolası"
-npm run dist
+npm run dist:signed
 ```
-
-`CSC_LINK` tanımlıysa `electron-builder` her yürütülebilir dosyayı, kurulum
-paketini ve kaldırıcıyı otomatik olarak imzalar; zaman damgası eklenir. `dist`
-ve `dist:signed` aynı ortam değişkenlerini kullanır; sertifika aramadan imzasız
-derleme için `node scripts/signed-build.js --no-sign` çalıştırın.
 
 Yerel akışı denemek için kendinden imzalı bir test sertifikası üretilebilir:
 
@@ -626,13 +638,29 @@ npm run dist:signed     # sertifikayı otomatik kullanır
 İmza doğrulaması:
 
 ```powershell
-Get-AuthenticodeSignature "dist\Nexora Setup 1.3.0.exe" |
-  Format-List Status, SignerCertificate
+npm run sign:verify
+# veya: Get-AuthenticodeSignature "dist\Nexora Setup 1.3.0.exe" |
+#         Format-List Status, SignerCertificate
 ```
 
 Kendinden imzalı sertifikada imza teknik olarak geçerlidir ancak kök sertifika
 güvenilir olmadığı için `Status` **`UnknownError`** görünür ve SmartScreen yine
 uyarır. Ticari sertifikada `Status` **`Valid`** olur.
+
+**Güncelleme imza kapısı:** `app-update.yml`'e yazılan `publisherName`,
+`electron-updater`'ın indirilen güncellemenin imza zincirini kullanıcının
+makinesinde `Valid` olmasını zorunlu kılar. Zincir henüz güvenilir değilken
+(test sertifikası Root deposuna eklenmediyse) `dist:signed` bunu test
+derlemesinden kaldırır ki güncellemeler haksız yere reddedilmesin; zincir
+`Valid` olduğunda alan korunur ve üretim kapısı (zincir + yayıncı eşleşmesi)
+aynen çalışır. Yayın akışında zincir ayrıca `verify-signature.js
+--require-valid` ile zorunlu tutulur — güvensiz zincirli çıktı oradan geçemez.
+Test sertifikasını Root'a ekleyip tam kapıyı yerelde sınamak isterseniz
+(`certs/nexora-dev.cer` üretilmiş olur):
+
+```powershell
+certutil -user -addstore -f Root certs\nexora-dev.cer   # onay penceresi açılır
+```
 
 ### Güncelleme sunucusu
 
@@ -799,6 +827,34 @@ npm run dist
 
 > İmzasız güncellemeler teknik olarak kurulabilir, ancak SmartScreen uyarısı ve
 > kurumsal politikalar nedeniyle üretimde kod imzalama önerilir.
+
+### Yayın akışı (release.yml)
+
+Üretim sürümü `.github/workflows/release.yml` akışıyla çıkar; koda hiçbir
+yerde sertifika veya feed adresi gömülmez — yalnızca repository secret'ları
+tanımlanır (gerçek sertifika/ adres geldiğinde yapılacak tek şey budur):
+
+| Secret | Zorunlu | İçerik |
+| --- | --- | --- |
+| `CSC_LINK` | evet | gerçek kod imzalama sertifikası (base64 `.pfx` içeriği) |
+| `CSC_KEY_PASSWORD` | evet | sertifika parolası |
+| `NEXORA_UPDATE_URL` | evet | gerçek HTTPS feed adresi (ör. `https://sunucu/win`) |
+| `NEXORA_PUBLISH_TOKEN` | hayır | feed PUT yetkilendirme anahtarı |
+
+Akış:
+
+1. `check-release.js` — secret'lar dolu, feed gerçek HTTPS, `vX.Y.Z` etiketi package.json sürümüyle eşleşiyor
+2. `dist:signed` — imzalı derleme (native TCP eklentisi, `app-update.yml` ve feed doğrulaması dahil)
+3. `verify-signature.js --require-valid` — imza zinciri `Valid` olmak zorunda; güvensiz zincirli çıktı yayına gidemez
+4. Statik denetimler (parite, güvenlik, güvenli gezinme)
+5. `test:update` — feed → paketli uygulamada sürüm bildirimi, indirme ve placeholder reddi
+6. Feed yayını — `NEXORA_PUBLISH_TOKEN` tanımlıysa otomatik (`feed:prepare` + `feed:publish`); tanımlı değilse iş özetine elle komut yazılır
+7. `dist/*.exe`, `latest.yml`, `.blockmap` ve güncelleme raporu artifact olarak yüklenir
+
+Sürüm çıkarmak için `package.json` sürümünü güncelleyip `vX.Y.Z` etiketini
+itirin (ör. `v1.4.0`); etiket sürümle eşleşmezse akış başında durur. Aynı hat
+yerelde `npm run dist:signed` → `npm run sign:verify` → `npm run test:update`
+ile koşulur.
 
 ## Bilinen sınırlar
 

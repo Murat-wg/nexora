@@ -1,12 +1,20 @@
 'use strict'
 
-/* İmzalı derleme: certs/dev-cert.json varsa CSC_LINK / CSC_KEY_PASSWORD
-   ortam değişkenlerini doldurup electron-builder'ı çalıştırır.
-   Dışarıdan verilen CSC_LINK her zaman önceliklidir.
+/* İmzalı derleme girişi: sertifikayı hazırlar, `build.js`'e devreder ve
+   üretilen çıktının Authenticode imzasını doğrular.
 
-   NEXORA_UPDATE_URL tanımlıysa gerçek HTTPS adresi doğrulanır ve sürüm
-   bildirimi için geçici bir electron-builder yapılandırması üretilir.
-   Tanımlı değilse package.json içindeki placeholder uyarıyla kullanılır.
+   - `certs/dev-cert.json` (yerel test) veya CSC_LINK / CSC_KEY_PASSWORD
+     ortam değişkenleri kullanılır; dışarıdan verilen CSC_LINK önceliklidir.
+   - Derlemenin tek sahibi `build.js`'tir: native TCP eklentisi,
+     `app-update.yml` üretimi ve feed doğrulaması orada yapılır. Böylece
+     `dist` ile `dist:signed` arasında çıktı sözleşmesi farkı kalmaz.
+   - Derleme sonrası `verify-signature.js --json` çalışır. İmza yoksa
+     (NotSigned) veya bütünlük bozuksa (HashMismatch) hata koduyla çıkılır.
+   - İmza zinciri `Valid` değilse (yerel test sertifikası Root deposunda
+     değilse) `app-update.yml` içindeki `publisherName` kaldırılır; böylece
+     electron-updater test derlemesinde güncellemeleri haksız yere reddetmez.
+     Zincir `Valid` olduğunda alan korunur ve üretim kapısı (zincir + yayıncı
+     eşleşmesi) aynen çalışır.
 
    Kullanım:
      node scripts/signed-build.js                # NSIS + portable, imzalı
@@ -17,22 +25,16 @@
 const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
-const { applyFeedOverride, cleanup } = require('./feed-config')
 
 const root = path.join(__dirname, '..')
 const metaPath = path.join(root, 'certs', 'dev-cert.json')
-const bin = path.join(
-  root,
-  'node_modules',
-  '.bin',
-  process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'
-)
+const verifyScript = path.join(__dirname, 'verify-signature.js')
+const updateYml = path.join(root, 'dist', 'win-unpacked', 'resources', 'app-update.yml')
 
-const args = ['--win', '--publish', 'never']
-if (process.argv.includes('--dir')) args.push('--dir')
-
-const env = { ...process.env }
 const noSign = process.argv.includes('--no-sign')
+const env = { ...process.env }
+const buildArgs = ['--win', '--publish', 'never']
+if (process.argv.includes('--dir')) buildArgs.push('--dir')
 
 if (noSign) {
   delete env.CSC_LINK
@@ -55,22 +57,76 @@ if (noSign) {
   console.log('[imza] CSC_LINK ortam değişkeni kullanılıyor')
 }
 
-const feedConfig = applyFeedOverride({ root, args, env })
+/* Derlemenin tek sahibi build.js: native TCP, app-update.yml ve feed. */
+const build = spawnSync(process.execPath, [path.join(__dirname, 'build.js'), ...buildArgs], {
+  cwd: root,
+  env,
+  stdio: 'inherit'
+})
+if (build.status !== 0) {
+  process.exit(build.status == null ? 1 : build.status)
+}
 
-if (!fs.existsSync(bin)) {
-  console.error('electron-builder bulunamadı. Önce `npm install` çalıştırın.')
-  cleanup(feedConfig)
+if (noSign) {
+  console.log('[imza] --no-sign: imza doğrulaması atlandı')
+  process.exit(0)
+}
+
+/* İmza doğrula. NotSigned/HashMismatch ölümcüldür. */
+const verify = spawnSync(process.execPath, [verifyScript, '--json'], {
+  cwd: root,
+  env,
+  encoding: 'utf8'
+})
+if (verify.stderr) process.stderr.write(verify.stderr)
+const raw = String(verify.stdout || '').trim()
+let report = null
+try {
+  report = JSON.parse(raw.split('\n').filter(Boolean).pop())
+} catch {
+  report = null
+}
+
+if (!report) {
+  console.error('[imza] doğrulama çıktısı okunamadı; ham çıktı:')
+  if (raw) console.error(raw)
   process.exit(1)
 }
 
-let status = 1
-try {
-  const run = spawnSync(bin, args, { cwd: root, env, stdio: 'inherit', shell: true })
-  status = run.status === null ? 1 : run.status
-} catch (err) {
-  console.error('electron-builder başlatılamadı:', err.message)
-} finally {
-  cleanup(feedConfig)
+if (!report.ok) {
+  console.error('[imza] doğrulama başarısız: çıktı imzasız veya bozuk.')
+  process.exit(1)
 }
 
-process.exit(status)
+/* Zincir güvenilir değilse electron-updater kapısını test derlemesinde aç. */
+const checked = (report.files || []).filter((f) => f.status && f.status !== 'missing')
+const trusted = checked.length > 0 && checked.every((f) => f.status === 'Valid')
+const stripped = reconcilePublisher(trusted)
+if (!trusted) {
+  console.warn('[imza] zincir güvenilir değil (yerel test sertifikası).')
+  if (stripped) {
+    console.warn('[imza] app-update.yml içindeki publisherName kaldırıldı (test derlemesi).')
+  }
+} else {
+  console.log('[imza] zincir güvenilir; publisherName korunuyor.')
+}
+
+process.exit(0)
+
+function reconcilePublisher(trusted) {
+  if (trusted) return false
+  try {
+    if (!fs.existsSync(updateYml)) return false
+    const text = fs.readFileSync(updateYml, 'utf8')
+    if (!/^\s*publisherName\s*:/m.test(text)) return false
+    const cleaned = text
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*publisherName\s*:/.test(line))
+      .join('\n')
+    fs.writeFileSync(updateYml, cleaned, 'utf8')
+    return true
+  } catch (err) {
+    console.warn('[imza] app-update.yml güncellenemedi:', err.message)
+    return false
+  }
+}

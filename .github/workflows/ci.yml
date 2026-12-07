@@ -118,8 +118,14 @@ jobs:
       - name: Bağımlılıkları kur
         run: npm ci
 
-      - name: Dağıtım paketini oluştur
-        run: npm run dist
+      - name: Yerel test sertifikası üret
+        run: npm run cert:dev
+
+      - name: İmzalı dağıtım paketini oluştur
+        run: npm run dist:signed
+
+      - name: İmza doğrulaması
+        run: node scripts/verify-signature.js
 
       - name: Sessiz kurulum duman testi
         run: npm run dist:smoke

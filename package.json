@@ -52,6 +52,7 @@
     "test:memory-target": "node scripts/check-memory-target.js",
     "test:benchmark": "node scripts/test-benchmark.js",
     "dist:signed": "node scripts/signed-build.js",
+    "sign:verify": "node scripts/verify-signature.js",
     "cert:dev": "node scripts/make-dev-cert.js",
     "feed:prepare": "node scripts/prepare-feed.js",
     "feed:publish": "node scripts/publish-feed.js",

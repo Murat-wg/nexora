@@ -13,6 +13,7 @@ const root = path.join(__dirname, '..')
 const outDir = path.join(root, 'certs')
 const metaPath = path.join(outDir, 'dev-cert.json')
 const pfxPath = path.join(outDir, 'nexora-dev.pfx')
+const cerPath = path.join(outDir, 'nexora-dev.cer')
 
 fs.mkdirSync(outDir, { recursive: true })
 
@@ -30,6 +31,7 @@ $cert = New-SelfSignedCertificate \
   -NotAfter (Get-Date).AddYears(2)
 $pwd = ConvertTo-SecureString -String '${password}' -AsPlainText -Force
 Export-PfxCertificate -Cert $cert -FilePath '${pfxPath.replace(/'/g, "''")}' -Password $pwd | Out-Null
+Export-Certificate -Cert $cert -FilePath '${cerPath.replace(/'/g, "''")}' | Out-Null
 "$($cert.Thumbprint)|$($cert.Subject)|$($cert.NotAfter.ToString('s'))"
 `
 
@@ -58,6 +60,7 @@ fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2), 'utf8')
 
 console.log('Sertifika oluşturuldu:')
 console.log('  PFX      :', pfxPath)
+console.log('  CER      :', cerPath, '(Root deposuna eklemek için)')
 console.log('  Konu     :', certSubject)
 console.log('  Bitiş    :', notAfter)
 console.log('  Meta     :', metaPath)
