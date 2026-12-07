@@ -93,6 +93,7 @@ class AdBlockManager extends EventEmitter {
     }
     this.rules = []
     this.attached = new WeakSet()
+    this.dynamicCheck = null
     this._timer = null
     this.rebuild()
   }
@@ -176,6 +177,12 @@ class AdBlockManager extends EventEmitter {
     this.changed()
   }
 
+  /* chrome.declarativeNetRequest köprüsü, ek bir webRequest dinleyicisi
+     kaydetmek yerine mevcut reklam filtresi dinleyicisine kural sorar. */
+  setDynamicChecker(fn) {
+    this.dynamicCheck = typeof fn === 'function' ? fn : null
+  }
+
   attachSession(sess) {
     if (this.attached.has(sess)) return
     this.attached.add(sess)
@@ -183,9 +190,12 @@ class AdBlockManager extends EventEmitter {
       { urls: ['http://*/*', 'https://*/*'] },
       (details, callback) => {
         const verdict = this.check(details.url, details.resourceType)
-        if (verdict.blocked) {
+        const dynamicBlocked = !verdict.blocked && this.dynamicCheck
+          ? !!this.dynamicCheck(details.url, details.resourceType)
+          : false
+        if (verdict.blocked || dynamicBlocked) {
           this.record(details.url, true)
-          console.log('[nexora] reklam engellendi:', details.url, verdict.reason)
+          console.log('[nexora] reklam engellendi:', details.url, verdict.reason || 'declarativeNetRequest')
           callback({ cancel: true })
           return
         }

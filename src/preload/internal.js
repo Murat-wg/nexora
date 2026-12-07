@@ -274,6 +274,105 @@ if (internal) {
     onLogs: (cb) => on('internal:log', cb),
     onProcesses: (cb) => on('internal:processes', cb)
   })
+
+  /* ------------------------- chrome.* köprüsü ------------------------- */
+  const chromeCall = {
+    tabs: (method, args) => invoke('chrome:tabs', { method, args }),
+    storage: (method, args) => invoke('chrome:storage', { method, args }),
+    runtime: (method, args) => invoke('chrome:runtime', { method, args }),
+    action: (method, args) => invoke('chrome:action', { method, args }),
+    contextMenus: (method, args) => invoke('chrome:context-menus', { method, args }),
+    scripting: (method, args) => invoke('chrome:scripting', { method, args }),
+    webNavigation: (method, args) => invoke('chrome:web-navigation', { method, args }),
+    webRequest: (method, args) => invoke('chrome:web-request', { method, args }),
+    permissions: (method, args) => invoke('chrome:permissions', { method, args }),
+    sidePanel: (method, args) => invoke('chrome:side-panel', { method, args }),
+    offscreen: (method, args) => invoke('chrome:offscreen', { method, args }),
+    declarativeNetRequest: (method, args) => invoke('chrome:dnr', { method, args })
+  }
+
+  const chromeStorageArea = (area) => ({
+    get: (keys) => chromeCall.storage('get', [area, keys]),
+    set: (items) => chromeCall.storage('set', [area, items]),
+    remove: (keys) => chromeCall.storage('remove', [area, keys]),
+    clear: () => chromeCall.storage('clear', [area])
+  })
+
+  const chromeBridge = {
+    tabs: {
+      query: (query) => chromeCall.tabs('query', [query || {}]),
+      get: (tabId) => chromeCall.tabs('get', [tabId]),
+      create: (props) => chromeCall.tabs('create', [props || {}]),
+      update: (tabId, props) => chromeCall.tabs('update', [tabId, props || {}]),
+      remove: (tabIds) => chromeCall.tabs('remove', [tabIds]),
+      reload: (tabId) => chromeCall.tabs('reload', [tabId]),
+      duplicate: (tabId) => chromeCall.tabs('duplicate', [tabId])
+    },
+    storage: { local: chromeStorageArea('local'), session: chromeStorageArea('session') },
+    runtime: {
+      id: 'nexora',
+      lastError: null,
+      getManifest: () => chromeCall.runtime('getManifest', []),
+      getURL: (path) => chromeCall.runtime('getURL', [path]),
+      getPlatformInfo: () => chromeCall.runtime('getPlatformInfo', [])
+    },
+    action: {
+      setBadgeText: (details) => chromeCall.action('setBadgeText', [details || {}]),
+      setBadgeBackgroundColor: (details) => chromeCall.action('setBadgeBackgroundColor', [details || {}]),
+      setTitle: (details) => chromeCall.action('setTitle', [details || {}]),
+      setIcon: (details) => chromeCall.action('setIcon', [details || {}]),
+      getState: () => chromeCall.action('getState', [])
+    },
+    contextMenus: {
+      create: (props) => chromeCall.contextMenus('create', [props || {}]),
+      update: (id, props) => chromeCall.contextMenus('update', [id, props || {}]),
+      remove: (id) => chromeCall.contextMenus('remove', [id]),
+      removeAll: () => chromeCall.contextMenus('removeAll', []),
+      list: () => chromeCall.contextMenus('list', [])
+    },
+    scripting: {
+      executeScript: (injection) => chromeCall.scripting('executeScript', [injection || {}]),
+      insertCSS: (injection) => chromeCall.scripting('insertCSS', [injection || {}]),
+      removeCSS: (injection) => chromeCall.scripting('removeCSS', [injection || {}])
+    },
+    webNavigation: {
+      getFrame: (details) => chromeCall.webNavigation('getFrame', [details || {}]),
+      getAllFrames: (details) => chromeCall.webNavigation('getAllFrames', [details || {}])
+    },
+    webRequest: {
+      addListener: () => chromeCall.webRequest('addListener', []),
+      removeListener: () => chromeCall.webRequest('removeListener', [])
+    },
+    permissions: {
+      getAll: () => chromeCall.permissions('getAll', []),
+      contains: (query) => chromeCall.permissions('contains', [query || {}]),
+      request: (query) => chromeCall.permissions('request', [query || {}]),
+      remove: (query) => chromeCall.permissions('remove', [query || {}])
+    },
+    sidePanel: {
+      setOptions: (options) => chromeCall.sidePanel('setOptions', [options || {}]),
+      getOptions: () => chromeCall.sidePanel('getOptions', []),
+      setPanelBehavior: (behavior) => chromeCall.sidePanel('setPanelBehavior', [behavior || {}]),
+      open: () => chromeCall.sidePanel('open', []),
+      close: () => chromeCall.sidePanel('close', [])
+    },
+    offscreen: {
+      createDocument: (options) => chromeCall.offscreen('createDocument', [options || {}]),
+      closeDocument: (id) => chromeCall.offscreen('closeDocument', [id]),
+      hasDocument: () => chromeCall.offscreen('hasDocument', []),
+      sendMessage: (id, message) => chromeCall.offscreen('sendMessage', [id, message])
+    },
+    declarativeNetRequest: {
+      updateSessionRules: (options) => chromeCall.declarativeNetRequest('updateSessionRules', [options || {}]),
+      getSessionRules: () => chromeCall.declarativeNetRequest('getSessionRules', []),
+      updateDynamicRules: (options) => chromeCall.declarativeNetRequest('updateDynamicRules', [options || {}]),
+      getDynamicRules: () => chromeCall.declarativeNetRequest('getDynamicRules', []),
+      isRegexSupported: (options) => chromeCall.declarativeNetRequest('isRegexSupported', [options || {}])
+    }
+  }
+
+  try { contextBridge.exposeInMainWorld('chrome', chromeBridge) } catch { /* window.chrome zaten var */ }
+  contextBridge.exposeInMainWorld('nexoraChrome', chromeBridge)
 } else {
   /* Yalnızca http(s) sayfalarında otomatik doldurma köprüsü. Origin doğrulaması
      ana süreçte yapılır; sayfa kendi origin'i dışındaki kayıtları istese bile alamaz. */

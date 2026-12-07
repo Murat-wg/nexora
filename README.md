@@ -42,6 +42,9 @@ altına alınır.
 ## Teknoloji
 
 - **Electron 45** (Chromium 156 / Blink) — motor ve çoklu süreç altyapısı
+  > Chromium 158 kararlı Electron'da henüz yayınlanmadı (yalnızca `electron@46`
+  > nightly/alpha kanalında). Nexora en yeni kararlı `45.6.1` sürümünde kalır;
+  > 158 hazır olduğunda yükseltme tek satırlık bağımlılık güncellemesidir.
 - `BaseWindow` + `WebContentsView` — her sekme ayrı bir Blink görünümü
 - Vanilla JavaScript, HTML, CSS — derleme adımı yok, çerçeve yok
 - Sayfa içi arayüzler `nexora://` özel protokolü ile sunulur
@@ -329,6 +332,7 @@ Doğrudan çalıştırma:
 
 ### Otomatik regresyon ve CI
 - `npm run test:parity`: preload kanal çağrıları ile `ipcMain` kayıtlarını iki yönlü denetler, yinelenen kanal bulur
+- `npm run test:chrome-api` (12 kontrol): `chrome.*` köprüsünün 12 API alanını, literal IPC kanallarını ve temel işlevlerini (tabs, storage, scripting, permissions, DNR) sahte ana süreç bağlamıyla doğrular
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 10 kontrolle chrome.runtime, Web Store akışı ve mağaza UI sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
@@ -350,6 +354,39 @@ Doğrudan çalıştırma:
 - `.github/workflows/ci.yml`: statik denetimler, IPC paritesi, Windows'da **imzalı** kurulum/CDP/regresyon (her push'ta `cert:dev` → `dist:signed` → `verify-signature`), güncelleme hattı, görsel doğrulama, bellek hedefi, standart benchmark seti, performans profili ve yükleyici sözleşmesi
 - `.github/workflows/release.yml`: `vX.Y.Z` etiği (package.json sürümüyle eşleşmeli) veya elle çalıştırmada secret'lardan imzalı sürüm üretir, imza zincirini `Valid` doğrular, `test:update` ile güncelleme hattını uçtan uca koşar ve `NEXORA_PUBLISH_TOKEN` tanımlıysa feed'i yayınlar
 - CI çıktıları `dist/*.exe` ve `artifacts/{performance,privacy,cdp,update,visual,logs}/**` olarak yüklenir; CDP, güncelleme hattı, görsel ve bellek sonuçları iş sayfasının özetine de yazılır
+
+### chrome.* API köprüsü
+Nexora arayüzü ve iç sayfaları, Chrome uzantı API'lerinin bir alt kümesine
+`window.chrome` üzerinden erişir (`window.nexoraChrome` takma adı da aynı
+nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). Her API
+alanı **tek bir IPC kanalı** kullanır
+(`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
+tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar.
+
+| Alan | Kanal | Metotlar |
+| --- | --- | --- |
+| `chrome.tabs` | `chrome:tabs` | `query`, `get`, `create`, `update`, `remove`, `reload`, `duplicate` |
+| `chrome.storage` | `chrome:storage` | `local`/`session` için `get`, `set`, `remove`, `clear` |
+| `chrome.runtime` | `chrome:runtime` | `id`, `getManifest`, `getURL`, `getPlatformInfo` |
+| `chrome.action` | `chrome:action` | `setBadgeText`, `setBadgeBackgroundColor`, `setTitle`, `setIcon`, `getState` |
+| `chrome.contextMenus` | `chrome:context-menus` | `create`, `update`, `remove`, `removeAll`, `list` |
+| `chrome.scripting` | `chrome:scripting` | `executeScript`, `insertCSS`, `removeCSS` |
+| `chrome.webNavigation` | `chrome:web-navigation` | `getFrame`, `getAllFrames` |
+| `chrome.webRequest` | `chrome:web-request` | `addListener`, `removeListener` (yalnızca gözlem) |
+| `chrome.permissions` | `chrome:permissions` | `getAll`, `contains`, `request`, `remove` |
+| `chrome.sidePanel` | `chrome:side-panel` | `setOptions`, `getOptions`, `setPanelBehavior`, `open`, `close` |
+| `chrome.offscreen` | `chrome:offscreen` | `createDocument`, `closeDocument`, `hasDocument`, `sendMessage` |
+| `chrome.declarativeNetRequest` | `chrome:dnr` | `update/getSessionRules`, `update/getDynamicRules`, `isRegexSupported` |
+
+Kısıtlar: `chrome.webRequest` engelleme yapmaz; yalnızca
+`chrome:web-request-completed` olayını iletir. Engelleme
+`chrome.declarativeNetRequest` kurallarıyla uygulanır ve mevcut reklam filtresi
+dinleyicisine sorulur (ayrı bir `onBeforeRequest` kaydı açılmaz, böylece reklam
+engelleme bozulmaz). `chrome.sidePanel.open/close` arayüze
+`chrome:side-panel` olayı gönderir; panelin görsel yerleşimi arayüz katmanındadır.
+`chrome.offscreen` gizli bir `BrowserWindow` kullanır ve aynı anda tek belgeye izin verir.
+Üçüncü taraf eklentiler Electron'un yerleşik `session.loadExtension` desteğini
+kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
@@ -433,6 +470,7 @@ nexora/
 │  ├─ smoke-install.js        Sessiz kurulum testi (dist:smoke)
 │  ├─ smoke-cdp.js            CDP regresyon paketi (dist:smoke:cdp)
 │  ├─ check-parity.js         IPC/preload kanal paritesi (test:parity)
+│  ├─ test-chrome-api.js      chrome.* API köprüsü denetimi (test:chrome-api)
 │  ├─ test-security.js        Kritik güvenlik denetimi (test:security)
 │  ├─ test-safe-browsing.js   Güvenli gezinme/HTTPS önceliği denetimi (test:safe-browsing)
 │  ├─ test-default-browser.js Varsayılan tarayıcı kaydı denetimi (test:default-browser)

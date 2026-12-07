@@ -15,6 +15,7 @@ const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
 const { categoryFor } = require('./downloads')
+const { createChromeApi } = require('./chrome-api')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -55,6 +56,21 @@ function registerIpc(ctx) {
     }
     return result
   }
+
+  /* ------------------------- chrome.* köprüsü ------------------------ */
+  const chromeApi = createChromeApi(ctx)
+  ipcMain.handle('chrome:tabs', (e, message) => chromeApi.handle('tabs', e, message))
+  ipcMain.handle('chrome:storage', (e, message) => chromeApi.handle('storage', e, message))
+  ipcMain.handle('chrome:runtime', (e, message) => chromeApi.handle('runtime', e, message))
+  ipcMain.handle('chrome:action', (e, message) => chromeApi.handle('action', e, message))
+  ipcMain.handle('chrome:context-menus', (e, message) => chromeApi.handle('contextMenus', e, message))
+  ipcMain.handle('chrome:scripting', (e, message) => chromeApi.handle('scripting', e, message))
+  ipcMain.handle('chrome:web-navigation', (e, message) => chromeApi.handle('webNavigation', e, message))
+  ipcMain.handle('chrome:web-request', (e, message) => chromeApi.handle('webRequest', e, message))
+  ipcMain.handle('chrome:permissions', (e, message) => chromeApi.handle('permissions', e, message))
+  ipcMain.handle('chrome:side-panel', (e, message) => chromeApi.handle('sidePanel', e, message))
+  ipcMain.handle('chrome:offscreen', (e, message) => chromeApi.handle('offscreen', e, message))
+  ipcMain.handle('chrome:dnr', (e, message) => chromeApi.handle('declarativeNetRequest', e, message))
 
   /* ----------------------------- chrome ----------------------------- */
 

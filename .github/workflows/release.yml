@@ -59,6 +59,7 @@ jobs:
       - name: Statik denetimler
         run: |
           node scripts/check-parity.js
+          node scripts/test-chrome-api.js
           node scripts/test-security.js
           node scripts/test-safe-browsing.js
 
