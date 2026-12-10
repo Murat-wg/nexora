@@ -75,6 +75,10 @@ const DEFAULT_SETTINGS = {
   scanDownloads: true,
   warnInstallers: true,
   restoreSession: true,
+  /* Bellek tasarrufu: belirli süre arka planda kalan sekmelerin görünümü
+     ayrılır; etkinleşince anında geri yüklenir (durum korunur). */
+  tabSleep: true,
+  tabSleepMinutes: 5,
   backgroundBlur: true,
   sendDoNotTrack: true,
   adBlock: true,

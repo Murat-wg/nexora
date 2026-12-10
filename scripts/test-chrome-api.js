@@ -90,6 +90,7 @@ function makeContext() {
           executeJavaScript: async () => 42,
           insertCSS: async () => 'css-key',
           removeInsertedCSS: async () => {},
+          isDestroyed: () => false,
           reload() {},
           setAudioMuted() {},
           mainFrame: { url: url || '', routingId: 0, framesInSubtree: [] }

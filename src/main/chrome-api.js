@@ -65,6 +65,55 @@ function createChromeApi(ctx) {
     return found
   }
 
+  /* Uyuyan (uykuya alınmış) sekmede canlı WebContents gereken senkron
+     çağrılar önce sekmeyi uyandırır. */
+  const liveTab = (found) => {
+    if (found && found.tab && found.tab.sleeping && typeof found.win.wakeTab === 'function') {
+      found.win.wakeTab(found.tab)
+    }
+    return found
+  }
+
+  /* Uyanan sayfanın yüklenmesini bekler; yükleme 15 sn içinde bitmezse
+     beklemeye devam etmek işlemi kilitlemesin diye sonlanır. */
+  const waitForLoad = (wc) => new Promise((resolve) => {
+    if (!wc || wc.isDestroyed()) {
+      resolve()
+      return
+    }
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(idle)
+      wc.removeListener('did-finish-load', finish)
+      wc.removeListener('did-fail-load', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, 15000)
+    const idle = setTimeout(() => {
+      if (!settled && !wc.isLoading()) finish()
+    }, 300)
+    wc.on('did-finish-load', finish)
+    wc.on('did-fail-load', finish)
+  })
+
+  /* Enjeksiyon gibi sayfa belgesi gerektiren async işlemler uykudaki
+     sekmeyi uyandırır, sayfa yüklenir ve ancak ondan sonra çalışır. */
+  const withLiveTab = async (found, fn) => {
+    const { win, tab } = found
+    let wc = tab && tab.wc
+    if (!wc || wc.isDestroyed()) {
+      if (!tab || typeof win.wakeTab !== 'function') throw new Error('Sekme bulunamadı')
+      wc = win.wakeTab(tab)
+      if (!wc) throw new Error('Sekme uyanamadı')
+      await waitForLoad(wc)
+    }
+    if (!wc || wc.isDestroyed()) throw new Error('Sekme yok edildi')
+    return fn(wc)
+  }
+
   const tabInfo = (win, tab) => {
     const index = [...win.tabs.keys()].indexOf(tab.id)
     return {
@@ -82,7 +131,7 @@ function createChromeApi(ctx) {
       mutedInfo: { muted: !!tab.muted },
       groupId: tab.groupId == null ? -1 : tab.groupId,
       incognito: !!win.incognito,
-      discarded: false
+      discarded: !!tab.sleeping
     }
   }
 
@@ -148,12 +197,14 @@ function createChromeApi(ctx) {
     update(event, tabId, props) {
       const { win, tab } = requireTab(tabId)
       const p = props && typeof props === 'object' ? props : {}
+      /* `loadURL` uyuyan sekmeyi adresi yüklemek için uyandırır; ses ise
+         yalnızca kayıtta tutulur ve uyanınca uygulanır. */
       if (typeof p.url === 'string' && p.url) win.loadURL(tab, p.url)
       if (p.active === true) win.selectTab(tab.id)
       if (p.pinned != null) tab.pinned = !!p.pinned
       if (p.muted != null) {
         tab.muted = !!p.muted
-        try { tab.wc.setAudioMuted(!!p.muted) } catch { /* yoksay */ }
+        try { if (tab.wc) tab.wc.setAudioMuted(!!p.muted) } catch { /* yoksay */ }
       }
       win.pushState(true)
       return tabInfo(win, tab)
@@ -167,9 +218,21 @@ function createChromeApi(ctx) {
       return true
     },
     reload(event, tabId) {
-      const { tab } = requireTab(tabId)
+      const found = requireTab(tabId)
+      const { tab, win } = found
+      /* Uyuyan sekme kayıtlı adresiyle uyanır; ikinci kez yükleme yapılmaz. */
+      if (tab.sleeping) {
+        if (typeof win.wakeTab !== 'function' || !win.wakeTab(tab)) throw new Error('Sekme yenilenemedi')
+        return true
+      }
       try { tab.wc.reload() } catch { throw new Error('Sekme yenilenemedi') }
       return true
+    },
+    discard(event, tabId) {
+      const { win, tab } = requireTab(tabId)
+      if (tab.sleeping) return tabInfo(win, tab)
+      if (typeof win.sleepTab !== 'function' || !win.sleepTab(tab)) return null
+      return tabInfo(win, tab)
     },
     duplicate(event, tabId) {
       const { win, tab } = requireTab(tabId)
@@ -336,24 +399,24 @@ function createChromeApi(ctx) {
   const scripting = {
     async executeScript(event, injection) {
       const target = (injection && injection.target) || {}
-      const { tab } = requireTab(target.tabId)
+      const found = requireTab(target.tabId)
       const code = injection && typeof injection.code === 'string' ? injection.code : ''
       if (!code) throw new Error('executeScript için code gerekli')
-      const result = await tab.wc.executeJavaScript(code, true)
+      const result = await withLiveTab(found, (wc) => wc.executeJavaScript(code, true))
       return [{ frameId: 0, result }]
     },
     async insertCSS(event, injection) {
       const target = (injection && injection.target) || {}
-      const { tab } = requireTab(target.tabId)
+      const found = requireTab(target.tabId)
       const css = injection && typeof injection.css === 'string' ? injection.css : ''
       if (!css) throw new Error('insertCSS için css gerekli')
-      const key = await tab.wc.insertCSS(css)
+      const key = await withLiveTab(found, (wc) => wc.insertCSS(css))
       return { key }
     },
     async removeCSS(event, injection) {
       const target = (injection && injection.target) || {}
-      const { tab } = requireTab(target.tabId)
-      if (injection && injection.cssKey) await tab.wc.removeInsertedCSS(injection.cssKey)
+      const found = requireTab(target.tabId)
+      if (injection && injection.cssKey) await withLiveTab(found, (wc) => wc.removeInsertedCSS(injection.cssKey))
       return true
     }
   }
@@ -371,13 +434,15 @@ function createChromeApi(ctx) {
 
   const webNavigation = {
     getFrame(event, details) {
-      const { tab } = requireTab(details && details.tabId)
+      const { tab } = liveTab(requireTab(details && details.tabId))
       if (details && details.frameId != null && Number(details.frameId) !== 0) return null
+      if (!tab.wc) return null
       return frameInfo(tab.wc.mainFrame, -1)
     },
     getAllFrames(event, details) {
-      const { tab } = requireTab(details && details.tabId)
+      const { tab } = liveTab(requireTab(details && details.tabId))
       const out = []
+      if (!tab.wc) return out
       const walk = (frame, parent) => {
         const info = frameInfo(frame, parent)
         if (!info) return

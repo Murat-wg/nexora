@@ -100,28 +100,32 @@ function renderTabs() {
       const icon = favicon ? `<img src="${esc(favicon)}" alt="" />` : ICONS.globe
       const incognito = tab.incognito ? ' <span class="badge-state">Gizli</span>' : ''
       const crashed = !!tab.crashed
+      const sleeping = !!tab.sleeping && !crashed
       const subtitle = crashed
         ? `${esc(tab.title || 'Sekme')}${incognito}`
         : `${esc(tab.title || 'Adsız sekme')}${incognito}`
       const meta = crashed
         ? `Çöktü${tab.crashCount ? ` (${tab.crashCount} kez)` : ''} • PID ${esc(pidText(tab.pid))}`
-        : `PID ${esc(pidText(tab.pid))}`
+        : sleeping
+          ? 'Uyuyor • süreç kapalı'
+          : `PID ${esc(pidText(tab.pid))}`
       return `
-        <div class="row tab-row${crashed ? ' crashed' : ''}">
+        <div class="row tab-row${crashed ? ' crashed' : ''}${sleeping ? ' sleeping' : ''}">
           <div class="row-icon">${icon}</div>
           <div class="row-main">
-            <div class="row-title">${esc(subtitle)}${crashed ? ' <span class="badge-state fail">Çöktü</span>' : ''}</div>
+            <div class="row-title">${esc(subtitle)}${crashed ? ' <span class="badge-state fail">Çöktü</span>' : sleeping ? ' <span class="badge-state">Uyuyor</span>' : ''}</div>
             <div class="row-sub" title="${esc(tab.url || '')}">${esc(prettyURL(tab.url))}</div>
           </div>
           <div class="row-meta">${esc(meta)}</div>
           <div class="row-actions">
-            <button class="btn mini" type="button" data-action="reload" data-id="${esc(tab.id)}" title="${crashed ? 'Sekmenin işlem sürecini yeniden başlat' : 'Sekme sürecini yeniden başlat'}">${crashed ? 'Yeniden yükle' : 'Yeniden başlat'}</button>
+            <button class="btn mini" type="button" data-action="reload" data-id="${esc(tab.id)}" title="${crashed ? 'Sekmenin işlem sürecini yeniden başlat' : sleeping ? 'Sekmeyi uyandır ve yeniden yükle' : 'Sekme sürecini yeniden başlat'}">${crashed ? 'Yeniden yükle' : sleeping ? 'Uyandır' : 'Yeniden başlat'}</button>
           </div>
         </div>
       `
     }).join('')
     : emptyState('globe', 'Sekme süreci yok', 'Açık bir sekme bulunamadı.')
-  $('#tabCount').textContent = `${snapshot.tabs.length} sekme`
+  const sleepingCount = snapshot.tabs.filter((tab) => tab.sleeping).length
+  $('#tabCount').textContent = `${snapshot.tabs.length} sekme${sleepingCount ? ` · ${sleepingCount} uyuyor` : ''}`
 }
 
 function renderUtility() {

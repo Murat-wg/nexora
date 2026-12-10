@@ -306,7 +306,8 @@ if (internal) {
       update: (tabId, props) => chromeCall.tabs('update', [tabId, props || {}]),
       remove: (tabIds) => chromeCall.tabs('remove', [tabIds]),
       reload: (tabId) => chromeCall.tabs('reload', [tabId]),
-      duplicate: (tabId) => chromeCall.tabs('duplicate', [tabId])
+      duplicate: (tabId) => chromeCall.tabs('duplicate', [tabId]),
+      discard: (tabId) => chromeCall.tabs('discard', [tabId])
     },
     storage: { local: chromeStorageArea('local'), session: chromeStorageArea('session') },
     runtime: {

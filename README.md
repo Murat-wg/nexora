@@ -336,6 +336,7 @@ Doğrudan çalıştırma:
 - `npm run test:session` (12 kontrol): SNSS/JSON ayrıştırma, atlanan öğe nedenleri ve rapor şekli; `npm run test:setup` (10 kontrol): diyalogsuz profil geçişi
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 10 kontrolle chrome.runtime, Web Store akışı ve mağaza UI sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
+- `npm run test:tab-sleep` (20 kontrol): sekme uykusu koşullarını/uyanma yolunu, ayar varsayılanlarını, süreç sayfasını, `chrome.tabs.discard` köprüsünü ve arayüz rozetini kaynak düzeyinde denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
@@ -365,7 +366,7 @@ tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar.
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
-| `chrome.tabs` | `chrome:tabs` | `query`, `get`, `create`, `update`, `remove`, `reload`, `duplicate` |
+| `chrome.tabs` | `chrome:tabs` | `query`, `get`, `create`, `update`, `remove`, `reload`, `duplicate`, `discard` |
 | `chrome.storage` | `chrome:storage` | `local`/`session` için `get`, `set`, `remove`, `clear` |
 | `chrome.runtime` | `chrome:runtime` | `id`, `getManifest`, `getURL`, `getPlatformInfo` |
 | `chrome.action` | `chrome:action` | `setBadgeText`, `setBadgeBackgroundColor`, `setTitle`, `setIcon`, `getState` |
@@ -396,6 +397,7 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 - `NEXORA_COMPARE_TABS` (varsayılan 20), `NEXORA_COMPARE_SECONDS` (varsayılan 10) ve `NEXORA_COMPARE_WORKLOAD_RUNS` (varsayılan 3) ile yük ayarlanır; `NEXORA_COMPARE_BROWSERS=nexora` tek tarayıcıya odaklanır
 - Çalışma kümesi işletim sistemi önbelleğine göre kaydığı için bellek kararı özel bayt üzerinden verilir; 90 MiB çalışma kümesi değeri raporda bilgi olarak kalır
 - Arka plan sekmelerinin `WebContentsView`’leri görünüm hiyerarşisinden ayrılır; yalnızca etkin/bölünmüş görünümler kompozitör yüzeyi tutar, sayfa durumu korunur
+- **Sekme uykusu (bellek tasarrufu):** Ayarlar → Güvenlik ve performans altında `Sekme uykusu` açıksa, arka plana ayrılmış sekmeler varsayılan **5 dakika** sonra uyur (30 sn'de bir taranır). Uyuyan sekmenin `WebContentsView`'i ve renderer süreci kapatılır; adres, başlık, geri/ileri geçmişi, yakınlaştırma, ses ve grup durumu korunur. Sekme seçildiğinde ya da içerik erişimi gerektiğinde kayıtlı adresinden yeniden yüklenerek uyanır. Sabitlenmiş, ses çalan, yüklenen, çökmüş ve dahili `nexora://` sekmeler uyumaz; indirme sürerken tarama atlanır. Zamanlayıcı pencere kapanışında temizlenir, uyku durumu `nexora://processes` ve sekme rozetinde görünür
 - JSON raporu `artifacts/performance/nexora-perf-<zaman>.json` yoluna yazılır; JS yığını, düğüm sayısı, layout/style ve görev süreleri karşılaştırılır
 - Süreç belleği `nexora://processes`, GPU bilgisi `nexora://devtools` ve CDP `SystemInfo.getInfo` üzerinden toplanır
 

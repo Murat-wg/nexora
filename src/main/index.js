@@ -366,7 +366,7 @@ function createContext() {
       for (const win of ctx.windows) {
         for (const tab of win.tabs.values()) {
           try {
-            if (!tab.wc.isDestroyed() && /^nexora:/.test(tab.wc.getURL())) tab.wc.send(channel, payload)
+            if (tab.wc && !tab.wc.isDestroyed() && /^nexora:/.test(tab.wc.getURL())) tab.wc.send(channel, payload)
           } catch {
             /* yoksay */
           }

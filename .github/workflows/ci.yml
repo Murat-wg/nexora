@@ -56,6 +56,9 @@ jobs:
       - name: Sekme belleği denetimi
         run: node scripts/test-tab-memory.js
 
+      - name: Sekme uykusu denetimi
+        run: node scripts/test-tab-sleep.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

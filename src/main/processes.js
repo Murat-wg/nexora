@@ -31,6 +31,7 @@ function processList(ctx) {
 
   const tabs = []
   let crashedTabs = 0
+  let sleepingTabs = 0
   let crashTotal = 0
   for (const win of ctx.windows) {
     if (win.destroyed) continue
@@ -39,7 +40,9 @@ function processList(ctx) {
       let rendererAlive = false
       try { if (tab.wc && !tab.wc.isDestroyed()) { pid = tab.wc.getProcessId(); rendererAlive = true } } catch { pid = 0 }
       const crashed = !!tab.crashed
+      const sleeping = !!tab.sleeping
       if (crashed) crashedTabs += 1
+      if (sleeping) sleepingTabs += 1
       crashTotal += crashed ? Number(tab.crashCount || 1) : 0
       tabs.push({
         id: tab.id,
@@ -48,6 +51,7 @@ function processList(ctx) {
         pid,
         rendererAlive,
         crashed,
+        sleeping,
         crashReason: typeof tab.crashReason === 'string' ? tab.crashReason : '',
         crashCount: Number(tab.crashCount || 0),
         incognito: !!win.incognito
@@ -70,6 +74,7 @@ function processList(ctx) {
       return type === 'renderer' || type === 'tab'
     }).length,
     tabCount: tabs.length,
+    sleepingTabs,
     crashedTabs
   }
 

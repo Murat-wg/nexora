@@ -315,6 +315,28 @@ function render() {
       settingRow('Native messaging', 'Varsayılan olarak kapalıdır; host bildirimi kullanıcı tarafından seçilir', switchControl('nativeMessagingEnabled'))
     )}
     ${card(
+      'Sekme uykusu',
+      'Arka planda kalan sekmelerin renderer süreçlerini kapatıp belleği serbest bırakır',
+      settingRow('Sekme uykusu', 'Etkin olmayan arka plan sekmeleri süre sonunda uyur; seçildiğinde sayfa yeniden yüklenir. Sabitlenmiş, ses çalan, yüklenen ve dahili Nexora sayfaları uyumaz', switchControl('tabSleep')) +
+        settingRow('Uyku süresi', 'Bir sekmenin etkin kalmaması gereken süre', selectControl('tabSleepMinutes', [
+          ['1', '1 dakika'],
+          ['2', '2 dakika'],
+          ['5', '5 dakika'],
+          ['10', '10 dakika'],
+          ['15', '15 dakika'],
+          ['30', '30 dakika']
+        ])) +
+        `<div class="setting">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Uyanma davranışı</div>
+            <div class="desc">Uyuyan sekme; yer imi, geçmiş, indirme ve sekme durumu korunur. Kaydırma konumu, form alanları ve sayfa durumu yeniden yüklenir.</div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" type="button" data-open="nexora://processes">Sekmeleri görüntüle</button>
+          </div>
+        </div>`
+    )}
+    ${card(
       'Güvenli gezinme',
       'Zararlı ve kimlik avı alan adlarını engeller; HTTP adreslerini önce HTTPS üzerinden açar',
       settingRow('Safe Browsing', 'Yerleşik listeyi ve isteğe bağlı HTTPS tehdit listesini kullanır', switchControl('safeBrowsing')) +

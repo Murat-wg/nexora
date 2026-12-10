@@ -42,6 +42,7 @@
     "build:native": "node scripts/build-native.js",
     "test:isolation": "node scripts/test-process-isolation.js",
     "test:tab-memory": "node scripts/test-tab-memory.js",
+    "test:tab-sleep": "node scripts/test-tab-sleep.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",

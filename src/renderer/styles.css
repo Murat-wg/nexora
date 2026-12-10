@@ -422,6 +422,31 @@ body.private .brand svg rect {
   line-height: 1;
 }
 
+.tab .sleep-badge {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 13px;
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border-radius: 7px;
+  color: var(--muted, #8b93a7);
+  background: rgba(139, 147, 167, 0.18);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.2px;
+}
+
+.tab.sleeping .sleep-badge {
+  display: flex;
+}
+
+.tab.sleeping:not(.active) .title {
+  opacity: 0.6;
+}
+
 .tab .close {
   display: flex;
   align-items: center;

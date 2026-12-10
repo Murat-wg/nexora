@@ -438,6 +438,15 @@ class NexoraWindow {
     })
 
     this.wireWindowEvents()
+    /* Sekme uykusu: arka planda süresi dolan sekmelerin renderer'ı
+       kapatılır; 30 saniyede bir kez taranır. */
+    this.sleepTimer = setInterval(() => {
+      try {
+        this.sweepSleepingTabs()
+      } catch (err) {
+        console.error('[nexora] sekme uykusu taraması:', err.message)
+      }
+    }, 30000)
     this.updateLayout()
   }
 
@@ -462,9 +471,10 @@ class NexoraWindow {
     })
     win.on('closed', () => {
       this.destroyed = true
+      clearInterval(this.sleepTimer)
       for (const tab of this.tabs.values()) {
         try {
-          tab.wc.close()
+          if (tab.wc) tab.wc.close()
         } catch {
           /* yoksay */
         }
@@ -568,8 +578,8 @@ class NexoraWindow {
       const gap = 1
       const leftWidth = Math.floor((width - gap) / 2)
       const rightWidth = width - gap - leftWidth
-      active.view.setBounds({ x: 0, y: top, width: leftWidth, height: contentHeight })
-      split.view.setBounds({ x: leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
+      if (active.view) active.view.setBounds({ x: 0, y: top, width: leftWidth, height: contentHeight })
+      if (split.view) split.view.setBounds({ x: leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
       for (const tab of this.tabs.values()) {
         if (tab.viewAttached && tab.id !== active.id && tab.id !== split.id) {
           tab.view.setBounds({ x: 0, y: top, width, height: contentHeight })
@@ -612,7 +622,7 @@ class NexoraWindow {
     if (!wc) return false
     if (this.chromeWc && this.chromeWc.id === wc.id) return true
     for (const tab of this.tabs.values()) {
-      if (tab.wc.id === wc.id) return true
+      if (tab.wc && tab.wc.id === wc.id) return true
     }
     return false
   }
@@ -623,6 +633,9 @@ class NexoraWindow {
      çalışma kümesini düşürüyoruz; WebContents ve sayfa durumu korunur. */
   attachTabView(tab) {
     if (!tab || tab.viewAttached || this.destroyed || this.closing) return
+    /* Uyuyan sekme seçilince önce uyanır (sayfa yeniden yüklenir). */
+    if (!tab.view || !tab.wc || tab.wc.isDestroyed()) this.wakeTab(tab)
+    if (!tab.view) return
     try {
       this.base.contentView.addChildView(tab.view)
       tab.viewAttached = true
@@ -633,7 +646,7 @@ class NexoraWindow {
   }
 
   detachTabView(tab) {
-    if (!tab || !tab.viewAttached) return
+    if (!tab || !tab.viewAttached || !tab.view) return
     try {
       tab.view.setVisible(false)
       this.base.contentView.removeChildView(tab.view)
@@ -641,6 +654,119 @@ class NexoraWindow {
       console.error('[nexora] sekme görünümü ayrılamadı:', err.message)
     }
     tab.viewAttached = false
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sekme uykusu (bellek tasarrufu)                                    */
+  /* ------------------------------------------------------------------ */
+
+  /* Uyku ayarları: `tabSleep` anahtarı ve `tabSleepMinutes` süresi. */
+  sleepSettings() {
+    const settings = this.store.get('settings')
+    const minutes = Number(settings.tabSleepMinutes)
+    return {
+      enabled: settings.tabSleep !== false && Number.isFinite(minutes) && minutes > 0,
+      minutes
+    }
+  }
+
+  /* Uyuması güvenli sekmeler: etkin/bölünmüş değil, sabitlenmiş değil,
+     sesli/çökük/yüklenmiyor değil ve uyanınca yeniden yüklenebilen bir
+     adres (http, https, file) taşıyor. Dahili `nexora://` sayfaları
+     form/oturum durumu taşıdığı için hiç uutmaz. */
+  canSleep(tab) {
+    if (!tab || tab.sleeping || !tab.wc || tab.wc.isDestroyed()) return false
+    if (tab.id === this.activeId || tab.id === this.splitId) return false
+    if (tab.viewAttached) return false
+    if (tab.pinned || tab.audible || tab.loading || tab.crashed) return false
+    return /^(?:https?|file):/i.test(String(tab.url || ''))
+  }
+
+  /* Arka planda süresi dolan sekmelerin renderer süreçlerini kapatır.
+     Etkinlik durumu korunur; sekme seçildiğinde sayfa yeniden yüklenir. */
+  sweepSleepingTabs() {
+    if (this.destroyed || this.closing || this.appMode) return 0
+    const { enabled, minutes } = this.sleepSettings()
+    if (!enabled) return 0
+    /* İndirme sürerken sekmeler uutmaz: indirme kaynağı WebContents olabilir. */
+    if (this.ctx.downloads && typeof this.ctx.downloads.activeCount === 'function' && this.ctx.downloads.activeCount() > 0) return 0
+    const cutoff = Date.now() - minutes * 60000
+    let slept = 0
+    for (const tab of this.tabs.values()) {
+      if (!this.canSleep(tab)) continue
+      if (Number(tab.lastActiveAt || 0) > cutoff) continue
+      if (this.sleepTab(tab)) slept += 1
+    }
+    return slept
+  }
+
+  /* Sekmenin WebContentsView'ini ve WebContents'ini kapatır; sekme kaydı,
+     başlık, adres, grup, sabitleme ve yakınlaştırma durumu korunur. */
+  sleepTab(tab) {
+    if (!this.canSleep(tab)) return false
+    const wc = tab.wc
+    const nav = navState(wc)
+    tab.sleeping = true
+    tab.sleepAt = Date.now()
+    tab.sleepBack = nav.back
+    tab.sleepForward = nav.forward
+    tab.loading = false
+    tab.audible = false
+    tab.findCssKey = null
+    tab.readerCssKey = null
+    tab.reader = false
+    this.detachTabView(tab)
+    tab.view = null
+    tab.wc = null
+    /* `destroyed` dinleyicisi tab.wc ile eşleşmediği için sekme kaydı
+       kapanan süreçle birlikte silinmez. */
+    try {
+      wc.close()
+    } catch {
+      /* yoksay */
+    }
+    this.pushState()
+    return true
+  }
+
+  /* Uyuyan sekmeye yeni bir WebContentsView oluşturur ve kayıtlı adresini
+     yeniden yükler. Yalnızca seçildiğinde görünüm hiyerarşisine eklenir;
+     API erişimiyle uyanan sekme arka planda kalır. */
+  wakeTab(tab, opts = {}) {
+    if (!tab || this.destroyed || this.closing) return null
+    if (tab.wc && !tab.wc.isDestroyed()) return tab.wc
+    const view = this.createTabView()
+    const wc = this.bindTabView(tab, view)
+    tab.sleeping = false
+    tab.sleepAt = null
+    tab.lastActiveAt = Date.now()
+    view.setVisible(false)
+    try {
+      if (tab.zoom) wc.setZoomLevel(tab.zoom)
+      wc.setAudioMuted(!!tab.muted)
+    } catch {
+      /* yoksay */
+    }
+    const target = tab.url
+    if (target && opts.load !== false) {
+      tab.loading = true
+      wc.loadURL(target).catch((err) => {
+        if (err && err.code !== 'ERR_ABORTED') {
+          console.error('[nexora] uyuyan sekme yüklenemedi:', target, err.message)
+        }
+      })
+    }
+    this.pushState()
+    return wc
+  }
+
+  wakeAllSleeping() {
+    let count = 0
+    for (const tab of [...this.tabs.values()]) {
+      if (!tab.sleeping) continue
+      if (this.wakeTab(tab)) count += 1
+    }
+    return count
   }
 
   get activeTab() {
@@ -651,10 +777,10 @@ class NexoraWindow {
   /* Sekmeler                                                           */
   /* ------------------------------------------------------------------ */
 
-  createTab(url, opts = {}) {
-    if (this.closing || this.destroyed) return null
-    const id = nextTabId++
-    const view = new WebContentsView({
+  /* Sekme görünümü; yeni sekme ve uyanan uyuyan sekme aynı webPreferences
+     ile aynı yolu kullanır. */
+  createTabView() {
+    return new WebContentsView({
       webPreferences: {
         preload: INTERNAL_PRELOAD,
         contextIsolation: true,
@@ -672,16 +798,32 @@ class NexoraWindow {
         backgroundThrottling: true
       }
     })
+  }
+
+  /* Görünümü sekme kaydına bağlar: süreç takibi, çökme dinleyicisi, kısayollar
+     ve sekme olayları. Uyuyan sekme uyanırken de aynı yol kullanılır. */
+  bindTabView(tab, view) {
     const wc = view.webContents
     if (this.ctx && this.ctx.knownWebContents) this.ctx.knownWebContents.add(wc)
     if (this.ctx.devtools) this.ctx.devtools.attach(wc)
     wc.on('destroyed', () => {
       try { this.handleWebContentsDestroyed(wc) } catch { /* yoksay */ }
     })
+    tab.view = view
+    tab.wc = wc
+    this.wireTab(tab)
+    if (this.ctx.wireShortcuts) this.ctx.wireShortcuts(wc, this)
+    return wc
+  }
+
+  createTab(url, opts = {}) {
+    if (this.closing || this.destroyed) return null
+    const id = nextTabId++
+    const view = this.createTabView()
     const tab = {
       id,
       view,
-      wc,
+      wc: view.webContents,
       title: 'Yeni sekme',
       url: '',
       favicon: null,
@@ -694,11 +836,12 @@ class NexoraWindow {
       findCssKey: null,
       groupId: opts.groupId || null,
       pinned: !!opts.pinned,
-      viewAttached: false
+      viewAttached: false,
+      sleeping: false,
+      lastActiveAt: Date.now()
     }
     this.tabs.set(id, tab)
-    this.wireTab(tab)
-    if (this.ctx.wireShortcuts) this.ctx.wireShortcuts(wc, this)
+    this.bindTabView(tab, view)
 
     if (opts.index !== undefined && opts.index >= 0) {
       const entries = [...this.tabs.entries()]
@@ -735,6 +878,11 @@ class NexoraWindow {
 
   loadURL(tab, target, opts = {}) {
     if (!tab || !target) return
+
+    /* Uyuyan sekme yeni adresle uyanır; eski sayfa gereksiz yüklenmez. */
+    if (!tab.wc || tab.wc.isDestroyed()) {
+      if (!this.wakeTab(tab, { load: false })) return
+    }
 
     if (!opts.skipSafeBrowsing) {
       const check = this.checkSafeBrowsing(target)
@@ -847,6 +995,9 @@ class NexoraWindow {
     const tab = this.tabs.get(id)
     if (!tab) return
     const prev = this.tabs.get(this.activeId)
+    /* Sekmeden ayrılma anı, uyku sayacının başlangıcıdır; uzun süre etkin
+       kalan sekme başka sekmeye geçilir geçilmez uyumaz. */
+    if (prev && prev.id !== id) prev.lastActiveAt = Date.now()
     if (this.splitId && prev && prev.id !== id) {
       if (id === this.splitId) {
         /* Sağ paneldeki sekmeye geçildi: paneller yer değiştirir. */
@@ -871,6 +1022,7 @@ class NexoraWindow {
       if (group && group.collapsed) group.collapsed = false
     }
     this.activeId = id
+    tab.lastActiveAt = Date.now()
     this.attachTabView(tab)
     this.updateLayout()
     if (!this.htmlFullscreen) {
@@ -934,7 +1086,7 @@ class NexoraWindow {
     this.pruneGroups()
     this.detachTabView(tab)
     try {
-      tab.wc.close()
+      if (tab.wc) tab.wc.close()
     } catch {
       /* yoksay */
     }
@@ -1014,7 +1166,14 @@ class NexoraWindow {
     const tab = this.tabs.get(id)
     if (!tab) return
     tab.muted = !tab.muted
-    tab.wc.setAudioMuted(tab.muted)
+    /* Uyuyan sekmenin sesi uyanınca uygulanır. */
+    if (tab.wc) {
+      try {
+        tab.wc.setAudioMuted(tab.muted)
+      } catch {
+        /* yoksay */
+      }
+    }
     this.pushState()
   }
 
@@ -1177,7 +1336,9 @@ class NexoraWindow {
     })
 
     wc.on('did-finish-load', async () => {
-      if (this.isCrashPage(tab.wc.getURL())) {
+      /* Handler kapanmış bir WebContents'e denk gelirse tab.wc null olabilir. */
+      if (!tab.wc || tab.wc !== wc) return
+      if (this.isCrashPage(wc.getURL())) {
         tab.loading = false
         tab.crashed = true
         tab.title = 'Sayfa çöktü'
@@ -1390,7 +1551,10 @@ class NexoraWindow {
      yüklemeyle (render süreç yeniden kullanılırsa) veya doğrudan yüklenmeyle
      yeniden açılır. */
   restartTab(tab) {
-    if (!tab || !tab.wc || tab.wc.isDestroyed()) return false
+    if (!tab) return false
+    /* Uyuyan sekme yenileme isteğinde uyanır ve adresini yeniden yükler. */
+    if (tab.sleeping) return !!this.wakeTab(tab)
+    if (!tab.wc || tab.wc.isDestroyed()) return false
     if (!tab.url) return false
     if (this.isCrashPage(tab.url)) return false
     const wasCrashed = !!tab.crashed
@@ -2780,6 +2944,7 @@ class NexoraWindow {
       this.httpsFallbacks.clear()
       this.httpsFallbackNotified.clear()
     }
+    if (key === 'tabSleep' && value === false) this.wakeAllSleeping()
     if ((key === 'safeBrowsing' || key === 'httpsUpgrade' || key === 'safeBrowsingListUrl') && this.ctx.safeBrowsing) {
       this.ctx.safeBrowsing.configure()
     }
@@ -2808,12 +2973,17 @@ class NexoraWindow {
   statePayload() {
     const tabs = []
     for (const tab of this.tabs.values()) {
-      const nav = navState(tab.wc)
+      /* Uyuyan sekmenin geri/ileri durumu uyumadan önceki son durumdur. */
+      const nav = tab.sleeping
+        ? { back: !!tab.sleepBack, forward: !!tab.sleepForward }
+        : navState(tab.wc)
       let audible = !!tab.audible
-      try {
-        audible = audible || tab.wc.isCurrentlyAudible()
-      } catch {
-        /* yoksay */
+      if (!tab.sleeping) {
+        try {
+          audible = audible || tab.wc.isCurrentlyAudible()
+        } catch {
+          /* yoksay */
+        }
       }
       tabs.push({
         id: tab.id,
@@ -2830,13 +3000,14 @@ class NexoraWindow {
         groupId: tab.groupId || null,
         pinned: !!tab.pinned,
         split: tab.id === this.splitId,
+        sleeping: !!tab.sleeping,
         canGoBack: nav.back,
         canGoForward: nav.forward,
         internal: isInternalURL(tab.url)
       })
     }
     const active = this.activeTab
-    const activeNav = active ? navState(active.wc) : { back: false, forward: false }
+    const activeNav = active && active.wc ? navState(active.wc) : { back: false, forward: false }
     const settings = this.store.get('settings')
     const downloads = this.ctx.downloads.progress()
     const groups = [...this.groups.values()].map((group) => ({
