@@ -155,6 +155,46 @@ function isHttps(value) {
   }
 }
 
+/* Uzak çeviri yanıtından JSON dizisini ayıklar. Model kod bloğu veya
+   açıklama eklediyse ilk `[` ile son `]` arasındaki bölüm denenir. */
+function parseJsonArray(content) {
+  if (typeof content !== 'string') return null
+  let body = content.trim()
+  if (!body) return null
+  body = body.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+  const first = body.indexOf('[')
+  const last = body.lastIndexOf(']')
+  const candidate = first >= 0 && last > first ? body.slice(first, last + 1) : body
+  try {
+    const value = JSON.parse(candidate)
+    return Array.isArray(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+/* Metinleri sırayı bozmadan parçalara ayırır; her parça tek istekte gider. */
+function splitBatches(values, maxItems = 30, maxChars = 3500) {
+  const list = Array.isArray(values) ? values : []
+  const batches = []
+  let current = null
+  for (let index = 0; index < list.length; index += 1) {
+    const text = typeof list[index] === 'string' ? list[index] : ''
+    const size = text.length
+    const wouldOverflow = current && (
+      current.texts.length >= maxItems ||
+      current.chars + size > maxChars
+    )
+    if (!current || wouldOverflow) {
+      current = { start: index, texts: [], chars: 0 }
+      batches.push(current)
+    }
+    current.texts.push(text)
+    current.chars += size
+  }
+  return batches
+}
+
 /** Yerel sözlük ve isteğe bağlı OpenAI uyumlu çeviri servisi. */
 class Translator {
   constructor(store) {
@@ -207,16 +247,51 @@ class Translator {
     }
   }
 
-  async translate(text, target, opts = {}) {
-    const value = typeof text === 'string' ? text : ''
-    const lang = normalizeTarget(target)
+  /* HTTPS uç noktası yapılandırılmışsa döndürür; değilse null (yerel). */
+  _endpointConfig() {
     const settings = this._settings()
     const endpoint = typeof settings.translationEndpoint === 'string'
       ? settings.translationEndpoint.trim()
       : ''
-
     // Güvensiz adreslere hiçbir metin gönderilmez.
-    if (!endpoint || !isHttps(endpoint)) {
+    if (!endpoint || !isHttps(endpoint)) return null
+    const key = typeof settings.translationKey === 'string' ? settings.translationKey.trim() : ''
+    const model = typeof settings.translationModel === 'string' && settings.translationModel.trim()
+      ? settings.translationModel.trim()
+      : 'gpt-4o-mini'
+    return { endpoint, key, model }
+  }
+
+  async _request(cfg, messages, signal) {
+    let net = null
+    try {
+      const electron = require('electron')
+      if (electron && typeof electron === 'object') net = electron.net
+    } catch { /* Electron yok */ }
+    if (!net || typeof net.fetch !== 'function') throw new Error('endpoint-yok')
+    const headers = { 'content-type': 'application/json' }
+    if (cfg.key) headers.authorization = `Bearer ${cfg.key}`
+    const response = await net.fetch(cfg.endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model: cfg.model, messages, temperature: 0 }),
+      signal
+    })
+    if (!response || !response.ok) throw new Error('endpoint-durum')
+    const data = await response.json()
+    const content = data && data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content
+      : ''
+    if (typeof content !== 'string' || !content) throw new Error('cevap-bos')
+    return content
+  }
+
+  async translate(text, target, opts = {}) {
+    const value = typeof text === 'string' ? text : ''
+    const lang = normalizeTarget(target)
+    const cfg = this._endpointConfig()
+
+    if (!cfg) {
       try {
         return { ok: true, text: this.localTranslate(value, lang), provider: 'local' }
       } catch {
@@ -227,43 +302,14 @@ class Translator {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 20000)
     try {
-      let net = null
-      try {
-        const electron = require('electron')
-        if (electron && typeof electron === 'object') net = electron.net
-      } catch { /* Electron yok */ }
-      if (!net || typeof net.fetch !== 'function') throw new Error('endpoint-yok')
-
-      const key = typeof settings.translationKey === 'string' ? settings.translationKey.trim() : ''
-      const headers = { 'content-type': 'application/json' }
-      if (key) headers.authorization = `Bearer ${key}`
-      const model = typeof settings.translationModel === 'string' && settings.translationModel.trim()
-        ? settings.translationModel.trim()
-        : 'gpt-4o-mini'
       const source = opts && typeof opts.source === 'string' ? opts.source : this.detect(value)
-
-      const response = await net.fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model,
-          messages: [
-            {
-              role: 'system',
-              content: `Translate the user's text from ${source} to ${lang}. Return only the translated text.`
-            },
-            { role: 'user', content: value }
-          ],
-          temperature: 0
-        }),
-        signal: controller.signal
-      })
-      if (!response || !response.ok) throw new Error('endpoint-durum')
-      const data = await response.json()
-      const content = data && data.choices && data.choices[0] && data.choices[0].message
-        ? data.choices[0].message.content
-        : ''
-      if (typeof content !== 'string' || !content) throw new Error('cevap-bos')
+      const content = await this._request(cfg, [
+        {
+          role: 'system',
+          content: `Translate the user's text from ${source} to ${lang}. Return only the translated text.`
+        },
+        { role: 'user', content: value }
+      ], controller.signal)
       return { ok: true, text: content, provider: 'endpoint' }
     } catch (err) {
       const aborted = err && (err.name === 'AbortError' || err.name === 'TimeoutError')
@@ -277,6 +323,62 @@ class Translator {
       clearTimeout(timer)
     }
   }
+
+  /* Tam sayfa çevirisi için toplu çeviri: sıra ve öğe sayısı korunur.
+     Uç nokta yoksa her metin yerel sözlükle çevrilir (ağ çağrısı yok). */
+  async translateBatch(texts, target) {
+    const values = Array.isArray(texts) ? texts.map((text) => (typeof text === 'string' ? text : '')) : []
+    const lang = normalizeTarget(target)
+    const cfg = this._endpointConfig()
+
+    if (!cfg) {
+      try {
+        return { ok: true, texts: values.map((value) => this.localTranslate(value, lang)), provider: 'local' }
+      } catch {
+        return { ok: false, texts: [], provider: 'local', error: 'Yerel çeviri başarısız' }
+      }
+    }
+    if (!values.length) return { ok: true, texts: [], provider: 'endpoint' }
+
+    const out = new Array(values.length)
+    const batches = splitBatches(values)
+    const source = this.detect(values.join(' '))
+    try {
+      for (const batch of batches) {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 20000)
+        let content
+        try {
+          content = await this._request(cfg, [
+            {
+              role: 'system',
+              content: `Translate every string in the JSON array from ${source} to ${lang}. ` +
+                'Keep the same order and the same number of items; do not merge or split items. ' +
+                'Return ONLY a JSON array of translated strings, without explanations or code fences.'
+            },
+            { role: 'user', content: JSON.stringify(batch.texts) }
+          ], controller.signal)
+        } finally {
+          clearTimeout(timer)
+        }
+        const parsed = parseJsonArray(content)
+        if (!parsed || parsed.length !== batch.texts.length) throw new Error('cevap-bicim')
+        for (let index = 0; index < batch.texts.length; index += 1) {
+          const value = parsed[index]
+          out[batch.start + index] = typeof value === 'string' ? value : String(value == null ? '' : value)
+        }
+      }
+      return { ok: true, texts: out, provider: 'endpoint' }
+    } catch (err) {
+      const aborted = err && (err.name === 'AbortError' || err.name === 'TimeoutError')
+      return {
+        ok: false,
+        texts: [],
+        provider: 'endpoint',
+        error: aborted ? 'Çeviri zaman aşımına uğradı' : 'Çeviri servisi yanıt vermedi'
+      }
+    }
+  }
 }
 
-module.exports = { Translator }
+module.exports = { Translator, TARGETS, normalizeTarget, splitBatches, parseJsonArray }

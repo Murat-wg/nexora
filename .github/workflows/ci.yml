@@ -59,6 +59,9 @@ jobs:
       - name: Sekme uykusu denetimi
         run: node scripts/test-tab-sleep.js
 
+      - name: Tam sayfa çeviri denetimi
+        run: node scripts/test-page-translation.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

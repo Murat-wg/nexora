@@ -447,6 +447,26 @@ body.private .brand svg rect {
   opacity: 0.6;
 }
 
+.tab .translate-badge {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 13px;
+  flex: 0 0 auto;
+  padding: 0 3px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: rgba(76, 141, 255, 0.16);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tab.translated .translate-badge {
+  display: flex;
+}
+
 .tab .close {
   display: flex;
   align-items: center;

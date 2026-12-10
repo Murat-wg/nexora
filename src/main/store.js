@@ -20,6 +20,12 @@ class Store {
       const raw = fs.readFileSync(this.file, 'utf8')
       const parsed = JSON.parse(raw)
       if (parsed && typeof parsed === 'object') {
+        /* `settings` derin birleştirilir: yeni sürümde eklenen varsayılan
+           ayarlar, eski profillerde eksik kaldığında da devreye girer. */
+        if (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) {
+          const defaults = this.data.settings && typeof this.data.settings === 'object' ? this.data.settings : {}
+          parsed.settings = { ...defaults, ...parsed.settings }
+        }
         this.data = { ...this.data, ...parsed }
       }
     } catch {
@@ -109,6 +115,8 @@ const DEFAULT_SETTINGS = {
   translationEndpoint: '',
   translationModel: 'gpt-4o-mini',
   translationKey: '',
+  /* Tam sayfa çeviride kullanılacak hedef dil (menü/klavyeden tetiklenir). */
+  pageTranslateTarget: 'tr',
   webgpu: true,
   siteIsolation: true,
   hardwareAcceleration: true,

@@ -283,6 +283,14 @@ Doğrudan çalıştırma:
   anahtar yalnızca bu cihazda saklanır ve senkron paketine dahil edilmez
 - Aktif sayfanın metnini bağlam olarak kullanma, sohbet ve hızlı işlemler
 
+### Çeviri
+- `nexora://translate`, `Ctrl+Alt+T` veya menüden **Çevir**: metin çeviri sayfası
+- **Tam sayfa çeviri:** etkin web sayfasında sağ tık → **Sayfayı çevir** veya `Ctrl+Alt+Shift+T`; sayfa metni yerinde çevrilir, başlık ve `lang` etiketi güncellenir
+- Varsayılan yerel sözlük; uzak servis yalnızca Ayarlar → Çeviri servisi bölümünde geçerli bir HTTPS uç noktası verilirse ve kullanıcı çeviriyi başlatırsa çağrılır; sayfa metni toplu JSON isteğiyle gönderilir
+- Hedef dil **Sayfa çeviri dili** ayarından seçilir (Türkçe/English/Deutsch/Français); seçim menüdeki dil listesiyle eşlenir
+- **Özgün sayfayı göster** çevrilmiş metinleri, başlığı ve dil etiketini geri yükler; yeni belgeye gezinince çeviri durumu sıfırlanır
+- Kod/`pre`, form alanları, medya, `contenteditable`, `translate="no"` ve gizli öğeler çevrilmez; çevrilmiş sekmelerde "Ç" rozeti görünür
+
 ### Bulut senkronizasyonu
 - `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+Y`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
@@ -337,6 +345,7 @@ Doğrudan çalıştırma:
 - `npm run test:sync` / `npm run test:extensions`: gizli alan dışlamasını ve eklenti bildirimlerini denetler; `test:extensions` 10 kontrolle chrome.runtime, Web Store akışı ve mağaza UI sözleşmesini de doğrular
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run test:tab-sleep` (20 kontrol): sekme uykusu koşullarını/uyanma yolunu, ayar varsayılanlarını, süreç sayfasını, `chrome.tabs.discard` köprüsünü ve arayüz rozetini kaynak düzeyinde denetler
+- `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
@@ -438,6 +447,7 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 | `Ctrl+Shift+A` | Arşivler |
 | `Ctrl+Alt+A` | Reklam engelleyici |
 | `Ctrl+Alt+I` | AI Asistanı |
+| `Ctrl+Alt+T` / `Ctrl+Alt+Shift+T` | Metin çeviri sayfası / etkin sayfayı yerinde çevir |
 | `Ctrl+Alt+S` | Oturumlar |
 | `Ctrl+Alt+Y` | Bulut senkronizasyonu |
 | `Ctrl+Alt+P` | PWA uygulamaları |
@@ -517,6 +527,7 @@ nexora/
    │  ├─ profiles.js          Profil yönetimi
    │  ├─ sessions.js          Oturum kaydetme/açma
    │  ├─ translate.js         Yerel sözlük + isteğe bağlı çeviri
+   │  ├─ page-translate.js    Tam sayfa çeviri betikleri ve toplu çeviri
    │  ├─ i18n.js              Türkçe arayüz sözlüğü
    │  ├─ sync.js              Klasör ve WebDAV senkronizasyonu
    │  ├─ pwa.js               Manifest okuma ve appMode penceresi
@@ -905,7 +916,9 @@ Bunlar yarım kalmış özellikler değil, bilinçli tasarım sınırlarıdır:
   anahtarıyla isteğe bağlıdır.
 - **Çeviri:** Varsayılan davranış yerel sözlüktür. Kullanıcı geçerli bir HTTPS
   çeviri uç noktası vermedikçe ağ isteği yapılmaz; sözlük günlük ifadelerle
-  sınırlıdır.
+  sınırlıdır. Tam sayfa çeviri aynı kurala uyar; uzak uç nokta yapılandırılmadıkça
+  sayfa metni cihazdan çıkmaz. Uzak servis kullanıldığında sayfa metni toplu
+  çeviri isteğiyle gönderilir; teknik/uzun sayfalarda yerel sözlük kapsamı düşüktür.
 - **Eklentiler:** CRX2/CRX3 yükleme, izin onayı ve `session.loadExtension`
   desteklenir; Chromium eklenti API'lerinin tamamı (gelişmiş `chrome.*` izinleri,
   MV3 service worker yaşam döngüsü vb.) birebir karşılanmaz. Güncelleme

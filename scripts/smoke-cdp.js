@@ -22,6 +22,7 @@ const rangePayload = Buffer.from(
 const rangePayloadHash = crypto.createHash('sha256').update(rangePayload).digest('hex')
 
 const root = path.join(__dirname, '..')
+const pageTranslateScripts = require(path.join(root, 'src', 'main', 'page-translate'))
 const port = Number(process.argv[2] || process.env.NEXORA_CDP_PORT || 9223)
 const base = `http://127.0.0.1:${port}`
 const results = []
@@ -687,6 +688,23 @@ async function main() {
       return { languages: Array.isArray(languages) ? languages.length : -1, detected: detected || '', text: translated && translated.text, ok: !!(translated && translated.ok) };
     })()`)
     check('çeviri languages/detect/translate', r && r.languages >= 2 && /^(tr|en|de|fr)$/.test(r.detected) && r.ok && /merhaba/i.test(String(r.text || '')), JSON.stringify(r))
+  }
+
+  // Tam sayfa çeviri betikleri: gerçek DOM'da uygula ve geri al
+  {
+    const ws = await openInternal('translate', 'openTranslate')
+    const beforeText = await evaluate(ws, 'document.body.innerText')
+    const collected = await evaluate(ws, pageTranslateScripts.COLLECT_SCRIPT)
+    const nodes = collected && Array.isArray(collected.nodes) ? collected.nodes.slice(0, 3) : []
+    const items = nodes.map((node) => ({ id: node.id, text: 'CDP çeviri ' + node.id }))
+    const applied = await evaluate(ws, pageTranslateScripts.buildApplyScript({ items, title: '', target: 'tr' }, 'tr'))
+    const appliedText = await evaluate(ws, 'document.body.innerText')
+    const restored = await evaluate(ws, pageTranslateScripts.RESTORE_SCRIPT)
+    const restoredText = await evaluate(ws, 'document.body.innerText')
+    const ok = nodes.length >= 1 && applied >= 1 &&
+      appliedText.includes('CDP çeviri') && restored >= 1 && restoredText === beforeText
+    check('tam sayfa çeviri betikleri uygular ve geri alır', ok,
+      JSON.stringify({ nodes: nodes.length, applied, restored, restoredEqual: restoredText === beforeText }))
   }
 
   // Senkronizasyon

@@ -429,6 +429,15 @@ function render() {
         <div class="setting-control"><input class="input" id="translationKeyInput" type="password" placeholder="API anahtarı" autocomplete="new-password" style="width:220px" data-no-i18n /></div>
       </div>
       <div class="setting">
+        <div class="setting-main"><div class="label">Sayfa çeviri dili</div><div class="desc">“Sayfayı çevir” menüsü ve Ctrl+Alt+Shift+T için hedef dil</div></div>
+        <div class="setting-control">${selectControl('pageTranslateTarget', [
+          ['tr', 'Türkçe'],
+          ['en', 'English'],
+          ['de', 'Deutsch'],
+          ['fr', 'Français']
+        ])}</div>
+      </div>
+      <div class="setting">
         <div class="setting-main"><div class="label">Çeviri ayarları</div><div class="desc">Uç nokta, model ve anahtarı kaydet</div></div>
         <div class="setting-control"><button class="btn primary" id="saveTranslationBtn" type="button">Kaydet</button><button class="btn" data-open="nexora://translate" type="button">Çeviriyi aç</button></div>
       </div>

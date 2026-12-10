@@ -28,6 +28,8 @@ const {
   SEARCH_ENGINES
 } = require('./util')
 const drm = require('./drm')
+const pageTranslate = require('./page-translate')
+const { normalizeTarget } = require('./translate')
 
 const ROOT = path.join(__dirname, '..')
 const CHROME_PRELOAD = path.join(ROOT, 'preload', 'chrome.js')
@@ -710,6 +712,11 @@ class NexoraWindow {
     tab.sleepAt = Date.now()
     tab.sleepBack = nav.back
     tab.sleepForward = nav.forward
+    /* Uyanınca sayfa özgün adresinden yüklenir; çeviri durumu geçersizdir. */
+    tab.translated = false
+    tab.translateTarget = null
+    tab.translateCount = 0
+    tab.translating = false
     tab.loading = false
     tab.audible = false
     tab.findCssKey = null
@@ -1302,6 +1309,13 @@ class NexoraWindow {
       tab.reader = false
       if (!isInPlace) tab.favicon = null
       if (!isInPlace) tab.title = titleFromURL(url)
+      /* Yeni belge: önceki sayfanın çeviri durumu geçersizdir. */
+      if (!isInPlace) {
+        tab.translated = false
+        tab.translateTarget = null
+        tab.translateCount = 0
+        tab.translating = false
+      }
       tab.loading = true
       push()
     })
@@ -1951,6 +1965,92 @@ class NexoraWindow {
     return enable
   }
 
+  /* Etkin web sayfasını yerinde çevirir. Metinler toplanır, çeviri servisine
+     (yoksa yerel sözlüğe) gönderilir ve sayfaya uygulanır. Özgün metinler
+     geri yükleme için sayfada saklanır. */
+  async translatePage(target) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) {
+      this.toast('Çevrilecek açık sayfa yok')
+      return false
+    }
+    if (!/^https?:\/\//i.test(tab.url)) {
+      this.toast('Yalnızca web sayfaları çevrilebilir')
+      return false
+    }
+    if (!this.ctx.translator || typeof this.ctx.translator.translateBatch !== 'function') {
+      this.toast('Çeviri servisi kullanılamıyor')
+      return false
+    }
+    if (tab.translating) {
+      this.toast('Sayfa çevirisi zaten sürüyor')
+      return false
+    }
+    if (tab.loading) {
+      this.toast('Sayfa yüklenirken çevrilemez')
+      return false
+    }
+    const settings = this.store.get('settings')
+    const lang = normalizeTarget(target || settings.pageTranslateTarget)
+
+    /* Hedef dil değiştiyse önce özgün metinler geri getirilir. */
+    if (tab.translated) await this.restorePageTranslation({ quiet: true })
+
+    tab.translating = true
+    this.pushState()
+    try {
+      const collected = await tab.wc.executeJavaScript(pageTranslate.COLLECT_SCRIPT, true)
+      const result = await pageTranslate.translateCollected(this.ctx.translator, collected, lang)
+      if (!result.ok) {
+        this.toast(result.error || 'Sayfa çevrilemedi')
+        return false
+      }
+      if (!result.items.length && !result.title) {
+        this.toast('Bu sayfada çevrilecek metin bulunamadı')
+        return false
+      }
+      const applied = await tab.wc.executeJavaScript(pageTranslate.buildApplyScript(result, lang), true)
+      const count = Number(applied) || 0
+      if (!count) {
+        this.toast('Çeviri uygulanamadı')
+        return false
+      }
+      tab.translated = true
+      tab.translateTarget = lang
+      tab.translateCount = count
+      if (settings.pageTranslateTarget !== lang) this.setSetting('pageTranslateTarget', lang)
+      this.toast(`Sayfa çevrildi · ${count} metin` + (result.provider ? ` · ${result.provider}` : ''))
+      return true
+    } catch (err) {
+      this.toast('Sayfa çevrilemedi: ' + ((err && err.message) || 'bilinmeyen hata'))
+      return false
+    } finally {
+      tab.translating = false
+      this.pushState()
+    }
+  }
+
+  /* Çevrilmiş sayfayı özgün metinlerine döndürür. */
+  async restorePageTranslation(opts = {}) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed() || !tab.translated) {
+      if (!opts.quiet) this.toast('Gösterilecek özgün sayfa yok')
+      return false
+    }
+    try {
+      await tab.wc.executeJavaScript(pageTranslate.RESTORE_SCRIPT, true)
+    } catch (err) {
+      if (!opts.quiet) this.toast('Özgün sayfa geri yüklenemedi: ' + ((err && err.message) || 'hata'))
+      return false
+    }
+    tab.translated = false
+    tab.translateTarget = null
+    tab.translateCount = 0
+    this.pushState()
+    if (!opts.quiet) this.toast('Özgün sayfa gösteriliyor')
+    return true
+  }
+
   async printPreview() {
     const tab = this.activeTab
     if (!tab || !tab.wc || tab.wc.isDestroyed()) {
@@ -2537,6 +2637,11 @@ class NexoraWindow {
     const hasPage = !!url && !isInternal && url !== 'about:blank'
     const canBookmark = !!url && url !== 'about:blank' && !/^nexora:\/\/(error|downloads)/i.test(url)
     const canFind = !!url && url !== 'about:blank'
+    const canTranslate = !!url && /^https?:\/\//i.test(url)
+    const languages = this.ctx.translator && typeof this.ctx.translator.languages === 'function'
+      ? this.ctx.translator.languages()
+      : []
+    const pageTarget = settings.pageTranslateTarget || 'tr'
     const starred = canBookmark && this.isBookmarked(url)
     const zoomPct = Math.round(1.2 ** ((tab && tab.zoom) || 0) * 100)
     const fullscreen = this.base.isFullScreen()
@@ -2696,6 +2801,25 @@ class NexoraWindow {
       { label: 'Yazdırma önizlemesi', accelerator: 'Ctrl+Alt+V', enabled: !!tab, click: () => this.printPreview() },
       { label: 'Okuyucu modu', accelerator: 'Ctrl+Alt+R', enabled: /^https?:\/\//i.test(url), click: () => this.toggleReader() },
       { label: 'Çevir', accelerator: 'Ctrl+Alt+T', enabled: /^https?:\/\//i.test(url), click: () => this.openInternal('translate') },
+      {
+        label: 'Sayfayı çevir',
+        accelerator: 'Ctrl+Alt+Shift+T',
+        enabled: canTranslate && !(tab && tab.translating),
+        click: () => this.translatePage()
+      },
+      {
+        label: 'Sayfa çeviri dili',
+        enabled: canTranslate && languages.length > 0,
+        submenu: languages.length
+          ? languages.map((lang) => ({
+            label: lang.name || lang.code,
+            type: 'radio',
+            checked: pageTarget === lang.code,
+            click: () => this.setSetting('pageTranslateTarget', lang.code)
+          }))
+          : [{ label: 'Dil listesi yüklenemedi', enabled: false }]
+      },
+      { label: 'Özgün sayfayı göster', enabled: !!(tab && tab.translated), click: () => this.restorePageTranslation() },
       {
         label: 'Araçlar',
         submenu: [
@@ -2859,9 +2983,27 @@ class NexoraWindow {
     }
 
     if (/^https?:\/\//i.test(tab.url)) {
+      const settings = this.store.get('settings')
+      const languages = this.ctx.translator && typeof this.ctx.translator.languages === 'function'
+        ? this.ctx.translator.languages()
+        : []
+      const pageTarget = settings.pageTranslateTarget || 'tr'
       template.push(
         { label: 'Okuyucu modu', accelerator: 'Ctrl+Alt+R', click: () => this.toggleReader() },
         { label: 'Çevir', accelerator: 'Ctrl+Alt+T', click: () => this.openInternal('translate') },
+        { label: 'Sayfayı çevir', accelerator: 'Ctrl+Alt+Shift+T', enabled: !tab.translating, click: () => this.translatePage() },
+        {
+          label: 'Sayfa çeviri dili',
+          submenu: languages.length
+            ? languages.map((lang) => ({
+              label: lang.name || lang.code,
+              type: 'radio',
+              checked: pageTarget === lang.code,
+              click: () => this.setSetting('pageTranslateTarget', lang.code)
+            }))
+            : [{ label: 'Dil listesi yüklenemedi', enabled: false }]
+        },
+        { label: 'Özgün sayfayı göster', enabled: !!tab.translated, click: () => this.restorePageTranslation() },
         sep()
       )
     }
@@ -3001,6 +3143,10 @@ class NexoraWindow {
         pinned: !!tab.pinned,
         split: tab.id === this.splitId,
         sleeping: !!tab.sleeping,
+        translated: !!tab.translated,
+        translateTarget: tab.translateTarget || null,
+        translateCount: Number(tab.translateCount || 0),
+        translating: !!tab.translating,
         canGoBack: nav.back,
         canGoForward: nav.forward,
         internal: isInternalURL(tab.url)

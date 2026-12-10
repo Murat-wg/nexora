@@ -74,7 +74,11 @@ function handleShortcut(win, input) {
     }
     if (key === 'd') { win.openInternal('devtools'); return true }
     if (key === 'r') return call('toggleReader')
-    if (key === 't') { win.openInternal('translate'); return true }
+    if (key === 't') {
+      if (shift) return call('translatePage')
+      win.openInternal('translate')
+      return true
+    }
     if (key === 'h') { win.openInternal('shortcuts'); return true }
     if (key === 'k') { win.openInternal('passwords'); return true }
     if (key === 'm') { win.openInternal('permissions'); return true }
