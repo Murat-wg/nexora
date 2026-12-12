@@ -296,6 +296,15 @@ Doğrudan çalıştırma:
 - **Özgün sayfayı göster** çevrilmiş metinleri, başlığı ve dil etiketini geri yükler; yeni belgeye gezinince çeviri durumu sıfırlanır
 - Kod/`pre`, form alanları, medya, `contenteditable`, `translate="no"` ve gizli öğeler çevrilmez; çevrilmiş sekmelerde "Ç" rozeti görünür
 
+### Parola yöneticisi, üretici ve sızıntı denetimi
+- `nexora://passwords` veya menüden **Şifreler**, `Ctrl+Alt+K`
+- Kayıtlı parolalar işletim sisteminin güvenli deposunda (`safeStorage`) şifreli tutulur; düz metin diske yazılmaz
+- **Parola üretici:** 8–64 karakter, küçük/büyük harf, rakam ve sembol seçimi; karışabilecek `I l 1 O 0 o` karakterleri gizlenebilir
+- Üretim tarayıcının kriptografik rastgele kaynağıyla yapılır; parola hiçbir ağ isteğine eklenmez
+- Yazılan ve üretilen parola için yaklaşık entropi tabanlı güç göstergesi (çok zayıf → çok güçlü)
+- **Sızıntı denetimi:** yalnızca **Sızıntı denetle** düğmesine basıldığında Have I Been Pwned k-anonimlik API'sine SHA-1 özetinin ilk 5 karakteri gönderilir; parola veya özetin kalanı cihazdan çıkmaz
+- Sızıntı sonucu kayıt satırında **Temiz** / **N sızıntı** rozetiyle gösterilir; otomatik denetim ve arka plan ağ çağrısı yoktur
+
 ### Bulut senkronizasyonu
 - `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+Y`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
@@ -352,6 +361,7 @@ Doğrudan çalıştırma:
 - `npm run test:tab-sleep` (20 kontrol): sekme uykusu koşullarını/uyanma yolunu, ayar varsayılanlarını, süreç sayfasını, `chrome.tabs.discard` köprüsünü ve arayüz rozetini kaynak düzeyinde denetler
 - `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
+- `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
@@ -377,8 +387,8 @@ Nexora arayüzü ve iç sayfaları, Chrome uzantı API'lerinin bir alt kümesine
 nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). Her API
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
-tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü ve
-taşıma kanallarıyla toplam 238).
+tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
+taşıma ve parola güvenliği kanallarıyla toplam 241).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -456,6 +466,7 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 | `Ctrl+Alt+I` | AI Asistanı |
 | `Ctrl+Alt+T` / `Ctrl+Alt+Shift+T` | Metin çeviri sayfası / etkin sayfayı yerinde çevir |
 | `Ctrl+Alt+S` | Oturumlar |
+| `Ctrl+Alt+K` | Şifre yöneticisi |
 | `Ctrl+Alt+Y` | Bulut senkronizasyonu |
 | `Ctrl+Alt+P` | PWA uygulamaları |
 | `Ctrl+Alt+D` | Geliştirici paneli |
@@ -528,6 +539,7 @@ nexora/
    │  ├─ crx.js               CRX2/CRX3 ve güvenli ZIP okuma
    │  ├─ permissions.js       Eklenti izin onayı
    │  ├─ passwords.js         safeStorage parola kasası
+   │  ├─ password-tools.js    Parola üretimi, güç ve sızıntı denetimi
    │  ├─ importer.js          Chrome/Edge geçmiş ve oturum içe aktarma
     │  ├─ import-skipped.js    Atlanan öğelerin neden/örnek raporu
    │  ├─ sqlite-lite.js       Salt-okunur SQLite okuyucu

@@ -701,10 +701,25 @@ async function main() {
       const found = await nexora.passwords.find('https://cdp-smoke.example');
       const revealed = saved && saved.id ? await nexora.passwords.reveal(saved.id) : null;
       const removed = saved && saved.id ? await nexora.passwords.remove(saved.id) : null;
-      return { available, saved: !!(saved && saved.ok), listed: list.some((x) => x.origin === 'https://cdp-smoke.example'), found: found.length, revealed: revealed && revealed.password === 's3cret', removed: !!removed };
+      const generated = await nexora.passwords.generate({ length: 24 });
+      const strength = generated && generated.password ? await nexora.passwords.strength(generated.password) : null;
+      const noPassword = await nexora.passwords.checkBreach({});
+      return {
+        available,
+        saved: !!(saved && saved.ok),
+        listed: list.some((x) => x.origin === 'https://cdp-smoke.example'),
+        found: found.length,
+        revealed: revealed && revealed.password === 's3cret',
+        removed: !!removed,
+        generated: !!(generated && generated.ok && generated.password.length === 24),
+        strength: strength ? strength.score : -1,
+        breachGuard: !!(noPassword && noPassword.ok === false && /gerekli/i.test(noPassword.error || '')),
+        ui: !!document.querySelector('#genLength') && !!document.querySelector('#genOutput') && !!document.querySelector('#breachBtn')
+      };
     })()`)
     check('şifre safeStorage uygunluğu', r && r.available === true, JSON.stringify(r))
     check('şifre save/list/find/reveal/remove', r && r.saved && r.listed && r.found >= 1 && r.revealed && r.removed, JSON.stringify(r))
+    check('parola üret/güç/sızıntı koruması ve arayüzü', r && r.generated && r.strength >= 3 && r.breachGuard && r.ui, JSON.stringify(r))
   }
 
   // Site izinleri

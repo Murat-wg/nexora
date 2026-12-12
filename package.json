@@ -45,6 +45,7 @@
     "test:tab-sleep": "node scripts/test-tab-sleep.js",
     "test:page-translation": "node scripts/test-page-translation.js",
     "test:bookmarks": "node scripts/test-bookmarks.js",
+    "test:passwords": "node scripts/test-passwords.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",

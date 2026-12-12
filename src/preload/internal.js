@@ -171,6 +171,9 @@ if (internal) {
 
     passwords: {
       available: () => invoke('internal:passwords:available'),
+      generate: (options) => invoke('internal:passwords:generate', options || {}),
+      strength: (password) => invoke('internal:passwords:strength', password),
+      checkBreach: (input) => invoke('internal:passwords:check-breach', input || {}),
       list: () => invoke('internal:passwords:list'),
       find: (origin) => invoke('internal:passwords:find', origin),
       reveal: (id) => invoke('internal:passwords:reveal', id),

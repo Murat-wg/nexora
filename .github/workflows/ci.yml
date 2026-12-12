@@ -65,6 +65,9 @@ jobs:
       - name: Yer imi klasörleri denetimi
         run: node scripts/test-bookmarks.js
 
+      - name: Parola üretici ve sızıntı denetimi
+        run: node scripts/test-passwords.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

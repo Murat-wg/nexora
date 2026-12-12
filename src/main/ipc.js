@@ -17,6 +17,7 @@ const { isPrivateHost } = require('./http-safety')
 const { categoryFor } = require('./downloads')
 const { createChromeApi } = require('./chrome-api')
 const bookmarkTree = require('./bookmarks')
+const passwordTools = require('./password-tools')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -815,6 +816,29 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:passwords:available', (event) => {
     requireInternal(event)
     return ctx.passwords.available()
+  })
+
+  ipcMain.handle('internal:passwords:generate', (event, options) => {
+    requireInternal(event)
+    return passwordTools.generatePassword(options || {})
+  })
+
+  ipcMain.handle('internal:passwords:strength', (event, password) => {
+    requireInternal(event)
+    return passwordTools.estimateStrength(password)
+  })
+
+  ipcMain.handle('internal:passwords:check-breach', async (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    let password = typeof source.password === 'string' ? source.password : ''
+    if (!password && source.id) {
+      const entry = ctx.passwords.peek(source.id)
+      if (!entry) return { ok: false, count: 0, error: 'Parola bulunamadı' }
+      password = entry.password
+    }
+    if (!password) return { ok: false, count: 0, error: 'Parola gerekli' }
+    return passwordTools.checkPasswordBreach(password)
   })
 
   ipcMain.handle('internal:passwords:list', (event) => {
