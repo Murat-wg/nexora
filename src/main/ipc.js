@@ -16,6 +16,7 @@ const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
 const { categoryFor } = require('./downloads')
 const { createChromeApi } = require('./chrome-api')
+const bookmarkTree = require('./bookmarks')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -976,10 +977,14 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:bookmarks:add', (event, arg) => {
     requireInternal(event)
     const list = ctx.store.get('bookmarks', [])
-    const url = String(arg && arg.url ? arg.url : '')
+    const source = arg && typeof arg === 'object' ? arg : {}
+    const url = String(source.url ? source.url : '')
     if (!url) return list
     if (list.some((b) => b.url === url)) return list
-    list.unshift({ id: crypto.randomUUID(), url, title: arg.title || prettyURL(url), time: Date.now() })
+    const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+    const folderId = bookmarkTree.folderById(folders, source.folderId) ? String(source.folderId) : null
+    const title = typeof source.title === 'string' && source.title.trim() ? source.title.trim() : prettyURL(url)
+    list.unshift({ id: crypto.randomUUID(), url, title, time: Date.now(), folderId })
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
@@ -988,11 +993,32 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:bookmarks:update', (event, arg) => {
     requireInternal(event)
     const list = ctx.store.get('bookmarks', [])
-    const item = list.find((b) => b.id === arg.id)
-    if (item && typeof arg.title === 'string') item.title = arg.title
+    const source = arg && typeof arg === 'object' ? arg : {}
+    const item = list.find((b) => b.id === source.id)
+    if (item && typeof source.title === 'string') item.title = source.title
+    if (item && Object.prototype.hasOwnProperty.call(source, 'folderId')) {
+      const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+      item.folderId = bookmarkTree.folderById(folders, source.folderId) ? String(source.folderId) : null
+    }
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
+  })
+
+  ipcMain.handle('internal:bookmarks:move', (event, arg) => {
+    requireInternal(event)
+    const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+    const result = bookmarkTree.moveBookmark(
+      ctx.store.get('bookmarks', []),
+      arg && arg.id,
+      arg && arg.folderId,
+      folders
+    )
+    if (result.ok) {
+      ctx.store.set('bookmarks', result.bookmarks)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, bookmarks: result.bookmarks, error: result.error || null }
   })
 
   ipcMain.handle('internal:bookmarks:remove', (event, id) => {
@@ -1001,6 +1027,59 @@ function registerIpc(ctx) {
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
+  })
+
+  ipcMain.handle('internal:bookmarks:import', async (event) => {
+    requireInternal(event)
+    if (!ctx.importer) return { ok: false, error: 'İçe aktarma kullanılamıyor' }
+    return ctx.importer.pickAndImportBookmarks('chrome')
+  })
+
+  ipcMain.handle('internal:bookmark-folders:list', (event) => {
+    requireInternal(event)
+    return bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+  })
+
+  ipcMain.handle('internal:bookmark-folders:add', (event, arg) => {
+    requireInternal(event)
+    const result = bookmarkTree.createFolder(ctx.store.get('bookmarkFolders', []), arg)
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, folders: result.folders, folder: result.folder || null, error: result.error || null }
+  })
+
+  ipcMain.handle('internal:bookmark-folders:update', (event, arg) => {
+    requireInternal(event)
+    const result = bookmarkTree.updateFolder(ctx.store.get('bookmarkFolders', []), arg)
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, folders: result.folders, folder: result.folder || null, error: result.error || null }
+  })
+
+  ipcMain.handle('internal:bookmark-folders:remove', (event, id) => {
+    requireInternal(event)
+    const result = bookmarkTree.removeFolder(
+      ctx.store.get('bookmarkFolders', []),
+      ctx.store.get('bookmarks', []),
+      id
+    )
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.store.set('bookmarks', result.bookmarks)
+      ctx.refreshChrome()
+    }
+    return {
+      ok: result.ok,
+      folders: result.folders,
+      bookmarks: result.bookmarks,
+      folder: result.folder || null,
+      moved: Number(result.moved) || 0,
+      error: result.error || null
+    }
   })
 
   ipcMain.handle('internal:downloads:list', (event) => {

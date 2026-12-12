@@ -64,8 +64,16 @@ if (internal) {
       list: () => invoke('internal:bookmarks:list'),
       add: (bookmark) => invoke('internal:bookmarks:add', bookmark),
       update: (bookmark) => invoke('internal:bookmarks:update', bookmark),
+      move: (bookmark) => invoke('internal:bookmarks:move', bookmark),
       remove: (id) => invoke('internal:bookmarks:remove', id),
-      importJSON: () => invoke('internal:pick-json')
+      importJSON: () => invoke('internal:pick-json'),
+      importFile: () => invoke('internal:bookmarks:import'),
+      folders: {
+        list: () => invoke('internal:bookmark-folders:list'),
+        add: (folder) => invoke('internal:bookmark-folders:add', folder),
+        update: (folder) => invoke('internal:bookmark-folders:update', folder),
+        remove: (id) => invoke('internal:bookmark-folders:remove', id)
+      }
     },
 
     downloads: {

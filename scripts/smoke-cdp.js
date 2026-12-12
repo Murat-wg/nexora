@@ -577,6 +577,67 @@ async function main() {
     check('profil create/rename/remove', r && r.made && r.renamed && r.grown && r.removed, JSON.stringify(r))
   }
 
+  // Yer imi klasörleri: gerçek IPC üzerinden ekle, taşı, sil
+  {
+    const ws = await openInternal('bookmarks', 'openBookmarks')
+    const r = await evaluate(ws, `(async () => {
+      const name = 'CDP Klasör ' + Date.now();
+      const made = await nexora.bookmarks.folders.add({ name });
+      const folderId = made && made.folder ? made.folder.id : null;
+      const url = 'https://cdp-bookmark.example/';
+      const added = await nexora.bookmarks.add({ url, title: 'CDP Yer İmi', folderId });
+      const bookmark = (await nexora.bookmarks.list()).find((item) => item.url === url);
+      const listed = (await nexora.bookmarks.folders.list()).some((folder) => folder.id === folderId);
+      /* Sayfayı gerçek bir kullanıcı tıklamasıyla yenile; DOM'da klasör adını ara. */
+      const rootRow = document.querySelector('[data-folder="root"]');
+      if (rootRow) rootRow.click();
+      const deadline = Date.now() + 4000;
+      let rendered = false;
+      while (Date.now() < deadline) {
+        const host = document.querySelector('#folders');
+        if (host && host.textContent.includes(name)) {
+          rendered = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      /* Çift tıklayarak yeniden adlandır; yeni adı IPC'den doğrula. */
+      let renamed = false;
+      const nameEl = [...document.querySelectorAll('[data-folder-name]')]
+        .find((element) => element.textContent === name);
+      if (nameEl) {
+        nameEl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        nameEl.textContent = name + ' X';
+        nameEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        const renameDeadline = Date.now() + 4000;
+        while (Date.now() < renameDeadline) {
+          const folderList = await nexora.bookmarks.folders.list();
+          if (folderList.some((folder) => folder.id === folderId && folder.name === name + ' X')) {
+            renamed = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+      const moved = bookmark ? await nexora.bookmarks.move({ id: bookmark.id, folderId: null }) : null;
+      const afterMove = (await nexora.bookmarks.list()).find((item) => item.url === url);
+      const removedFolder = folderId ? await nexora.bookmarks.folders.remove(folderId) : null;
+      if (bookmark) await nexora.bookmarks.remove(bookmark.id);
+      return {
+        made: !!(made && made.ok),
+        listed,
+        added: Array.isArray(added),
+        rendered,
+        renamed,
+        bound: !!(bookmark && bookmark.folderId === folderId),
+        moved: !!(moved && moved.ok && afterMove && !afterMove.folderId),
+        removed: !!(removedFolder && removedFolder.ok)
+      };
+    })()`)
+    check('yer imi klasörü ekle/adlandır/taşı/sil', r && r.made && r.listed && r.added && r.rendered && r.renamed && r.bound && r.moved && r.removed, JSON.stringify(r))
+  }
+
   // İçe aktarma
   {
     const ws = await openInternal('import', 'openImport')
@@ -693,7 +754,12 @@ async function main() {
   // Tam sayfa çeviri betikleri: gerçek DOM'da uygula ve geri al
   {
     const ws = await openInternal('translate', 'openTranslate')
-    const beforeText = await evaluate(ws, 'document.body.innerText')
+    /* Dahili sayfa bağlanır bağlanmaz hazır olmayabilir; gövdeyi bekle. */
+    let beforeText = null
+    for (let attempt = 0; attempt < 50 && beforeText === null; attempt += 1) {
+      beforeText = await evaluate(ws, 'document.body ? document.body.innerText : null')
+      if (beforeText === null) await new Promise((resolve) => setTimeout(resolve, 100))
+    }
     const collected = await evaluate(ws, pageTranslateScripts.COLLECT_SCRIPT)
     const nodes = collected && Array.isArray(collected.nodes) ? collected.nodes.slice(0, 3) : []
     const items = nodes.map((node) => ({ id: node.id, text: 'CDP çeviri ' + node.id }))

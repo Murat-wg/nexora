@@ -404,6 +404,7 @@ function bootstrap() {
     ...DEFAULT_STATE,
     settings: DEFAULT_SETTINGS,
     bookmarks: defaultBookmarks(),
+    bookmarkFolders: [],
     history: [],
     session: null,
     windowBounds: null,

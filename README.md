@@ -165,6 +165,11 @@ Doğrudan çalıştırma:
 ### Yer imleri, geçmiş, indirmeler
 - Yer imi çubuğu ve yıldız ile tek tık ekleme/çıkarma
 - Yer imleri sayfası: arama, yeniden adlandırma, silme
+- **Yer imi klasörleri:** iç içe klasör ağacı, her klasöre doğrudan yer imi ekleme, satırdaki klasör menüsüyle taşıma, çift tıklayarak yeniden adlandırma
+- Klasör silindiğinde içindeki yer imleri ve alt klasörler üst klasöre taşınır; hiçbir yer imi silinmez
+- Yer imi çubuğunda kök klasörler düğme olarak görünür; tıklanınca alt klasör ve yer imlerini gösteren açılır menü açılır
+- Sağ tık → **Sayfayı yer imlerine ekle** alt menüsünden klasör seçimi; mevcut yer iminin klasörü aynı menüden değiştirilir
+- Chrome/Edge `Bookmarks` JSON içe aktarmasında klasör yapısı korunur; düz JSON dizileri de okunur
 - Geçmiş sayfası: günlere göre gruplama, arama, tek kayıt/tümünü temizleme
 - İndirme yöneticisi: ilerleme, duraklat/devam/iptal, klasörde göster, aç
 - Edge/Chromium gibi bağlantı, `window.open`, blob/data ve `Content-Disposition` indirmeleri
@@ -295,7 +300,7 @@ Doğrudan çalıştırma:
 - `nexora://sync` veya menüden **Bulut senkronizasyonu**, `Ctrl+Alt+Y`
 - Yerel klasör (OneDrive vb.) veya WebDAV hedefi; kimlik bilgileri cihazda kalır
 - WebDAV adresi yalnızca `https://` veya yerel `localhost`/`127.0.0.1` olabilir; uzak düz HTTP ile şifre açık gönderilmez
-- **v2** paketinde yer imleri, geçmiş, eklentiler, kaydedilmiş oturumlar, site izinleri, PWA kayıtları ve gizli olmayan ayarlar profil/cihaz bilgisiyle birlikte taşınır
+- **v2** paketinde yer imleri, yer imi klasörleri, geçmiş, eklentiler, kaydedilmiş oturumlar, site izinleri, PWA kayıtları ve gizli olmayan ayarlar profil/cihaz bilgisiyle birlikte taşınır
 - Ayar ve site izni çakışmaları taban çizgisine göre tespit edilir; çakışan kayıtlar sayfada yerel/uzak seçeneğiyle çözülür
 - Başarısız senkron için üstel yeniden deneme (30 sn → 15 dk); veri değişmediyse uzak dosya yeniden yazılmaz
 - `aiKey`, `syncPass`, `translationKey`, `telemetryId`, `telemetryEndpoint`, `fileAssociations` ve eklenti yerel yolları hiçbir zaman gönderilmez
@@ -346,6 +351,7 @@ Doğrudan çalıştırma:
 - `npm run test:tab-memory`: arka plan sekmelerinin view’ini bağlı tutmayan davranışı kaynak düzeyinde kilitler
 - `npm run test:tab-sleep` (20 kontrol): sekme uykusu koşullarını/uyanma yolunu, ayar varsayılanlarını, süreç sayfasını, `chrome.tabs.discard` köprüsünü ve arayüz rozetini kaynak düzeyinde denetler
 - `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
+- `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
@@ -371,7 +377,8 @@ Nexora arayüzü ve iç sayfaları, Chrome uzantı API'lerinin bir alt kümesine
 nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). Her API
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
-tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar.
+tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü ve
+taşıma kanallarıyla toplam 238).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -528,6 +535,7 @@ nexora/
    │  ├─ sessions.js          Oturum kaydetme/açma
    │  ├─ translate.js         Yerel sözlük + isteğe bağlı çeviri
    │  ├─ page-translate.js    Tam sayfa çeviri betikleri ve toplu çeviri
+   │  ├─ bookmarks.js         Yer imi klasör ağacı yardımcıları
    │  ├─ i18n.js              Türkçe arayüz sözlüğü
    │  ├─ sync.js              Klasör ve WebDAV senkronizasyonu
    │  ├─ pwa.js               Manifest okuma ve appMode penceresi

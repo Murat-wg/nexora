@@ -12,6 +12,7 @@ const FILE_NAME = 'nexora-sync.json'
 const SNAPSHOT_VERSION = 2
 const KEYS = [
   'bookmarks',
+  'bookmarkFolders',
   'history',
   'extensions',
   'disabledExtensions',
@@ -145,6 +146,16 @@ function sanitizeItem(key, item) {
     const url = httpURL(copy.url)
     if (!url) return null
     copy.url = url
+    /* Klasör bağı yalnızca güvenli bir kimlik dizesi olabilir. */
+    if (key === 'bookmarks') copy.folderId = copy.folderId ? safeString(copy.folderId, 80) || null : null
+  } else if (key === 'bookmarkFolders') {
+    const id = safeString(copy.id, 80)
+    const name = safeString(copy.name, 80)
+    if (!id || !name) return null
+    copy.id = id
+    copy.name = name
+    copy.parentId = copy.parentId ? safeString(copy.parentId, 80) || null : null
+    copy.time = Number(copy.time) || 0
   } else if (key === 'savedSessions') {
     if (Array.isArray(copy.tabs)) copy.tabs = copy.tabs.map((tab) => {
       const url = sessionURL(tab && tab.url)

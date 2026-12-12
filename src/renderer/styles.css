@@ -793,6 +793,81 @@ body.private .brand svg rect {
   padding-left: 6px;
 }
 
+.bookmark.folder {
+  color: var(--text);
+}
+
+.bookmark.folder .bm-icon {
+  opacity: 0.85;
+}
+
+.bookmark-menu {
+  position: fixed;
+  z-index: 40;
+  min-width: 210px;
+  max-width: 340px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 6px;
+  background: var(--omni);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  -webkit-app-region: no-drag;
+}
+
+.bookmark-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bookmark-menu button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bookmark-menu button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-menu .bm-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 14px;
+  opacity: 0.8;
+}
+
+.bookmark-menu-folder span:last-child {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bookmark-menu-back {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.bookmark-menu-empty {
+  display: block;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 0.7;
+}
+
 /* -------------------------------- bul çubuğu ---------------------------- */
 
 .findbar {

@@ -62,6 +62,9 @@ jobs:
       - name: Tam sayfa çeviri denetimi
         run: node scripts/test-page-translation.js
 
+      - name: Yer imi klasörleri denetimi
+        run: node scripts/test-bookmarks.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

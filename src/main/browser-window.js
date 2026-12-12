@@ -29,6 +29,7 @@ const {
 } = require('./util')
 const drm = require('./drm')
 const pageTranslate = require('./page-translate')
+const bookmarkTree = require('./bookmarks')
 const { normalizeTarget } = require('./translate')
 
 const ROOT = path.join(__dirname, '..')
@@ -1742,7 +1743,7 @@ class NexoraWindow {
     }
   }
 
-  toggleBookmark() {
+  toggleBookmark(folderId) {
     const tab = this.activeTab
     if (!tab || !tab.url || tab.url === 'about:blank') return
     if (/^nexora:\/\/(error|downloads)/i.test(tab.url)) {
@@ -1755,17 +1756,81 @@ class NexoraWindow {
     if (idx >= 0) {
       list.splice(idx, 1)
       this.toast('Yer imi kaldırıldı')
-    } else {
-      list.unshift({
-        id: crypto.randomUUID(),
-        url: tab.url,
-        title: tab.title || prettyURL(tab.url),
-        time: Date.now()
-      })
-      this.toast('Yer imlerine eklendi')
+      this.store.set('bookmarks', list)
+      this.pushState()
+      return
     }
+    this.addBookmarkTo(folderId)
+  }
+
+  /* Etkin sayfayı belirtilen klasöre ekler (klasör yoksa köke). */
+  addBookmarkTo(folderId) {
+    const tab = this.activeTab
+    if (!tab || !tab.url || tab.url === 'about:blank') return false
+    if (/^nexora:\/\/(error|downloads)/i.test(tab.url)) {
+      this.toast('Bu sayfa yer imlerine eklenemez')
+      return false
+    }
+    const norm = (value) => String(value || '').replace(/\/+$/, '').toLowerCase()
+    const list = this.store.get('bookmarks', [])
+    if (list.some((b) => norm(b.url) === norm(tab.url))) {
+      this.toast('Sayfa zaten yer imlerinde')
+      return false
+    }
+    const folders = bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+    const folder = bookmarkTree.folderById(folders, folderId)
+    list.unshift({
+      id: crypto.randomUUID(),
+      url: tab.url,
+      title: tab.title || prettyURL(tab.url),
+      time: Date.now(),
+      folderId: folder ? folder.id : null
+    })
     this.store.set('bookmarks', list)
     this.pushState()
+    this.toast(folder
+      ? `Yer imlerine eklendi · ${bookmarkTree.folderPath(folders, folder.id).join(' / ')}`
+      : 'Yer imlerine eklendi')
+    return true
+  }
+
+  /* Var olan yer imini başka klasöre taşır. */
+  setBookmarkFolder(folderId) {
+    const tab = this.activeTab
+    if (!tab || !tab.url) return false
+    const norm = (value) => String(value || '').replace(/\/+$/, '').toLowerCase()
+    const folders = bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+    const folder = bookmarkTree.folderById(folders, folderId)
+    const result = bookmarkTree.moveBookmark(
+      this.store.get('bookmarks', []),
+      (this.store.get('bookmarks', []).find((b) => norm(b.url) === norm(tab.url)) || {}).id,
+      folder ? folder.id : null,
+      folders
+    )
+    if (!result.ok) {
+      this.toast('Yer imi taşınamadı')
+      return false
+    }
+    this.store.set('bookmarks', result.bookmarks)
+    this.pushState()
+    this.toast(folder
+      ? `Yer imi taşındı · ${bookmarkTree.folderPath(folders, folder.id).join(' / ')}`
+      : 'Yer imi çubuğuna taşındı')
+    return true
+  }
+
+  /* Yer imi menülerinde kullanılacak klasör listesi (düz, yol etiketli). */
+  bookmarkFolderMenu(onPick) {
+    const folders = bookmarkTree.sortedFolders(this.store.get('bookmarkFolders', []))
+    const items = [{ label: 'Yer imi çubuğu', click: () => onPick(null) }]
+    if (folders.length) items.push({ type: 'separator' })
+    for (const folder of folders.slice(0, 40)) {
+      items.push({
+        label: bookmarkTree.folderPath(folders, folder.id).join(' / '),
+        click: () => onPick(folder.id)
+      })
+    }
+    return items
   }
 
   /* ------------------------------------------------------------------ */
@@ -2704,12 +2769,26 @@ class NexoraWindow {
           ...splitSubmenu
         ]
       },
-      {
-        label: starred ? 'Yer iminden çıkar' : 'Sayfayı yer imlerine ekle',
-        accelerator: 'Ctrl+D',
-        enabled: canBookmark,
-        click: () => this.toggleBookmark()
-      },
+      starred
+        ? {
+          label: 'Yer iminden çıkar',
+          accelerator: 'Ctrl+D',
+          enabled: canBookmark,
+          click: () => this.toggleBookmark()
+        }
+        : {
+          label: 'Sayfayı yer imlerine ekle',
+          accelerator: 'Ctrl+D',
+          enabled: canBookmark,
+          submenu: this.bookmarkFolderMenu((folderId) => this.addBookmarkTo(folderId))
+        },
+      ...(starred
+        ? [{
+          label: 'Yer imi klasörü',
+          enabled: canBookmark,
+          submenu: this.bookmarkFolderMenu((folderId) => this.setBookmarkFolder(folderId))
+        }]
+        : []),
       {
         label: 'Adresi kopyala',
         enabled: !!url && url !== 'about:blank',
@@ -3175,7 +3254,14 @@ class NexoraWindow {
       maximized: this.base.isMaximized(),
       fullscreen: this.base.isFullScreen(),
       bookmarkBar: !!settings.bookmarkBar,
-      bookmarks: this.store.get('bookmarks', []).map((b) => ({ id: b.id, title: b.title, url: b.url })),
+      bookmarks: this.store.get('bookmarks', []).map((b) => ({
+        id: b.id,
+        title: b.title,
+        url: b.url,
+        folderId: b.folderId || null
+      })),
+      bookmarkFolders: bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+        .map((folder) => ({ id: folder.id, name: folder.name, parentId: folder.parentId || null })),
       downloads,
       adblock: this.ctx.adblock
         ? { enabled: !!this.ctx.adblock.enabled, blocked: this.ctx.adblock.status().blocked }
