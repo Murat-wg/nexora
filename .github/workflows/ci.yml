@@ -71,6 +71,9 @@ jobs:
       - name: Reklam filtresi abonelikleri denetimi
         run: node scripts/test-adblock-subscriptions.js
 
+      - name: Okuyucu modu ve sesli okuma denetimi
+        run: node scripts/test-reader-tts.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

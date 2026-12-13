@@ -31,6 +31,12 @@ const drm = require('./drm')
 const pageTranslate = require('./page-translate')
 const bookmarkTree = require('./bookmarks')
 const { normalizeTarget } = require('./translate')
+const {
+  READER_CSS,
+  READER_BAR_SCRIPT,
+  READER_TEARDOWN_SCRIPT,
+  readerTtsScript
+} = require('./reader')
 
 const ROOT = path.join(__dirname, '..')
 const CHROME_PRELOAD = path.join(ROOT, 'preload', 'chrome.js')
@@ -51,58 +57,7 @@ const FIND_CSS = `
 }
 `
 
-/* Okuyucu modu, sayfaya yalnızca geçici bir CSS ve kök sınıfı ekler. */
-const READER_CSS = `
-html.nexora-reader,
-html.nexora-reader body {
-  background: #f7f5ef !important;
-  color: #1b1b1b !important;
-}
-html.nexora-reader nav,
-html.nexora-reader header,
-html.nexora-reader aside,
-html.nexora-reader footer,
-html.nexora-reader script,
-html.nexora-reader style,
-html.nexora-reader noscript,
-html.nexora-reader [class~='ad'],
-html.nexora-reader [class^='ad-'],
-html.nexora-reader [class*=' ad-'],
-html.nexora-reader [class*='advert'],
-html.nexora-reader [id^='ad-'],
-html.nexora-reader [id*='-ad'],
-html.nexora-reader [id*='advert'],
-html.nexora-reader [role='banner'],
-html.nexora-reader [role='navigation'],
-html.nexora-reader [role='complementary'] {
-  display: none !important;
-}
-html.nexora-reader body {
-  max-width: 720px;
-  margin: 0 auto !important;
-  padding: 32px 24px 64px !important;
-  font-family: Georgia, 'Times New Roman', serif !important;
-  font-size: 18px !important;
-  line-height: 1.75 !important;
-}
-html.nexora-reader main,
-html.nexora-reader article,
-html.nexora-reader [role='main'] {
-  max-width: 720px !important;
-  margin: 0 auto !important;
-}
-html.nexora-reader p {
-  margin: 0 0 1.35em !important;
-}
-html.nexora-reader a {
-  color: #1455a8 !important;
-}
-html.nexora-reader img,
-html.nexora-reader video {
-  max-width: 100% !important;
-  height: auto !important;
-}
-`
+/* Okuyucu modu CSS'i ve sesli okuma betikleri `reader.js` içinde tutulur. */
 
 /* Otomatik doldurma betiği sabit ve kısa tutulur; hiçbir değer günlüğe yazılmaz. */
 function buildAutofillScript(saveEnabled) {
@@ -2020,14 +1975,38 @@ class NexoraWindow {
         `(() => { document.documentElement.classList.toggle('nexora-reader', ${enable ? 'true' : 'false'}); return document.documentElement.classList.contains('nexora-reader') })()`,
         true
       )
+      if (enable) {
+        await tab.wc.executeJavaScript(READER_BAR_SCRIPT, true)
+      } else {
+        await tab.wc.executeJavaScript(READER_TEARDOWN_SCRIPT, true)
+      }
     } catch (err) {
       this.toast('Okuyucu modu değiştirilemedi: ' + err.message)
       return false
     }
     tab.reader = enable
     this.pushState()
-    this.toast(enable ? 'Okuyucu modu açıldı' : 'Okuyucu modu kapatıldı')
+    this.toast(enable ? 'Okuyucu modu açıldı; çubuktan sesli okuyabilirsiniz' : 'Okuyucu modu kapatıldı')
     return enable
+  }
+
+  /* Okuyucu çubuğundaki sesli okuma denetimini klavye/menüden tetikler. */
+  async readerTts(action = 'toggle', options = {}) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed() || !tab.reader) {
+      this.toast('Sesli okuma için okuyucu modunu açın (Ctrl+Alt+R)')
+      return { ok: false, reason: 'reader-off' }
+    }
+    try {
+      const result = await tab.wc.executeJavaScript(readerTtsScript(action, options), true)
+      if (!result || result.ok === false) {
+        this.toast(result && result.reason === 'empty' ? 'Sayfada okunacak metin bulunamadı' : 'Sesli okuma kullanılamıyor')
+      }
+      return result || { ok: false }
+    } catch (err) {
+      this.toast('Sesli okuma hatası: ' + err.message)
+      return { ok: false, error: err.message }
+    }
   }
 
   /* Etkin web sayfasını yerinde çevirir. Metinler toplanır, çeviri servisine
@@ -2879,6 +2858,13 @@ class NexoraWindow {
       { label: 'Sayfayı yazdır…', accelerator: 'Ctrl+P', enabled: hasPage, click: () => this.print() },
       { label: 'Yazdırma önizlemesi', accelerator: 'Ctrl+Alt+V', enabled: !!tab, click: () => this.printPreview() },
       { label: 'Okuyucu modu', accelerator: 'Ctrl+Alt+R', enabled: /^https?:\/\//i.test(url), click: () => this.toggleReader() },
+      {
+        label: 'Sesli oku / duraklat',
+        accelerator: 'Ctrl+Alt+Shift+R',
+        enabled: !!(tab && tab.reader),
+        click: () => this.readerTts('toggle')
+      },
+      { label: 'Sesli okumayı durdur', enabled: !!(tab && tab.reader), click: () => this.readerTts('stop') },
       { label: 'Çevir', accelerator: 'Ctrl+Alt+T', enabled: /^https?:\/\//i.test(url), click: () => this.openInternal('translate') },
       {
         label: 'Sayfayı çevir',

@@ -73,7 +73,7 @@ function handleShortcut(win, input) {
       return true
     }
     if (key === 'd') { win.openInternal('devtools'); return true }
-    if (key === 'r') return call('toggleReader')
+    if (key === 'r') return shift ? call('readerTts', 'toggle') : call('toggleReader')
     if (key === 't') {
       if (shift) return call('translatePage')
       win.openInternal('translate')

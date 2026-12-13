@@ -284,6 +284,14 @@ Doğrudan çalıştırma:
   reddedilir; kurallar cihazda önbelleğe alınır, abonelik tek tıkla kapatılabilir
 - Araç çubuğunda engellenen istek rozeti; ayarlardan aç/kapat
 
+### Okuyucu modu ve sesli okuma
+- Etkin sayfada sağ tık → **Okuyucu modu**, menü veya `Ctrl+Alt+R`
+- Sayfaya yalnızca geçici bir CSS ve kök sınıfı eklenir; gezinme, reklam ve kenar çubukları gizlenir, içerik 720 px genişlikte serif yazıyla okunur
+- Alt ortadaki **okuyucu çubuğu**: oku/duraklat, durdur, 0,8×–1,5× hız ve ses seçimi
+- **Sesli okuma (TTS)** tamamen yerel `speechSynthesis` ile çalışır; metin hiçbir ağ isteğine gönderilmez, ses cihazdan çıkmaz. `Ctrl+Alt+Shift+R` ile oku/duraklat
+- Uzun cümleler 180 karakterlik parçalara bölünür; `article`/`main`/`body` sırasıyla okunabilir kök seçilir. Okuyucu modu kapanınca çubuk ve ses temizlenir
+- `npm run test:reader-tts` CSS, metin ayıklama/parçalama, eylem doğrulama ve arayüz bağlarını denetler
+
 ### AI Asistanı
 - `nexora://ai`, araç çubuğundaki yıldız düğmesi veya `Ctrl+Alt+I`
 - Varsayılan **Yerel** mod: Electron `utilityProcess` içinde çalışan heuristik
@@ -366,6 +374,7 @@ Doğrudan çalıştırma:
 - `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
+- `npm run test:reader-tts` (7 kontrol): okuyucu CSS'ini, tamamen yerel `speechSynthesis` kullanımını, metin ayıklama/parçalama sınırlarını, eylem enjeksiyonu korumasını, kapatma temizliğini ve menü/klavye bağlarını denetler
 - `npm run test:adblock-subscriptions` (13 kontrol): abonelik adresinde HTTPS/SSRF kurallarını, güvenli liste ayrıştırma ve CSS enjeksiyon korumasını, kural sınırını, yalnızca kullanıcı isteğiyle indirmeyi, önbellek/kapatma davranışını ve arayüz/IPC bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
@@ -470,6 +479,7 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 | `Ctrl+Alt+A` | Reklam engelleyici |
 | `Ctrl+Alt+I` | AI Asistanı |
 | `Ctrl+Alt+T` / `Ctrl+Alt+Shift+T` | Metin çeviri sayfası / etkin sayfayı yerinde çevir |
+| `Ctrl+Alt+R` / `Ctrl+Alt+Shift+R` | Okuyucu modu / sesli oku-duraklat |
 | `Ctrl+Alt+S` | Oturumlar |
 | `Ctrl+Alt+K` | Şifre yöneticisi |
 | `Ctrl+Alt+Y` | Bulut senkronizasyonu |
@@ -538,6 +548,7 @@ nexora/
    │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
    │  ├─ adblock-subscriptions.js  Filtre aboneliği doğrulama ve indirme
+   │  ├─ reader.js            Okuyucu CSS'i ve yerel sesli okuma betikleri
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme

@@ -47,6 +47,7 @@
     "test:bookmarks": "node scripts/test-bookmarks.js",
     "test:passwords": "node scripts/test-passwords.js",
     "test:adblock-subscriptions": "node scripts/test-adblock-subscriptions.js",
+    "test:reader-tts": "node scripts/test-reader-tts.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",
