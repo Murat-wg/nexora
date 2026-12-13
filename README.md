@@ -91,6 +91,7 @@ Doğrudan çalıştırma:
 ### Sekmeler ve pencere
 - Özel çizilmiş pencere çubuğu; sekmeler, geri/ileri/yenile/ana sayfa, adres çubuğu
 - Sekme sürükle-bırak ile sıralama, orta tık ile kapatma
+- **Dikey sekmeler:** menü → Görünüm veya `Ctrl+Alt+Shift+V`; sekmeler soldaki 232 px'lik şeritte tam yükseklikte listelenir, sürükleme dikey eksende çalışır. İçerik görünümü kenar çubuğu kadar sağdan başlar; bölünmüş ekran ve tam ekran uyumludur
 - Sekme bağlam menüsü: yenile, çoğalt, sesi kapat, yer imine ekle, diğerlerini kapat
 - `target="_blank"` bağlantılar yeni sekmede açılır
 - Kapatılan sekmeyi geri getirme (`Ctrl+Shift+T`)
@@ -374,6 +375,7 @@ Doğrudan çalıştırma:
 - `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
+- `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
 - `npm run test:reader-tts` (7 kontrol): okuyucu CSS'ini, tamamen yerel `speechSynthesis` kullanımını, metin ayıklama/parçalama sınırlarını, eylem enjeksiyonu korumasını, kapatma temizliğini ve menü/klavye bağlarını denetler
 - `npm run test:adblock-subscriptions` (13 kontrol): abonelik adresinde HTTPS/SSRF kurallarını, güvenli liste ayrıştırma ve CSS enjeksiyon korumasını, kural sınırını, yalnızca kullanıcı isteğiyle indirmeyi, önbellek/kapatma davranışını ve arayüz/IPC bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
@@ -402,7 +404,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma, parola güvenliği ve filtre aboneliği kanallarıyla toplam 246).
+taşıma, parola güvenliği, filtre aboneliği ve dikey sekme kenar çubuğu kanallarıyla toplam 247).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -480,6 +482,7 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 | `Ctrl+Alt+I` | AI Asistanı |
 | `Ctrl+Alt+T` / `Ctrl+Alt+Shift+T` | Metin çeviri sayfası / etkin sayfayı yerinde çevir |
 | `Ctrl+Alt+R` / `Ctrl+Alt+Shift+R` | Okuyucu modu / sesli oku-duraklat |
+| `Ctrl+Alt+Shift+V` | Dikey sekmeleri aç/kapat |
 | `Ctrl+Alt+S` | Oturumlar |
 | `Ctrl+Alt+K` | Şifre yöneticisi |
 | `Ctrl+Alt+Y` | Bulut senkronizasyonu |

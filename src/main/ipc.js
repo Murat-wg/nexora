@@ -89,6 +89,14 @@ function registerIpc(ctx) {
     }
   })
 
+  ipcMain.on('chrome:sidebar', (e, width) => {
+    const win = winFor(e)
+    if (win && Number.isFinite(width)) {
+      win.sidebarWidth = Math.min(360, Math.max(0, Math.round(width)))
+      win.updateLayout()
+    }
+  })
+
   ipcMain.on('chrome:tab-create', (e, arg) => {
     const win = winFor(e)
     if (!win) return

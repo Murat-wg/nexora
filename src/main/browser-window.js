@@ -315,6 +315,9 @@ class NexoraWindow {
     this.groups = new Map()
     this.groupCounter = 0
     this.chromeHeight = 82
+    /* Dikey sekme şeridi açıkken chrome görünümü tüm pencereyi kaplar;
+       içerik bu genişlik kadar sağdan başlar. */
+    this.sidebarWidth = 0
     this.htmlFullscreen = false
     this.closing = false
     this.destroyed = false
@@ -526,27 +529,34 @@ class NexoraWindow {
   updateLayout() {
     if (this.destroyed) return
     const { width, height } = this.base.getContentBounds()
+    const sidebar = this.appMode || this.htmlFullscreen ? 0 : this.sidebarWidth
     const chromeH = this.appMode ? 0 : Math.min(Math.max(this.chromeHeight, 44), Math.max(44, Math.floor(height * 0.75)))
-    this.chromeView.setBounds({ x: 0, y: 0, width, height: chromeH })
+    /* Dikey sekmelerde chrome görünümü pencereyi kaplar; içerik onun üstünde
+       sağ tarafta konumlanır. Yatay düzende chrome yalnızca üst şerittir. */
+    this.chromeView.setBounds(sidebar > 0
+      ? { x: 0, y: 0, width, height }
+      : { x: 0, y: 0, width, height: chromeH })
     const top = this.htmlFullscreen ? 0 : chromeH
+    const left = sidebar
+    const contentWidth = Math.max(0, width - left)
     const contentHeight = Math.max(0, height - top)
     const split = this.splitId ? this.tabs.get(this.splitId) : null
     const active = this.activeTab
     if (split && active && split.id !== active.id && !this.htmlFullscreen) {
       const gap = 1
-      const leftWidth = Math.floor((width - gap) / 2)
-      const rightWidth = width - gap - leftWidth
-      if (active.view) active.view.setBounds({ x: 0, y: top, width: leftWidth, height: contentHeight })
-      if (split.view) split.view.setBounds({ x: leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
+      const leftWidth = Math.floor((contentWidth - gap) / 2)
+      const rightWidth = contentWidth - gap - leftWidth
+      if (active.view) active.view.setBounds({ x: left, y: top, width: leftWidth, height: contentHeight })
+      if (split.view) split.view.setBounds({ x: left + leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
       for (const tab of this.tabs.values()) {
         if (tab.viewAttached && tab.id !== active.id && tab.id !== split.id) {
-          tab.view.setBounds({ x: 0, y: top, width, height: contentHeight })
+          tab.view.setBounds({ x: left, y: top, width: contentWidth, height: contentHeight })
         }
       }
     } else {
       for (const tab of this.tabs.values()) {
         if (!tab.viewAttached) continue
-        tab.view.setBounds({ x: 0, y: this.htmlFullscreen ? 0 : top, width, height: contentHeight })
+        tab.view.setBounds({ x: left, y: this.htmlFullscreen ? 0 : top, width: contentWidth, height: contentHeight })
       }
     }
     this.chromeView.setVisible(!this.appMode && !this.htmlFullscreen)
@@ -2835,6 +2845,13 @@ class NexoraWindow {
         checked: !!settings.bookmarkBar,
         accelerator: 'Ctrl+Shift+B',
         click: () => this.setSetting('bookmarkBar', !settings.bookmarkBar)
+      },
+      {
+        label: 'Dikey sekmeler',
+        type: 'checkbox',
+        checked: !!settings.verticalTabs,
+        accelerator: 'Ctrl+Alt+Shift+V',
+        click: () => this.setSetting('verticalTabs', !settings.verticalTabs)
       },
       {
         label: 'Tema',

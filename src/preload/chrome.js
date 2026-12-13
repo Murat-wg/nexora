@@ -8,6 +8,7 @@ const on = (channel, cb) => ipcRenderer.on(channel, (_event, payload) => cb(payl
 contextBridge.exposeInMainWorld('nexora', {
   ready: () => send('chrome:ready'),
   setHeight: (height) => send('chrome:height', height),
+  setSidebar: (width) => send('chrome:sidebar', width),
 
   createTab: (arg) => send('chrome:tab-create', arg || {}),
   closeTab: (id) => send('chrome:tab-close', id),

@@ -74,6 +74,9 @@ jobs:
       - name: Okuyucu modu ve sesli okuma denetimi
         run: node scripts/test-reader-tts.js
 
+      - name: Dikey sekmeler denetimi
+        run: node scripts/test-vertical-tabs.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

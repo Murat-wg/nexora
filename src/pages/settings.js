@@ -217,6 +217,7 @@ function render() {
         ['dark', 'Koyu']
       ])) +
         settingRow('Yer imi çubuğu', 'Sık kullanılan yer imlerini araç çubuğunun altında göster', switchControl('bookmarkBar')) +
+        settingRow('Dikey sekmeler', 'Sekmeleri soldaki dikey şeritte göster; sürükleyerek sırala (Ctrl+Alt+Shift+V)', switchControl('verticalTabs')) +
         settingRow(tr('language', 'Dil'), 'Arayüz ve dahili sayfaların dili', selectControl('language', [
           ['tr', 'Türkçe'],
           ['en', 'English']

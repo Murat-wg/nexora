@@ -1113,3 +1113,105 @@ html[data-theme='light'] .toast {
   pointer-events: none;
   z-index: 5;
 }
+
+/* ----------------------------- dikey sekmeler ---------------------------- */
+
+/* The chrome view fills the window while vertical tabs are active; the web
+   content starts to the right of the sidebar (see browser-window layout). */
+body.vertical-tabs #chrome {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  height: 100vh;
+  border-bottom: none;
+}
+
+body.vertical-tabs .tabbar {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  height: 100vh;
+  padding: 8px 8px 0 8px;
+  border-right: 1px solid rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--chrome) 88%, #000);
+  overflow: hidden;
+}
+
+body.vertical-tabs .brand {
+  flex: 0 0 auto;
+  margin: 0 0 6px 2px;
+  align-self: flex-start;
+}
+
+body.vertical-tabs .private-badge {
+  margin: 0 0 6px 2px;
+  align-self: flex-start;
+}
+
+body.vertical-tabs .tabs {
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+body.vertical-tabs .tab {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: 34px;
+  margin-bottom: 0;
+}
+
+body.vertical-tabs .tab-group {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 5px 0 2px;
+}
+
+body.vertical-tabs .new-tab {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin: 6px 0 4px 2px;
+}
+
+body.vertical-tabs .drag-fill {
+  display: none;
+}
+
+body.vertical-tabs .window-controls {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+body.vertical-tabs .toolbar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+body.vertical-tabs .bookmarkbar {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+body.vertical-tabs .findbar {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+/* The drag marker runs vertically between stacked tabs. */
+body.vertical-tabs .tab-insert {
+  width: 210px;
+  height: 2px;
+}

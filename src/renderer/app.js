@@ -167,6 +167,8 @@ function applyI18n() {
 function render() {
   if (!state) return
   document.documentElement.dataset.theme = state.theme || 'dark'
+  const vertical = settings.verticalTabs === true
+  document.body.classList.toggle('vertical-tabs', vertical)
   renderTabs()
   renderToolbar()
   renderBookmarks()
@@ -183,6 +185,7 @@ function render() {
       ? `<svg viewBox="0 0 16 16" width="10" height="10"><rect x="2.8" y="4.8" width="8.4" height="8.4" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 4.8V2.8h8.4v8.4h-2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`
       : `<svg viewBox="0 0 16 16" width="10" height="10"><rect x="3" y="3" width="10" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`
   }
+  reportLayout()
 }
 
 function renderTabs() {
@@ -345,7 +348,10 @@ function createTabEl(tab) {
     if (draggingId === null) return
     e.preventDefault()
     const r = el.getBoundingClientRect()
-    const before = e.clientX < r.left + r.width / 2
+    const vertical = document.body.classList.contains('vertical-tabs')
+    const before = vertical
+      ? e.clientY < r.top + r.height / 2
+      : e.clientX < r.left + r.width / 2
     const ids = state.tabs.map((t) => t.id)
     const targetIdx = ids.indexOf(tab.id)
     dropIndex = targetIdx + (before ? 0 : 1)
@@ -405,8 +411,18 @@ function showMarker(el, before) {
     document.body.appendChild(marker)
   }
   const r = el.getBoundingClientRect()
-  marker.style.left = Math.round(before ? r.left - 1 : r.right - 1) + 'px'
-  marker.style.top = Math.round(r.top + 3) + 'px'
+  const vertical = document.body.classList.contains('vertical-tabs')
+  if (vertical) {
+    marker.style.left = Math.round(r.left + 3) + 'px'
+    marker.style.top = Math.round(before ? r.top - 1 : r.bottom - 1) + 'px'
+    marker.style.width = Math.max(24, Math.round(r.width - 6)) + 'px'
+    marker.style.height = '2px'
+  } else {
+    marker.style.left = Math.round(before ? r.left - 1 : r.right - 1) + 'px'
+    marker.style.top = Math.round(r.top + 3) + 'px'
+    marker.style.width = '2px'
+    marker.style.height = '30px'
+  }
   marker.style.display = 'block'
 }
 
@@ -953,16 +969,33 @@ api.onRequestUrl(() => {
 
 /* ------------------------------ boyut bildir ----------------------------- */
 
-function reportHeight() {
-  const height = Math.ceil(els.chrome.getBoundingClientRect().height)
-  api.setHeight(height)
+const SIDEBAR_WIDTH = 232
+
+/* Yatay düzende chrome yüksekliği tüm üst şerittir. Dikey sekmelerde chrome
+   görünümü pencereyi kaplar; içerik yalnızca sağ sütunun üst şeridinin altında
+   başlar, bu yüzden yükseklik araç çubuğu/kitap çubuğu/bul çubuğu toplamıdır. */
+function reportLayout() {
+  const vertical = document.body.classList.contains('vertical-tabs')
+  if (!vertical) {
+    api.setSidebar(0)
+    api.setHeight(Math.ceil(els.chrome.getBoundingClientRect().height))
+    return
+  }
+  api.setSidebar(SIDEBAR_WIDTH)
+  let top = 0
+  for (const el of [document.querySelector('.toolbar'), els.bookmarkBar, els.findBar]) {
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    if (rect.height > 0) top = Math.max(top, rect.bottom)
+  }
+  api.setHeight(Math.max(48, Math.ceil(top)))
 }
 
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(() => reportHeight()).observe(els.chrome)
+  new ResizeObserver(() => reportLayout()).observe(els.chrome)
 }
-window.addEventListener('resize', reportHeight)
+window.addEventListener('resize', reportLayout)
 
-reportHeight()
+reportLayout()
 api.ready()
 api.requestUpdateStatus()

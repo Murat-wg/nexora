@@ -68,6 +68,7 @@ const DEFAULT_SETTINGS = {
   theme: 'system', // system | light | dark
   language: 'tr', // tr | en
   bookmarkBar: true,
+  verticalTabs: false,
   startup: 'newtab', // newtab | restore
   suggestions: true,
   downloadsDir: '',

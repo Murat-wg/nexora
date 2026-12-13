@@ -85,7 +85,14 @@ function handleShortcut(win, input) {
     if (key === 's') { win.openInternal('sessions'); return true }
     if (key === 'u') { win.openInternal('import'); return true }
     if (key === 'y') { win.openInternal('sync'); return true }
-    if (key === 'v') return call('printPreview')
+    if (key === 'v') {
+      if (shift) {
+        const settings = win.store.get('settings')
+        win.setSetting('verticalTabs', !settings.verticalTabs)
+        return true
+      }
+      return call('printPreview')
+    }
     if (key === 'e') return call('installExtension')
     if (key === 'g') return call('checkExtensionUpdates')
     if (key === 'o') return call('checkPwaUpdates')
