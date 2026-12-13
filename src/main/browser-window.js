@@ -3169,6 +3169,9 @@ class NexoraWindow {
       this.httpsFallbackNotified.clear()
     }
     if (key === 'tabSleep' && value === false) this.wakeAllSleeping()
+    if (key === 'dohProvider' || key === 'dohServers') {
+      require('./doh').applyDoh(app, settings)
+    }
     if ((key === 'safeBrowsing' || key === 'httpsUpgrade' || key === 'safeBrowsingListUrl') && this.ctx.safeBrowsing) {
       this.ctx.safeBrowsing.configure()
     }

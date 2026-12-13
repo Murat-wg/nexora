@@ -364,6 +364,28 @@ function render() {
         <div class="notice" id="safeBrowsingNotice" data-no-i18n hidden style="margin:14px 20px"></div>`
     )}
     ${card(
+      'DNS-over-HTTPS (DoH)',
+      'DNS sorgularını şifreli HTTPS üzerinden çözer; varsayılan olarak kapalıdır',
+      settingRow('Sağlayıcı', 'Kapalıyken sistem DNS\'i kullanılır; güvenli modda yalnızca seçilen DoH sunucuları sorgulanır', selectControl('dohProvider', [
+        ['off', 'Kapalı (sistem DNS)'],
+        ['automatic', 'Otomatik (sistem sağlayıcısı)'],
+        ['cloudflare', 'Cloudflare (güvenli)'],
+        ['google', 'Google (güvenli)'],
+        ['quad9', 'Quad9 (güvenli)'],
+        ['custom', 'Özel sunucular (güvenli)']
+      ])) +
+        `<div class="setting">
+          <div class="setting-main">
+            <div class="label">Özel DoH sunucuları</div>
+            <div class="desc">Virgül veya satırla ayırın; yalnızca https:// kabul edilir, en fazla 5 sunucu. Sağlayıcı "Özel" ise zorunludur.</div>
+          </div>
+          <div class="setting-control">
+            <input class="input" id="dohServersInput" type="text" placeholder="https://dns.example/dns-query" value="${esc(settings.dohServers || '')}" autocomplete="off" spellcheck="false" style="width:320px" data-no-i18n />
+          </div>
+        </div>
+        <div class="notice" id="dohNotice" data-no-i18n hidden style="margin:14px 20px"></div>`
+    )}
+    ${card(
       'Chromium ayarları',
       'Sandbox her zaman açıktır; bazı ayarlar yeniden başlatma gerektirir',
       settingRow('WebGPU', 'GPU üzerinden modern grafik API (yeniden başlatma gerektirir)', switchControl('webgpu')) +
@@ -726,6 +748,14 @@ function wire() {
       if (i18n.apply) i18n.apply(document, select.value)
       setHeadings()
     }
+    if (select.dataset.select === 'dohProvider') {
+      const notice = $('#dohNotice')
+      if (notice) {
+        const customMissing = select.value === 'custom' && !(($('#dohServersInput') || {}).value || '').trim()
+        notice.hidden = !customMissing
+        notice.textContent = customMissing ? 'Özel sağlayıcı için en az bir https:// DoH adresi girin; aksi halde DoH kapalı kalır.' : ''
+      }
+    }
   })
 
   $('#content').addEventListener('keydown', async (event) => {
@@ -745,6 +775,21 @@ function wire() {
     if (event.target.id === 'downloadProxyInput') {
       const value = event.target.value.trim()
       if (value !== settings.downloadProxy) await save('downloadProxy', value)
+    }
+    if (event.target.id === 'dohServersInput') {
+      const value = event.target.value.trim()
+      if (value !== settings.dohServers) {
+        await save('dohServers', value)
+        const notice = $('#dohNotice')
+        if (notice) {
+          notice.hidden = false
+          const valid = !value || /^https:\/\/\S+$/i.test(value.split(/[\s,;]+/).filter(Boolean)[0] || '')
+          notice.className = valid ? 'notice done' : 'notice fail'
+          notice.textContent = valid
+            ? 'DoH sunucuları kaydedildi; değişiklik yeni DNS sorgularında geçerli.'
+            : 'DoH adresleri https:// ile başlamalıdır.'
+        }
+      }
     }
   }, true)
 }

@@ -77,6 +77,9 @@ jobs:
       - name: Dikey sekmeler denetimi
         run: node scripts/test-vertical-tabs.js
 
+      - name: DNS-over-HTTPS denetimi
+        run: node scripts/test-doh.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

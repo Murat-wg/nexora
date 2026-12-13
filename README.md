@@ -234,6 +234,14 @@ Doğrudan çalıştırma:
   gerçek adresine döner, `Ctrl+R` ve bağlam menüsü **Yenile** aynı kurtarma yolunu
   kullanır; çökme bilgisi `telemetry.crash` günlüğüne yazılır
 
+### DNS-over-HTTPS (DoH)
+- Ayarlar → **Güvenlik ve performans** → DNS-over-HTTPS kartı
+- **Varsayılan kapalıdır:** hiçbir sağlayıcı seçilmedikçe Chromium sistem DNS çözücüsünü kullanır ve ek DNS bağlantısı kurulmaz
+- Sağlayıcılar: Kapalı, Otomatik (sistem), Cloudflare, Google, Quad9 ve Özel. Güvenli modda Chromium yalnızca seçilen HTTPS DoH sunucularına sorgu gönderir
+- Özel sunucular virgül/satırla ayrılır; yalnızca `https://` kabul edilir, kimlik bilgisi içeren adresler reddedilir, en fazla 5 sunucu
+- `app.configureHostResolver` ile uygulanır; geçersiz yapılandırma DoH'u kapatır ve tarayıcı sistem çözücüsüyle devam eder
+- `npm run test:doh` adres doğrulama, sağlayıcı çözümleme, `configureHostResolver` çağrısı ve arayüz bağlarını denetler
+
 ### Güvenli gezinme (Safe Browsing + HTTPS önceliği)
 - `safeBrowsing` varsayılan açıktır; yerleşik `src/store/safe-browsing.json`
   listesindeki **100.000** zararlı/kimlik avı alan adı ve alt alan adı
@@ -376,6 +384,7 @@ Doğrudan çalıştırma:
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
+- `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
 - `npm run test:reader-tts` (7 kontrol): okuyucu CSS'ini, tamamen yerel `speechSynthesis` kullanımını, metin ayıklama/parçalama sınırlarını, eylem enjeksiyonu korumasını, kapatma temizliğini ve menü/klavye bağlarını denetler
 - `npm run test:adblock-subscriptions` (13 kontrol): abonelik adresinde HTTPS/SSRF kurallarını, güvenli liste ayrıştırma ve CSS enjeksiyon korumasını, kural sınırını, yalnızca kullanıcı isteğiyle indirmeyi, önbellek/kapatma davranışını ve arayüz/IPC bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
@@ -552,6 +561,7 @@ nexora/
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
    │  ├─ adblock-subscriptions.js  Filtre aboneliği doğrulama ve indirme
    │  ├─ reader.js            Okuyucu CSS'i ve yerel sesli okuma betikleri
+   │  ├─ doh.js               DNS-over-HTTPS yapılandırması ve doğrulama
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme

@@ -91,6 +91,10 @@ const DEFAULT_SETTINGS = {
   adBlock: true,
   safeBrowsing: true,
   httpsUpgrade: true,
+  /* DNS-over-HTTPS varsayılan kapalı; yalnızca kullanıcı sağlayıcı seçince
+     Chromium'un güvenli DNS çözücüsü yapılandırılır. */
+  dohProvider: 'off', // off | automatic | cloudflare | google | quad9 | custom
+  dohServers: '',
   safeBrowsingListUrl: '',
   extensionAutoUpdate: true,
   extensionCatalogUrl: '',

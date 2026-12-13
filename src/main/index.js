@@ -419,6 +419,12 @@ function bootstrap() {
     syncBaseline: null
   })
   store.data.settings = { ...DEFAULT_SETTINGS, ...(store.data.settings || {}) }
+  /* DoH yalnızca kullanıcı açıkça seçtiyse uygulanır; varsayılan kapalıdır. */
+  try {
+    require('./doh').applyDoh(app, store.data.settings)
+  } catch {
+    /* DNS yapılandırması uygulanamazsa tarayıcı sistem çözücüsüyle devam eder */
+  }
 
   downloads = new DownloadManager(store)
   extensions = new ExtensionManager(store, {
