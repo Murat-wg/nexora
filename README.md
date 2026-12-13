@@ -274,10 +274,14 @@ Doğrudan çalıştırma:
 
 ### Reklam engelleyici
 - `nexora://adblock`, araç çubuğundaki kalkan düğmesi veya `Ctrl+Alt+A`
-- Yerel `src/adblock/filters.txt` listesi; harici filtre indirmez, çevrimdışı çalışır
+- Yerel `src/adblock/filters.txt` listesi; varsayılan olarak çevrimdışı çalışır
 - `webRequest.onBeforeRequest` ile ağ isteği engelleme + CSS seçicileriyle öğe gizleme
 - İzin verilen domainler, özel kurallar (`|| alan^`, `@@|| alan^`, `alan##.sinif`),
   test aracı ve engellenen istek istatistikleri
+- **Filtre abonelikleri:** yalnızca kullanıcının eklediği HTTPS listeleri; liste
+  yalnızca **Abone ol** veya **Yenile** düğmesine basıldığında indirilir, arka planda
+  otomatik güncellenmez. Yerel/özel ağ adresleri, kimlik bilgili URL'ler ve HTTP
+  reddedilir; kurallar cihazda önbelleğe alınır, abonelik tek tıkla kapatılabilir
 - Araç çubuğunda engellenen istek rozeti; ayarlardan aç/kapat
 
 ### AI Asistanı
@@ -362,6 +366,7 @@ Doğrudan çalıştırma:
 - `npm run test:page-translation` (23 kontrol): tam sayfa çeviri betiklerini (toplama/uygulama/geri yükleme), toplu çeviri sırasını ve parçalamayı, https zorunluluğunu, menü/kısayol/ayar/rozet bağlarını ve yeni ayarların eski profillere birleşmesini denetler
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
+- `npm run test:adblock-subscriptions` (13 kontrol): abonelik adresinde HTTPS/SSRF kurallarını, güvenli liste ayrıştırma ve CSS enjeksiyon korumasını, kural sınırını, yalnızca kullanıcı isteğiyle indirmeyi, önbellek/kapatma davranışını ve arayüz/IPC bağlarını denetler
 - `npm run test:downloads` (11 kontrol): indirme kuyruğu/sözleşmeleri, Range ve SHA-256 yardımcıları, Defender çıktısı, gerçek loopback HTTP parçalı indirme ve mevcut parçadan devam
 - `npm run test:tcp` (11 kontrol): C++ Winsock eklentisi veya JS `net` yedeğiyle loopback yankısı, HTTP Range/chunked/yönlendirme, `probeRange` ve dört parçalı TCP indirmesi; iki arka uç da sınanır
 - `npm run test:ftp` (20 kontrol): loopback FTP/FTPS sunucusuna karşı pasif/aktif mod, `SIZE`/`REST` yokluğunda tek akış indirmesi, açık/örtük TLS, aktif TLS veri kanalı, kimlik doğrulama ve iptal yolları
@@ -388,7 +393,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma ve parola güvenliği kanallarıyla toplam 241).
+taşıma, parola güvenliği ve filtre aboneliği kanallarıyla toplam 246).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -532,6 +537,7 @@ nexora/
    │  ├─ ftp-download.js      FTP tek akış indirme motoru
    │  ├─ archives.js          ZIP/TAR/GZ/7z/RAR okuma ve çıkarma motoru
    │  ├─ adblock.js           Yerel reklam engelleyici (ağ + CSS)
+   │  ├─ adblock-subscriptions.js  Filtre aboneliği doğrulama ve indirme
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme

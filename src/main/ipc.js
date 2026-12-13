@@ -1635,6 +1635,33 @@ function registerIpc(ctx) {
     return ctx.adblock.test(url)
   })
 
+  ipcMain.handle('internal:adblock:add-subscription', (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    return ctx.adblock.addSubscription(source.url, source.title)
+  })
+
+  ipcMain.handle('internal:adblock:remove-subscription', (event, id) => {
+    requireInternal(event)
+    return ctx.adblock.removeSubscription(id)
+  })
+
+  ipcMain.handle('internal:adblock:toggle-subscription', (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    return ctx.adblock.setSubscriptionEnabled(source.id, !!source.enabled)
+  })
+
+  ipcMain.handle('internal:adblock:refresh-subscription', (event, id) => {
+    requireInternal(event)
+    return ctx.adblock.refreshSubscription(id)
+  })
+
+  ipcMain.handle('internal:adblock:refresh-subscriptions', (event) => {
+    requireInternal(event)
+    return ctx.adblock.refreshAllSubscriptions()
+  })
+
   /* ---------------------------- AI asistanı --------------------------- */
 
   ipcMain.handle('internal:ai:status', (event) => {

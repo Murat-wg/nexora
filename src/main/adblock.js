@@ -3,6 +3,15 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { EventEmitter } = require('node:events')
+const {
+  MAX_SUBSCRIPTIONS,
+  MAX_TOTAL_SUBSCRIPTION_RULES,
+  normalizeSubscriptionUrl,
+  sanitizeTitle,
+  subscriptionId,
+  fetchFilterList,
+  sanitizeStoredSubscriptions
+} = require('./adblock-subscriptions')
 
 const BUILTIN_FILTERS = path.join(__dirname, '..', 'adblock', 'filters.txt')
 
@@ -88,6 +97,7 @@ class AdBlockManager extends EventEmitter {
     this.data = {
       allowed: Array.isArray(saved.allowed) ? saved.allowed.slice() : [],
       filters: Array.isArray(saved.filters) ? saved.filters.slice() : [],
+      subscriptions: sanitizeStoredSubscriptions(saved.subscriptions),
       blocked: Number(saved.blocked) || 0,
       requests: Number(saved.requests) || 0
     }
@@ -103,7 +113,17 @@ class AdBlockManager extends EventEmitter {
   }
 
   rebuild() {
-    this.rules = [...loadBuiltin(), ...this.data.filters].map(compileRule).filter(Boolean)
+    const subscriptionRules = this.subscriptionRules().slice(0, MAX_TOTAL_SUBSCRIPTION_RULES)
+    this.rules = [...loadBuiltin(), ...this.data.filters, ...subscriptionRules]
+      .map(compileRule)
+      .filter(Boolean)
+  }
+
+  /** Etkin aboneliklerin önbelleğe alınmış kuralları. */
+  subscriptionRules() {
+    return this.data.subscriptions
+      .filter((sub) => sub.enabled)
+      .flatMap((sub) => sub.rules)
   }
 
   persist() {
@@ -126,6 +146,15 @@ class AdBlockManager extends EventEmitter {
       requests: this.data.requests,
       allowed: [...this.data.allowed],
       filters: [...this.data.filters],
+      subscriptions: this.data.subscriptions.map((sub) => ({
+        id: sub.id,
+        url: sub.url,
+        title: sub.title,
+        enabled: sub.enabled,
+        updated: sub.updated,
+        ruleCount: sub.rules.length
+      })),
+      subscriptionRules: this.subscriptionRules().length,
       rules: this.rules.filter((r) => r.kind === 'url').length,
       elementRules: this.rules.filter((r) => r.kind === 'element').length
     }
@@ -250,6 +279,87 @@ class AdBlockManager extends EventEmitter {
     this.persist()
     this.emit('changed', this.status())
     return this.status()
+  }
+
+  /* ------------------------- filtre abonelikleri ------------------------ */
+
+  commit() {
+    this.rebuild()
+    this.persist()
+    this.emit('changed', this.status())
+  }
+
+  addSubscription(url, title) {
+    const normalized = normalizeSubscriptionUrl(url)
+    if (!normalized.ok) return { ok: false, error: normalized.error, status: this.status() }
+    if (this.data.subscriptions.length >= MAX_SUBSCRIPTIONS) {
+      return { ok: false, error: `En fazla ${MAX_SUBSCRIPTIONS} abonelik eklenebilir`, status: this.status() }
+    }
+    if (this.data.subscriptions.some((sub) => sub.url === normalized.url)) {
+      return { ok: false, error: 'Bu abonelik zaten ekli', status: this.status() }
+    }
+    const entry = {
+      id: subscriptionId(normalized.url),
+      url: normalized.url,
+      title: sanitizeTitle(title, normalized.url),
+      enabled: true,
+      updated: 0,
+      rules: []
+    }
+    this.data.subscriptions.push(entry)
+    this.commit()
+    return { ok: true, id: entry.id, status: this.status() }
+  }
+
+  removeSubscription(id) {
+    const before = this.data.subscriptions.length
+    this.data.subscriptions = this.data.subscriptions.filter((sub) => sub.id !== String(id))
+    if (this.data.subscriptions.length === before) {
+      return { ok: false, error: 'Abonelik bulunamadı', status: this.status() }
+    }
+    this.commit()
+    return { ok: true, status: this.status() }
+  }
+
+  setSubscriptionEnabled(id, value) {
+    const entry = this.data.subscriptions.find((sub) => sub.id === String(id))
+    if (!entry) return { ok: false, error: 'Abonelik bulunamadı', status: this.status() }
+    entry.enabled = !!value
+    this.commit()
+    return { ok: true, status: this.status() }
+  }
+
+  async refreshSubscription(id, deps = {}) {
+    const entry = this.data.subscriptions.find((sub) => sub.id === String(id))
+    if (!entry) return { ok: false, error: 'Abonelik bulunamadı', status: this.status() }
+    const result = await fetchFilterList(entry.url, deps)
+    if (!result.ok) {
+      /* Hata durumunda önceki önbellek korunur. */
+      return { ok: false, id: entry.id, error: result.error, status: this.status() }
+    }
+    entry.rules = result.rules
+    entry.updated = Date.now()
+    this.commit()
+    return {
+      ok: true,
+      id: entry.id,
+      ignored: result.ignored || 0,
+      truncated: !!result.truncated,
+      status: this.status()
+    }
+  }
+
+  async refreshAllSubscriptions(deps = {}) {
+    const results = []
+    for (const entry of this.data.subscriptions.filter((sub) => sub.enabled)) {
+      results.push(await this.refreshSubscription(entry.id, deps))
+    }
+    return {
+      ok: results.every((item) => item.ok),
+      refreshed: results.filter((item) => item.ok).length,
+      failed: results.filter((item) => !item.ok).length,
+      status: this.status()
+    }
   }
 
   resetStats() {

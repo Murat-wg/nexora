@@ -722,6 +722,31 @@ async function main() {
     check('parola üret/güç/sızıntı koruması ve arayüzü', r && r.generated && r.strength >= 3 && r.breachGuard && r.ui, JSON.stringify(r))
   }
 
+  // Reklam filtresi abonelikleri
+  {
+    const ws = await openInternal('adblock', 'openAdblock')
+    const r = await evaluate(ws, `(async () => {
+      const added = await nexora.adblock.addSubscription('https://cdp-smoke.example/filters.txt', 'CDP liste');
+      const has = !!(added && added.ok && added.id);
+      const listed = has ? (await nexora.adblock.status()).subscriptions.some((x) => x.id === added.id) : false;
+      const toggled = has ? await nexora.adblock.setSubscriptionEnabled(added.id, false) : null;
+      const disabled = !!(toggled && toggled.ok && (toggled.status.subscriptions || []).some((x) => x.id === added.id && x.enabled === false));
+      const removed = has ? await nexora.adblock.removeSubscription(added.id) : null;
+      const gone = !!(removed && removed.ok && !(removed.status.subscriptions || []).some((x) => x.id === added.id));
+      const invalid = await nexora.adblock.addSubscription('http://cdp-smoke.example/filters.txt');
+      return {
+        ui: !!document.querySelector('#subscriptionForm') && !!document.querySelector('#subscriptionList'),
+        has,
+        listed,
+        disabled,
+        gone,
+        rejected: !!(invalid && invalid.ok === false),
+        noAutoFetch: !!(added && added.status.subscriptionRules === 0)
+      };
+    })()`)
+    check('reklam aboneliği ekle/aç-kapat/kaldır ve arayüzü', r && r.ui && r.has && r.listed && r.disabled && r.gone && r.rejected && r.noAutoFetch, JSON.stringify(r))
+  }
+
   // Site izinleri
   {
     const ws = await openInternal('permissions', 'openPermissions')

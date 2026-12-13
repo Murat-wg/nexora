@@ -127,7 +127,12 @@ if (internal) {
       addFilter: (rule) => invoke('internal:adblock:add-filter', rule),
       removeFilter: (rule) => invoke('internal:adblock:remove-filter', rule),
       resetStats: () => invoke('internal:adblock:reset'),
-      test: (url) => invoke('internal:adblock:test', url)
+      test: (url) => invoke('internal:adblock:test', url),
+      addSubscription: (url, title) => invoke('internal:adblock:add-subscription', { url, title }),
+      removeSubscription: (id) => invoke('internal:adblock:remove-subscription', id),
+      setSubscriptionEnabled: (id, enabled) => invoke('internal:adblock:toggle-subscription', { id, enabled: !!enabled }),
+      refreshSubscription: (id) => invoke('internal:adblock:refresh-subscription', id),
+      refreshSubscriptions: () => invoke('internal:adblock:refresh-subscriptions')
     },
 
     ai: {

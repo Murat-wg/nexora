@@ -53,6 +53,30 @@
         </div>
       </div>
 
+      <div class="section-title">Filtre abonelikleri</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h3>Abonelikler</h3>
+            <p>Harici filtre listelerini elle ekleyin; yalnızca siz yenilediğinizde indirilir.</p>
+          </div>
+          <button class="btn" id="refreshAllBtn" type="button">Tümünü yenile</button>
+        </div>
+        <div class="card-body">
+          <div id="subscriptionNotice" class="notice" hidden></div>
+          <form class="add-form" id="subscriptionForm">
+            <input class="input" id="subscriptionInput" type="url" inputmode="url" placeholder="https://ornek.com/filters.txt" aria-label="Abonelik adresi" autocomplete="off" spellcheck="false" />
+            <input class="input" id="subscriptionTitle" type="text" placeholder="Ad (isteğe bağlı)" aria-label="Abonelik adı" autocomplete="off" maxlength="120" style="flex:0 1 200px" />
+            <button class="btn primary" id="subscriptionAddBtn" type="submit">Abone ol ve indir</button>
+          </form>
+          <div id="subscriptionList" class="list"></div>
+          <p class="hint">
+            Yalnızca HTTPS adresleri kabul edilir; yerel ve özel ağ adresleri reddedilir.
+            Listeler arka planda otomatik güncellenmez, cihazda önbelleğe alınır.
+          </p>
+        </div>
+      </div>
+
       <div class="section-title">Bağlantı testi</div>
       <div class="card">
         <div class="card-head">

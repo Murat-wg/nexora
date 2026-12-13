@@ -68,6 +68,9 @@ jobs:
       - name: Parola üretici ve sızıntı denetimi
         run: node scripts/test-passwords.js
 
+      - name: Reklam filtresi abonelikleri denetimi
+        run: node scripts/test-adblock-subscriptions.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 
