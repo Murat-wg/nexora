@@ -28,6 +28,7 @@ const {
   SEARCH_ENGINES
 } = require('./util')
 const drm = require('./drm')
+const httpsFirst = require('./https-first')
 const pageTranslate = require('./page-translate')
 const bookmarkTree = require('./bookmarks')
 const { normalizeTarget } = require('./translate')
@@ -330,6 +331,9 @@ class NexoraWindow {
        kalır; güvenli gezinme "Yine de aç" kararları da pencere bazlıdır. */
     this.httpsFallbacks = new Set()
     this.httpsFallbackNotified = new Set()
+    /* Gizli pencerelerde kalıcı istisnalar kullanılmaz; yalnızca bu pencere
+       için bellek içi istisna tutulur. */
+    this.httpsFirstMem = []
     this.safeBrowsingBypass = new Set()
     /* Çökme kurtarma: son çökmeler süreç sayfasında ve tanılamada görünür. */
     this.crashTotal = 0
@@ -874,7 +878,10 @@ class NexoraWindow {
     let pendingHttps = null
     if (!opts.skipHttpsUpgrade && this.ctx.safeBrowsing && typeof this.ctx.safeBrowsing.upgrade === 'function') {
       try {
-        const upgraded = this.ctx.safeBrowsing.upgrade(target, this.httpsFallbacks)
+        /* Oturum içi düşüşler ve kullanıcının kalıcı HTTP istisnaları birlikte atlanır. */
+        const skipHosts = new Set(this.httpsFallbacks)
+        for (const entry of this.getHttpsExceptions()) skipHosts.add(entry.host)
+        const upgraded = this.ctx.safeBrowsing.upgrade(target, skipHosts)
         if (upgraded) {
           pendingHttps = { from: target, to: upgraded, host: hostOf(target) }
           finalTarget = upgraded
@@ -946,6 +953,108 @@ class NexoraWindow {
     return true
   }
 
+  /* ---------------------- HTTPS-First kalıcı istisnalar -------------------- */
+
+  getHttpsExceptions() {
+    if (this.incognito) return httpsFirst.pruneExceptions(this.httpsFirstMem, Date.now())
+    return httpsFirst.pruneExceptions(this.store.get('httpsExceptions'), Date.now())
+  }
+
+  setHttpsExceptions(list) {
+    const clean = httpsFirst.pruneExceptions(list, Date.now())
+    if (this.incognito) {
+      this.httpsFirstMem = clean
+      return clean
+    }
+    this.store.set('httpsExceptions', clean)
+    this.store.flush()
+    return clean
+  }
+
+  isHttpsExcepted(host) {
+    return httpsFirst.isExcepted(host, this.getHttpsExceptions(), Date.now())
+  }
+
+  allowHttpForHost(host, ttlDays) {
+    const result = httpsFirst.addException(this.getHttpsExceptions(), host, { ttlDays })
+    if (!result.ok) return result
+    this.setHttpsExceptions(result.list)
+    this.httpsFallbacks.delete(result.entry.host)
+    return result
+  }
+
+  removeHttpsException(host) {
+    return this.setHttpsExceptions(httpsFirst.removeException(this.getHttpsExceptions(), host))
+  }
+
+  clearHttpsExceptions() {
+    return this.setHttpsExceptions([])
+  }
+
+  /** Sıkı modda HTTPS başarısız olduğunda otomatik HTTP'ye düşmek yerine
+      uyarı sayfası gösterilir; kullanıcı açıkça HTTP'yi seçebilir. */
+  showHttpWarning(tab, target, host) {
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return
+    const page =
+      'nexora://httpwarning/?url=' + encodeURIComponent(target) +
+      '&host=' + encodeURIComponent(host || hostOf(target) || '')
+    tab.httpWarningURL = target
+    tab.pendingHttps = null
+    tab.url = page
+    tab.title = 'Güvenli bağlantı kurulamadı'
+    tab.loading = false
+    tab.crashed = false
+    tab.crashReason = ''
+    tab.crashPage = null
+    tab.wc.loadURL(page).catch(() => {})
+    this.pushState()
+  }
+
+  /** Uyarı sayfasındaki "HTTP ile devam et" eylemi: kalıcı istisna ekler. */
+  continueHttpWarning(target, ttlDays) {
+    if (!target || !/^http:\/\//i.test(String(target))) return false
+    const host = httpsFirst.normalizeHost(target)
+    const tab = this.activeTab
+    if (!tab || !host) return false
+    if (tab.httpWarningURL && tab.httpWarningURL !== target && !/^nexora:\/\/httpwarning/i.test(String(tab.url || ''))) {
+      return false
+    }
+    this.allowHttpForHost(host, ttlDays === undefined ? httpsFirst.DEFAULT_TTL_DAYS : ttlDays)
+    tab.httpWarningURL = null
+    this.loadURL(tab, target, { skipHttpsUpgrade: true })
+    return true
+  }
+
+  /** Menü eylemi: etkin http(s) sitesi için HTTP istisnasını aç/kapat. */
+  toggleHttpsExceptionForActive() {
+    const tab = this.activeTab
+    const host = httpsFirst.normalizeHost(tab && tab.url)
+    if (!host) return false
+    if (this.isHttpsExcepted(host)) {
+      this.removeHttpsException(host)
+      this.toast(host + ' için HTTPS önceliği yeniden açıldı')
+      if (/^http:\/\//i.test(String(tab.url || ''))) this.loadURL(tab, tab.url)
+      return true
+    }
+    const result = this.allowHttpForHost(host, httpsFirst.DEFAULT_TTL_DAYS)
+    if (!result.ok) {
+      this.toast('HTTP istisnası eklenemedi: ' + (result.error || 'geçersiz alan adı'))
+      return false
+    }
+    this.toast(host + ' 7 gün boyunca HTTP üzerinden açılacak')
+    if (/^https:\/\//i.test(String(tab.url || ''))) {
+      try {
+        const next = new URL(tab.url)
+        next.protocol = 'http:'
+        if (next.port === '443') next.port = ''
+        this.loadURL(tab, next.href, { skipHttpsUpgrade: true })
+      } catch {
+        /* yoksay */
+      }
+    }
+    return true
+  }
+
   tryHttpsFallback(tab, code, validatedURL) {
     const pending = tab.pendingHttps
     if (!pending) return false
@@ -955,6 +1064,11 @@ class NexoraWindow {
 
     tab.pendingHttps = null
     const host = String(pending.host || hostOf(pending.from) || '').toLowerCase()
+    const settings = this.store.get('settings') || {}
+    if (settings.httpsUpgradeStrict === true) {
+      this.showHttpWarning(tab, pending.from, host)
+      return true
+    }
     if (host) this.httpsFallbacks.add(host)
     if (host && !this.httpsFallbackNotified.has(host)) {
       this.httpsFallbackNotified.add(host)
@@ -2882,6 +2996,13 @@ class NexoraWindow {
         click: () => this.readerTts('toggle')
       },
       { label: 'Sesli okumayı durdur', enabled: !!(tab && tab.reader), click: () => this.readerTts('stop') },
+      {
+        label: httpsFirst.isExcepted(hostOf(url), this.getHttpsExceptions(), Date.now())
+          ? 'Bu site için HTTPS kullan'
+          : 'Bu site için HTTP kullan (7 gün)',
+        enabled: /^https?:\/\//i.test(url) && !!httpsFirst.normalizeHost(url),
+        click: () => this.toggleHttpsExceptionForActive()
+      },
       { label: 'Çevir', accelerator: 'Ctrl+Alt+T', enabled: /^https?:\/\//i.test(url), click: () => this.openInternal('translate') },
       {
         label: 'Sayfayı çevir',

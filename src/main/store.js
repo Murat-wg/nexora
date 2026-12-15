@@ -91,6 +91,9 @@ const DEFAULT_SETTINGS = {
   adBlock: true,
   safeBrowsing: true,
   httpsUpgrade: true,
+  /* Sıkı HTTPS-First: HTTPS başarısız olunca otomatik HTTP'ye düşmek yerine
+     uyarı sayfası gösterilir; kullanıcı açıkça HTTP'yi seçer. */
+  httpsUpgradeStrict: false,
   /* DNS-over-HTTPS varsayılan kapalı; yalnızca kullanıcı sağlayıcı seçince
      Chromium'un güvenli DNS çözücüsü yapılandırılır. */
   dohProvider: 'off', // off | automatic | cloudflare | google | quad9 | custom

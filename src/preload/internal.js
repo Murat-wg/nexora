@@ -119,6 +119,13 @@ if (internal) {
       continue: (url) => invoke('internal:safe-browsing:continue', url)
     },
 
+    httpsFirst: {
+      list: () => invoke('internal:https-first:list'),
+      continue: (url, ttlDays) => invoke('internal:https-first:continue', { url, ttlDays }),
+      remove: (host) => invoke('internal:https-first:remove', host),
+      clear: () => invoke('internal:https-first:clear')
+    },
+
     adblock: {
       status: () => invoke('internal:adblock:status'),
       setEnabled: (value) => invoke('internal:adblock:set', !!value),

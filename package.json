@@ -50,6 +50,7 @@
     "test:reader-tts": "node scripts/test-reader-tts.js",
     "test:vertical-tabs": "node scripts/test-vertical-tabs.js",
     "test:doh": "node scripts/test-doh.js",
+    "test:https-first": "node scripts/test-https-first.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",

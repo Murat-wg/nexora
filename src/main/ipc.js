@@ -18,6 +18,7 @@ const { categoryFor } = require('./downloads')
 const { createChromeApi } = require('./chrome-api')
 const bookmarkTree = require('./bookmarks')
 const passwordTools = require('./password-tools')
+const httpsFirst = require('./https-first')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -491,6 +492,38 @@ function registerIpc(ctx) {
     const target = typeof url === 'string' ? url : url && url.url
     if (!win || !target) return false
     return win.continueBlocked(String(target))
+  })
+
+  /* --------------------------- HTTPS-First --------------------------- */
+
+  ipcMain.handle('internal:https-first:list', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const list = win ? win.getHttpsExceptions() : []
+    return httpsFirst.describeExceptions(list, Date.now())
+  })
+
+  ipcMain.handle('internal:https-first:continue', (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const target = typeof arg === 'string' ? arg : arg && arg.url
+    const ttlDays = arg && typeof arg === 'object' ? arg.ttlDays : undefined
+    if (!win || !target) return false
+    return win.continueHttpWarning(String(target), ttlDays)
+  })
+
+  ipcMain.handle('internal:https-first:remove', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return []
+    return httpsFirst.describeExceptions(win.removeHttpsException(String(host == null ? '' : host)), Date.now())
+  })
+
+  ipcMain.handle('internal:https-first:clear', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return []
+    return httpsFirst.describeExceptions(win.clearHttpsExceptions(), Date.now())
   })
 
   /* --------------------------- ilk kurulum ---------------------------- */

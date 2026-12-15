@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Güvenli bağlantı kurulamadı</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+  </head>
+  <body>
+    <div class="error-wrap">
+      <div class="error-icon" id="icon"></div>
+      <h1>Güvenli bağlantı kurulamadı</h1>
+      <p>
+        Sıkı HTTPS-First modu açık. Bu site HTTPS üzerinden açılamadı; şifresiz
+        HTTP bağlantısına otomatik olarak düşülmedi. HTTP ile devam ederseniz
+        trafiğiniz şifrelenmez.
+      </p>
+      <div class="error-url" id="url"></div>
+      <div class="notice warn" id="notice" hidden></div>
+      <div class="error-actions">
+        <button class="btn primary" id="back">Güvenli sayfaya dön</button>
+        <button class="btn" id="proceed">7 gün boyunca HTTP ile aç</button>
+        <button class="btn ghost" id="proceedAlways">Her zaman HTTP ile aç</button>
+      </div>
+      <div class="error-code" id="code"></div>
+    </div>
+    <script src="shared/pages.js"></script>
+    <script src="httpwarning.js"></script>
+  </body>
+</html>

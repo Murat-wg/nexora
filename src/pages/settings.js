@@ -202,6 +202,36 @@ function showSafeBrowsingStatus(message, kind = '') {
   if (message) safeBrowsingTimer = setTimeout(() => { notice.hidden = true }, 8000)
 }
 
+async function renderHttpsExceptions(list) {
+  const el = $('#httpsExceptionsList')
+  if (!el) return
+  let entries = list
+  if (!entries) {
+    try {
+      const result = await api.httpsFirst.list()
+      entries = result && Array.isArray(result.exceptions) ? result.exceptions : result
+    } catch {
+      entries = []
+    }
+  }
+  entries = Array.isArray(entries) ? entries : []
+  if (!entries.length) {
+    el.innerHTML = '<div class="desc">Etkin HTTP istisnası yok.</div>'
+    return
+  }
+  el.innerHTML = entries.map((entry) => {
+    let expiry = 'kalıcı'
+    if (!entry.permanent && entry.expiresAt) {
+      try {
+        expiry = 'bitiş: ' + new Date(entry.expiresAt).toLocaleString('tr-TR')
+      } catch {
+        expiry = 'bitiş: ' + entry.expiresAt
+      }
+    }
+    return `<div class="setting" style="padding-left:0;padding-right:0"><div class="setting-main"><div class="label">${esc(entry.host)}</div><div class="desc">${esc(expiry)}</div></div><div class="setting-control"><button class="btn" type="button" data-https-exc-remove="${esc(entry.host)}">Kaldır</button></div></div>`
+  }).join('')
+}
+
 function render() {
   const folder = settings.downloadsDir || 'Varsayılan indirilenler klasörü'
   const version = info ? info.version : '—'
@@ -342,6 +372,17 @@ function render() {
       'Zararlı ve kimlik avı alan adlarını engeller; HTTP adreslerini önce HTTPS üzerinden açar',
       settingRow('Safe Browsing', 'Yerleşik listeyi ve isteğe bağlı HTTPS tehdit listesini kullanır', switchControl('safeBrowsing')) +
         settingRow('HTTPS önceliği', 'HTTP gezinmesini önce HTTPS ile dener; başarısız olursa bir kez HTTP’ye döner', switchControl('httpsUpgrade')) +
+        settingRow('Sıkı HTTPS-First modu', 'HTTPS kurulamayan siteler otomatik HTTP’ye düşürülmez; uyarı sayfasından açıkça HTTP seçilir', switchControl('httpsUpgradeStrict')) +
+        `<div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label">Kalıcı HTTP istisnaları</div>
+            <div class="desc">Kullanıcının “HTTP ile devam et” dediği alan adları; süre dolunca otomatik kaldırılır.</div>
+            <div id="httpsExceptionsList" data-no-i18n style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" id="clearHttpsExceptionsBtn" type="button">Tümünü temizle</button>
+          </div>
+        </div>` +
         `<div class="setting">
           <div class="setting-main">
             <div class="label">Tehdit listesi adresi</div>
@@ -620,6 +661,23 @@ function wire() {
       return
     }
 
+    const removeHttps = event.target.closest('[data-https-exc-remove]')
+    if (removeHttps) {
+      if (api.httpsFirst && api.httpsFirst.remove) {
+        const next = await api.httpsFirst.remove(removeHttps.dataset.httpsExcRemove)
+        await renderHttpsExceptions(next)
+      }
+      return
+    }
+
+    if (event.target.closest('#clearHttpsExceptionsBtn')) {
+      if (api.httpsFirst && api.httpsFirst.clear) {
+        const next = await api.httpsFirst.clear()
+        await renderHttpsExceptions(Array.isArray(next) ? next : [])
+      }
+      return
+    }
+
     if (event.target.closest('#nmRegisterBtn')) {
       try {
         const result = await api.nativeMessaging.register()
@@ -833,6 +891,7 @@ async function init() {
   if (i18n.apply) i18n.apply(document, settings.language)
   setHeadings()
   render()
+  renderHttpsExceptions().catch(() => {})
   renderNativeMessagingHosts().catch(() => {})
 }
 

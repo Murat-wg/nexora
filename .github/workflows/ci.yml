@@ -80,6 +80,9 @@ jobs:
       - name: DNS-over-HTTPS denetimi
         run: node scripts/test-doh.js
 
+      - name: HTTPS-First denetimi
+        run: node scripts/test-https-first.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 

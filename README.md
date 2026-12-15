@@ -263,6 +263,20 @@ Doğrudan çalıştırma:
   denenir. Sertifika/bağlantı hatasında aynı adres bir kez HTTP üzerinden
   açılır ve o alan adı oturum boyunca tekrar yükseltilmez. `localhost`, özel
   ağ adresleri, tek etiketli host’lar, 80 dışı portlar ve `.onion` hariçtir
+- **HTTPS-First tam implementasyon:** Ayarlar → Güvenli gezinme →
+  **Sıkı HTTPS-First modu** açıkken HTTPS kurulamayan siteler otomatik HTTP’ye
+  düşürülmez; `nexora://httpwarning` uyarı sayfası gösterilir. Kullanıcı
+  iki adımlı onayla **7 gün boyunca** veya **her zaman** HTTP ile açabilir
+- **Kalıcı HTTP istisnaları:** Onaylanan alan adları `httpsExceptions`
+  olarak profilde saklanır (en fazla 200 kayıt, 7 günlük süre veya kalıcı,
+  süre dolunca otomatik düşer, alt alan adlarını kapsar). Sağ tık menüsü →
+  **Bu site için HTTP kullan (7 gün)** / **Bu site için HTTPS kullan** ile
+  anında açılıp kapatılabilir; Ayarlar’daki listeden tek tek veya toplu
+  kaldırılır. Gizli pencerelerde istisnalar yalnızca bellek içinde tutulur
+  ve diske yazılmaz
+- `src/main/https-first.js` ağ isteği yapmayan saf doğrulama/saklama
+  mantığını içerir; `npm run test:https-first` istisna süresi, alan adı
+  eşleşmesi, sıkı mod uyarı sayfasını ve arayüz bağlarını denetler
 - Ayarlar → **Güvenli gezinme**; durum `nexora://processes` güvenlik kartında
   ve `npm run test:safe-browsing` denetiminde görünür
 
@@ -384,6 +398,7 @@ Doğrudan çalıştırma:
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
+- `npm run test:https-first` (9 kontrol): HTTPS-First alan adı normalizasyonunu, süresi dolmuş/bozuk istisnaların temizlenmesini, alt alan adı eşleşmesini, 7 gün/kalıcı/365 gün süre kurallarını, sıkı mod uyarı sayfasını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
 - `npm run test:reader-tts` (7 kontrol): okuyucu CSS'ini, tamamen yerel `speechSynthesis` kullanımını, metin ayıklama/parçalama sınırlarını, eylem enjeksiyonu korumasını, kapatma temizliğini ve menü/klavye bağlarını denetler
 - `npm run test:adblock-subscriptions` (13 kontrol): abonelik adresinde HTTPS/SSRF kurallarını, güvenli liste ayrıştırma ve CSS enjeksiyon korumasını, kural sınırını, yalnızca kullanıcı isteğiyle indirmeyi, önbellek/kapatma davranışını ve arayüz/IPC bağlarını denetler
@@ -413,7 +428,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma, parola güvenliği, filtre aboneliği ve dikey sekme kenar çubuğu kanallarıyla toplam 247).
+taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu ve HTTPS-First istisna kanallarıyla toplam 251).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -562,6 +577,7 @@ nexora/
    │  ├─ adblock-subscriptions.js  Filtre aboneliği doğrulama ve indirme
    │  ├─ reader.js            Okuyucu CSS'i ve yerel sesli okuma betikleri
    │  ├─ doh.js               DNS-over-HTTPS yapılandırması ve doğrulama
+   │  ├─ https-first.js       Kalıcı HTTP istisnaları ve süre yönetimi
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme
