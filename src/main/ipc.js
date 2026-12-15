@@ -526,6 +526,38 @@ function registerIpc(ctx) {
     return httpsFirst.describeExceptions(win.clearHttpsExceptions(), Date.now())
   })
 
+  /* ------------------------- bellek tasarrufu ------------------------ */
+
+  ipcMain.handle('internal:memory-saver:status', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return win ? win.memorySaverStatus() : null
+  })
+
+  ipcMain.handle('internal:memory-saver:sleep-all', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.sleepAllEligible()
+    return win.memorySaverStatus()
+  })
+
+  ipcMain.handle('internal:memory-saver:wake-all', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.wakeAllSleeping()
+    return win.memorySaverStatus()
+  })
+
+  ipcMain.handle('internal:memory-saver:reset-stats', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.resetMemoryStats()
+    return win.memorySaverStatus()
+  })
+
   /* --------------------------- ilk kurulum ---------------------------- */
 
   ipcMain.handle('internal:setup:status', (event) => {

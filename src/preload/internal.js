@@ -126,6 +126,13 @@ if (internal) {
       clear: () => invoke('internal:https-first:clear')
     },
 
+    memorySaver: {
+      status: () => invoke('internal:memory-saver:status'),
+      sleepAll: () => invoke('internal:memory-saver:sleep-all'),
+      wakeAll: () => invoke('internal:memory-saver:wake-all'),
+      resetStats: () => invoke('internal:memory-saver:reset-stats')
+    },
+
     adblock: {
       status: () => invoke('internal:adblock:status'),
       setEnabled: (value) => invoke('internal:adblock:set', !!value),

@@ -29,6 +29,7 @@ const {
 } = require('./util')
 const drm = require('./drm')
 const httpsFirst = require('./https-first')
+const memorySaver = require('./memory-saver')
 const pageTranslate = require('./page-translate')
 const bookmarkTree = require('./bookmarks')
 const { normalizeTarget } = require('./translate')
@@ -632,14 +633,95 @@ class NexoraWindow {
   /* Sekme uykusu (bellek tasarrufu)                                    */
   /* ------------------------------------------------------------------ */
 
-  /* Uyku ayarları: `tabSleep` anahtarı ve `tabSleepMinutes` süresi. */
+  /* Bellek tasarrufu politikası: `tabSleep`, `tabSleepMinutes`,
+     `memorySaverMode` (balanced | maximum) ve `memorySaverPressure`. */
   sleepSettings() {
-    const settings = this.store.get('settings')
-    const minutes = Number(settings.tabSleepMinutes)
-    return {
-      enabled: settings.tabSleep !== false && Number.isFinite(minutes) && minutes > 0,
-      minutes
+    const settings = this.store.get('settings') || {}
+    return memorySaver.resolve(settings)
+  }
+
+  /* Sistem belleği kullanımı eşiğin üzerinde mi? (Electron Process API) */
+  systemMemoryPressure() {
+    try {
+      const info = process.getSystemMemoryInfo ? process.getSystemMemoryInfo() : null
+      return memorySaver.memoryPressureFromInfo(info)
+    } catch {
+      return false
     }
+  }
+
+  memoryStats() {
+    if (this.incognito) return memorySaver.normalizeStats(this.memoryStatsMem)
+    return memorySaver.normalizeStats(this.store.get('memorySaverStats'))
+  }
+
+  recordMemoryEvent(kind) {
+    const stats = memorySaver.nextStats(this.memoryStats(), kind)
+    if (this.incognito) {
+      this.memoryStatsMem = stats
+      return stats
+    }
+    this.store.set('memorySaverStats', stats)
+    this.store.flush()
+    return stats
+  }
+
+  /* Ayarlar sayfası ve menü için anlık bellek tasarrufu özeti. */
+  memorySaverStatus() {
+    const config = this.sleepSettings()
+    const sleeping = [...this.tabs.values()].filter((tab) => tab.sleeping).length
+    const stats = this.memoryStats()
+    let system = null
+    try {
+      const info = process.getSystemMemoryInfo ? process.getSystemMemoryInfo() : null
+      if (info && Number(info.total) > 0) {
+        const total = Number(info.total)
+        const free = Number(info.available != null ? info.available : info.free) || 0
+        system = {
+          totalKb: total,
+          freeKb: free,
+          usedPercent: Math.round(((total - free) / total) * 100),
+          pressure: memorySaver.memoryPressureFromInfo(info)
+        }
+      }
+    } catch {
+      system = null
+    }
+    return {
+      mode: config.mode,
+      label: config.label,
+      enabled: config.enabled,
+      minutes: config.minutes,
+      pressureProtection: config.pressure,
+      tabs: this.tabs.size,
+      sleeping,
+      freedMb: memorySaver.estimateFreedMb(sleeping),
+      slept: stats.slept,
+      woken: stats.woken,
+      lastSleepAt: stats.lastSleepAt,
+      lastWakeAt: stats.lastWakeAt,
+      system
+    }
+  }
+
+  /* Elle "şimdi uyut": süre beklemeden uyuyabilen tüm arka plan sekmelerini uyutur. */
+  sleepAllEligible() {
+    let slept = 0
+    for (const tab of [...this.tabs.values()]) {
+      if (!this.canSleep(tab)) continue
+      if (this.sleepTab(tab)) slept += 1
+    }
+    if (slept > 0) this.toast(`${slept} arka plan sekmesi uyutuldu`)
+    return slept
+  }
+
+  resetMemoryStats() {
+    if (this.incognito) this.memoryStatsMem = null
+    else {
+      this.store.set('memorySaverStats', memorySaver.nextStats({}, 'reset'))
+      this.store.flush()
+    }
+    return this.memoryStats()
   }
 
   /* Uyuması güvenli sekmeler: etkin/bölünmüş değil, sabitlenmiş değil,
@@ -658,17 +740,25 @@ class NexoraWindow {
      Etkinlik durumu korunur; sekme seçildiğinde sayfa yeniden yüklenir. */
   sweepSleepingTabs() {
     if (this.destroyed || this.closing || this.appMode) return 0
-    const { enabled, minutes } = this.sleepSettings()
-    if (!enabled) return 0
+    const config = this.sleepSettings()
+    if (!config.enabled) return 0
     /* İndirme sürerken sekmeler uutmaz: indirme kaynağı WebContents olabilir. */
     if (this.ctx.downloads && typeof this.ctx.downloads.activeCount === 'function' && this.ctx.downloads.activeCount() > 0) return 0
-    const cutoff = Date.now() - minutes * 60000
+    const pressure = config.pressure && this.systemMemoryPressure()
+    const plan = memorySaver.planSleep({
+      config,
+      now: Date.now(),
+      pressure,
+      tabs: [...this.tabs.values()]
+        .filter((tab) => this.canSleep(tab))
+        .map((tab) => ({ id: tab.id, lastActiveAt: tab.lastActiveAt }))
+    })
     let slept = 0
-    for (const tab of this.tabs.values()) {
-      if (!this.canSleep(tab)) continue
-      if (Number(tab.lastActiveAt || 0) > cutoff) continue
-      if (this.sleepTab(tab)) slept += 1
+    for (const id of plan.ids) {
+      const tab = this.tabs.get(id)
+      if (tab && this.sleepTab(tab)) slept += 1
     }
+    if (slept > 0 && plan.pressure) this.toast(`${slept} sekme bellek baskısı nedeniyle uyutuldu`)
     return slept
   }
 
@@ -702,6 +792,7 @@ class NexoraWindow {
     } catch {
       /* yoksay */
     }
+    this.recordMemoryEvent('sleep')
     this.pushState()
     return true
   }
@@ -714,10 +805,12 @@ class NexoraWindow {
     if (tab.wc && !tab.wc.isDestroyed()) return tab.wc
     const view = this.createTabView()
     const wc = this.bindTabView(tab, view)
+    const wasSleeping = !!tab.sleeping
     tab.sleeping = false
     tab.sleepAt = null
     tab.lastActiveAt = Date.now()
     view.setVisible(false)
+    if (wasSleeping) this.recordMemoryEvent('wake')
     try {
       if (tab.zoom) wc.setZoomLevel(tab.zoom)
       wc.setAudioMuted(!!tab.muted)
@@ -3029,6 +3122,8 @@ class NexoraWindow {
           { label: 'PDF olarak kaydet…', enabled: hasPage, click: () => this.savePagePDF() },
           { label: 'Yazıcıları yönet…', click: () => this.openPrinters() },
           { label: 'Sıkıştırılmış dosya aç…', click: () => this.openArchiveDialog() },
+          { label: 'Bellek tasarrufu: arka plan sekmelerini şimdi uyut', click: () => this.sleepAllEligible() },
+          { label: 'Bellek tasarrufu: uyuyan sekmeleri uyandır', click: () => this.wakeAllSleeping() },
           { label: 'Sayfayı farklı kaydet', accelerator: 'Ctrl+S', enabled: hasPage, click: () => this.savePage() },
           {
             label: 'Sayfa kaynağını görüntüle',

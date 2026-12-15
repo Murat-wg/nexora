@@ -405,6 +405,7 @@ Doğrudan çalıştırma:
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
+- `npm run test:memory-saver` (8 kontrol): bellek tasarrufu modlarını, zaman aşımı/bellek baskısı planlamasını, sistem belleği eşiğini, istatistik sayaçlarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:i18n-languages` (8 kontrol): 12 dilin eksiksiz anahtar kapsamasını, gömülü sözlüğün `strings.json` ile eşliğini, dil kodu normalizasyonunu, ana süreç çevirisini, Arapça RTL yönünü ve ayarlar seçicisini denetler
 - `npm run test:https-first` (9 kontrol): HTTPS-First alan adı normalizasyonunu, süresi dolmuş/bozuk istisnaların temizlenmesini, alt alan adı eşleşmesini, 7 gün/kalıcı/365 gün süre kurallarını, sıkı mod uyarı sayfasını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
@@ -436,7 +437,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu ve HTTPS-First istisna kanallarıyla toplam 251).
+taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu, HTTPS-First istisna ve bellek tasarrufu kanallarıyla toplam 255).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -462,6 +463,14 @@ engelleme bozulmaz). `chrome.sidePanel.open/close` arayüze
 `chrome.offscreen` gizli bir `BrowserWindow` kullanır ve aynı anda tek belgeye izin verir.
 Üçüncü taraf eklentiler Electron'un yerleşik `session.loadExtension` desteğini
 kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
+
+### Bellek tasarrufu (Memory Saver)
+- Chrome’un Memory Saver’ı gibi çalışan iki modlu politika: **Dengeli** (varsayılan; seçilen uyku süresi sonunda arka plan sekmesini uyutur) ve **Maksimum** (süre en fazla 1 dakika; sistem belleği %90’ı aştığında arka plan sekmelerini beklemeden uyutur)
+- Ayarlar → Güvenlik ve performans → **Bellek tasarrufu (Memory Saver)**: `tabSleep` anahtarı, `memorySaverMode` seçicisi, `memorySaverPressure` baskı koruması ve `tabSleepMinutes` süresi
+- Durum alanı anlık olarak mod, süre, uyuyan sekme sayısı, tahmini serbest bellek (uyuyan sekme başına 40 MB), toplam uyutulan/geri yüklenen sekme ve sistem bellek kullanımını gösterir; **Şimdi uyut**, **Tümünü uyandır** ve **İstatistikleri sıfırla** düğmeleriyle yönetilir
+- Uyuyan sekme; etkin/bölünmüş, sabitlenmiş, ses çalan, yüklenen, çökük veya dahili `nexora://` sayfası değilse ve indirme sürmüyorsa uyur; seçilince sayfa yeniden yüklenir, yer imi/geçmiş/sekme durumu korunur
+- Sayaçlar profil deposunda (`memorySaverStats`) tutulur; gizli pencerelerde diske yazılmaz. Sağ tık menüsü → Araçlar altında “şimdi uyut / uyandır” eylemleri vardır
+- `npm run test:memory-saver` mod/süre/baskı planlamasını, istatistikleri, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
@@ -586,6 +595,7 @@ nexora/
    │  ├─ reader.js            Okuyucu CSS'i ve yerel sesli okuma betikleri
    │  ├─ doh.js               DNS-over-HTTPS yapılandırması ve doğrulama
    │  ├─ https-first.js       Kalıcı HTTP istisnaları ve süre yönetimi
+   │  ├─ memory-saver.js      Bellek tasarrufu modları ve planlaması
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme

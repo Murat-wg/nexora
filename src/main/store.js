@@ -86,6 +86,8 @@ const DEFAULT_SETTINGS = {
      ayrılır; etkinleşince anında geri yüklenir (durum korunur). */
   tabSleep: true,
   tabSleepMinutes: 5,
+  memorySaverMode: 'balanced', // balanced | maximum (tabSleep kapalıysa etkisiz)
+  memorySaverPressure: true, // sistem belleği daraldığında beklemeden uyut
   backgroundBlur: true,
   sendDoNotTrack: true,
   adBlock: true,

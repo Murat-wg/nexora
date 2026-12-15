@@ -232,6 +232,37 @@ async function renderHttpsExceptions(list) {
   }).join('')
 }
 
+let memorySaverState = null
+
+function memorySaverText(s) {
+  if (!s) return 'Durum okunamadı.'
+  const parts = [
+    `Mod: ${s.label || s.mode}${s.enabled ? '' : ' (uyku kapalı)'}`,
+    `Süre: ${s.minutes} dk`,
+    `Uyuyan sekme: ${s.sleeping}/${s.tabs}`,
+    `Tahmini serbest bellek: ${s.freedMb} MB`,
+    `Toplam uyutulan: ${s.slept}`,
+    `Geri yüklenen: ${s.woken}`
+  ]
+  if (s.system) parts.push(`Sistem belleği: %${s.system.usedPercent}${s.system.pressure ? ' (baskı)' : ''}`)
+  return parts.join(' · ')
+}
+
+async function renderMemorySaverStatus(next) {
+  const el = $('#memorySaverStats')
+  if (!el) return
+  let state = next
+  if (!state) {
+    try {
+      state = await api.memorySaver.status()
+    } catch {
+      state = null
+    }
+  }
+  memorySaverState = state
+  el.textContent = memorySaverText(state)
+}
+
 function render() {
   const folder = settings.downloadsDir || 'Varsayılan indirilenler klasörü'
   const version = info ? info.version : '—'
@@ -356,9 +387,14 @@ function render() {
       settingRow('Native messaging', 'Varsayılan olarak kapalıdır; host bildirimi kullanıcı tarafından seçilir', switchControl('nativeMessagingEnabled'))
     )}
     ${card(
-      'Sekme uykusu',
-      'Arka planda kalan sekmelerin renderer süreçlerini kapatıp belleği serbest bırakır',
+      'Bellek tasarrufu (Memory Saver)',
+      'Arka planda kalan sekmelerin renderer süreçlerini kapatıp belleği serbest bırakır; seçildiğinde sayfa yeniden yüklenir',
       settingRow('Sekme uykusu', 'Etkin olmayan arka plan sekmeleri süre sonunda uyur; seçildiğinde sayfa yeniden yüklenir. Sabitlenmiş, ses çalan, yüklenen ve dahili Nexora sayfaları uyumaz', switchControl('tabSleep')) +
+        settingRow('Tasarruf modu', 'Dengeli: seçilen süre sonunda uyutur. Maksimum: süre en fazla 1 dakikadır ve bellek baskısında beklemeden uyutur', selectControl('memorySaverMode', [
+          ['balanced', 'Dengeli (önerilen)'],
+          ['maximum', 'Maksimum']
+        ])) +
+        settingRow('Bellek baskısı koruması', 'Sistem belleği %90’ın üzerine çıktığında uygun arka plan sekmelerini süre beklemeden uyutur', switchControl('memorySaverPressure')) +
         settingRow('Uyku süresi', 'Bir sekmenin etkin kalmaması gereken süre', selectControl('tabSleepMinutes', [
           ['1', '1 dakika'],
           ['2', '2 dakika'],
@@ -367,10 +403,21 @@ function render() {
           ['15', '15 dakika'],
           ['30', '30 dakika']
         ])) +
-        `<div class="setting">
+        `<div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Bellek tasarrufu durumu</div>
+            <div class="desc" id="memorySaverStats" data-no-i18n>Durum yükleniyor…</div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" id="sleepAllTabsBtn" type="button">Şimdi uyut</button>
+            <button class="btn" id="wakeAllTabsBtn" type="button">Tümünü uyandır</button>
+            <button class="btn" id="resetMemoryStatsBtn" type="button">İstatistikleri sıfırla</button>
+          </div>
+        </div>
+        <div class="setting">
           <div class="setting-main">
             <div class="label" data-no-i18n>Uyanma davranışı</div>
-            <div class="desc">Uyuyan sekme; yer imi, geçmiş, indirme ve sekme durumu korunur. Kaydırma konumu, form alanları ve sayfa durumu yeniden yüklenir.</div>
+            <div class="desc">Uyuyan sekme; yer imi, geçmiş, indirme ve sekme durumu korunur. Kaydırma konumu, form alanları ve sayfa durumu yeniden yüklenir. Tahmini serbest bellek, uyuyan sekme başına 40 MB üzerinden hesaplanır.</div>
           </div>
           <div class="setting-control">
             <button class="btn" type="button" data-open="nexora://processes">Sekmeleri görüntüle</button>
@@ -602,6 +649,9 @@ function wire() {
       const value = !settings[key]
       await save(key, value)
       toggle.classList.toggle('on', value)
+      if (key === 'tabSleep' || key === 'memorySaverPressure') {
+        await renderMemorySaverStatus()
+      }
       if (key === 'fileAssociations') {
         const result = await api.fileAssoc.set(value)
         fileAssocStatus = result && result.status ? result.status : await api.fileAssoc.status()
@@ -668,6 +718,22 @@ function wire() {
         settings = await api.settings.set('downloadsDir', picked)
         render()
       }
+      return
+    }
+
+    if (event.target.closest('#sleepAllTabsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.sleepAll() : null
+      await renderMemorySaverStatus(state)
+      return
+    }
+    if (event.target.closest('#wakeAllTabsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.wakeAll() : null
+      await renderMemorySaverStatus(state)
+      return
+    }
+    if (event.target.closest('#resetMemoryStatsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.resetStats() : null
+      await renderMemorySaverStatus(state)
       return
     }
 
@@ -812,6 +878,9 @@ function wire() {
     const select = event.target.closest('[data-select]')
     if (!select) return
     await save(select.dataset.select, select.value)
+    if (select.dataset.select === 'memorySaverMode' || select.dataset.select === 'tabSleepMinutes') {
+      await renderMemorySaverStatus()
+    }
     if (select.dataset.select === 'language') {
       if (i18n.apply) i18n.apply(document, select.value)
       if (i18n.applyDirection) i18n.applyDirection(select.value)
@@ -903,6 +972,7 @@ async function init() {
   setHeadings()
   render()
   renderHttpsExceptions().catch(() => {})
+  renderMemorySaverStatus().catch(() => {})
   renderNativeMessagingHosts().catch(() => {})
 }
 
