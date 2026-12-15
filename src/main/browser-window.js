@@ -1418,6 +1418,12 @@ class NexoraWindow {
         this.startFtpDownload(url, tab.wc)
         return
       }
+      const blocked = this.checkSafeBrowsing(url)
+      if (blocked && blocked.blocked) {
+        event.preventDefault()
+        this.showBlocked(tab, url, blocked)
+        return
+      }
       if (/^file:\/\//i.test(url) && /\.pdf(?:[?#]|$)/i.test(url)) {
         try {
           const targetPath = fileURLToPath(url)
@@ -1427,12 +1433,6 @@ class NexoraWindow {
         } catch {
           /* geçersiz file URL: varsayılan davranışa bırak */
         }
-      }
-      const blocked = this.checkSafeBrowsing(url)
-      if (blocked && blocked.blocked) {
-        event.preventDefault()
-        this.showBlocked(tab, url, blocked)
-        return
       }
       if (this.appMode && this.appScope && !this.inAppScope(url)) {
         event.preventDefault()
