@@ -54,6 +54,7 @@
     "test:i18n-languages": "node scripts/test-i18n-languages.js",
     "test:memory-saver": "node scripts/test-memory-saver.js",
     "test:store-catalog": "node scripts/test-store-catalog.js",
+    "test:pdf-viewer": "node scripts/test-pdf-viewer.js",
     "test:privacy": "node scripts/test-network-zero.js",
     "test:visual": "node scripts/visual-import-report.js",
     "test:audit": "npm audit --audit-level=critical",

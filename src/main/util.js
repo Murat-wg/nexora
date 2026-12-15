@@ -50,6 +50,7 @@ const INTERNAL_HOSTS = new Set([
   'store',
   'archives',
   'file',
+  'pdf',
   'adblock',
   'blocked',
   'httpwarning',

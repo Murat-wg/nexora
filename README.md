@@ -212,11 +212,20 @@ Doğrudan çalıştırma:
 - ZIP/TAR işlemleri yerel kodla, 7z/RAR gibi biçimler pakete dahil 7-Zip ile yapılır
 - Çıkarma sırasında zip-slip (yol kaçışı) ve toplam boyut denetimi yapılır
 
+### PDF görüntüleyici (ek açıklamalar ve formlar)
+- `nexora://pdf`, menü → **PDF dosyası aç…**, indirilen/açılan yerel PDF'ler veya adres çubuğuna `file:///…pdf` yazma; yerel PDF'ler Chromium'un yerleşik PDF motoruyla (`plugins: true`) tek sayfa halinde `nexora://pdf-file?id=…` akışından (Range/206 destekli) okunur
+- **Ek açıklamalar:** vurgu, altı çizili, üstü çizili, not, metin kutusu ve serbest çizim (ink); 9 renk, opaklık kaydırıcısı, sayfa üzerinde sürükleme, seçim, silme ve `Delete`/`Esc` ile klavye kısayolları (`V/H/U/S/N/T/D/F/X`)
+- **Formlar:** metin alanı, onay kutusu ve imza alanı; sayfaya sürükleyerek veya tıklayarak ekleme, alan adı/türü/değeri düzenleme, algılanan AcroForm (`/FT /Tx /Btn /Ch /Sig`) alanlarını listeye ekleyerek doldurma
+- Sayfa/zoom kontrolleri, Chromium araç çubuğu ve kenar çubuğu gizlenmiş `#page=N&toolbar=0&navpanes=0&scrollbar=0&view=Fit` görünümü; yan panelde belge özeti, kayıt durumu, form listesi ve seçili öğe denetçisi
+- **Yan kayıt (sidecar):** ek açıklamalar ve form değerleri orijinal PDF dosyasına yazılmaz; profil deposunda `pdfStudio.docs[documentId]` altında tutulur (otomatik kayıt, sayfa kapanırken bekleyen kaydı gönderme), senkron paketine dahil edilmez. **JSON dışa aktar** ile 1 tabanlı sayfa ve form verileri `.nexora-pdf.json` olarak kaydedilir, **Temizle** onayla yalnızca kaydı siler
+- Sınırlar: en fazla 256 MB PDF, 5000 sayfa, 1000 ek açıklama, 200 form alanı, 300 form değeri, 200 belge; tüm işlemler cihazda kalır, harici ağ isteği yapılmaz
+- `src/main/pdf.js` PDF doğrulama, sayfa/boyut/AcroForm ayrıştırma, kayıt doğrulama, Range akışı ve dışa aktarmayı; `src/pages/pdf.*` görüntüleyici arayüzünü içerir. `npm run test:pdf-viewer` ayrıştırma, sınırlar, kalıcılık, JSON dışa aktarma, 200/206/416 yanıtları, IPC/preload/menü/arayüz sözleşmesini denetler
+
 ### Dosya ilişkilendirmeleri
 - Kurulum dosya ilişkilendirmesi oluşturmaz; **Ayarlar → Dosya ilişkilendirmeleri** anahtarı açıldığında kayıt yapılır
 - Arşivler (zip, jar, apk, crx, tar, gz, 7z, rar, iso vb.), `.exe`, `.jpeg/.jpg`, `.png`, `.mp3`, `.mp4`, `.pdf` ve Office biçimleri **Birlikte aç → Nexora** listesine eklenir; varsayılan uygulama değişmez
 - Kaldırıcı `Nexora.File` progid'ini ve tüm uzantı kayıtlarını hem HKCU hem HKLM'den temizler
-- PDF, görsel, ses ve video dosyaları Nexora sekmesinde açılır
+- PDF'ler PDF görüntüleyicide; görsel, ses ve video dosyaları Nexora sekmesinde açılır
 - Office dosyaları yalnızca dosya bilgi sayfasında açılır; makro riski nedeniyle bu sayfada **Sistem uygulamasıyla aç** sunulmaz
 - `.exe`, `.bat`, `.cmd`, `.ps1`, `.msi`, `.hta`, `.js` gibi yürütülebilir dosyalar indirme listesinden veya dosya sayfasından açılmaz; yalnızca **Klasörde göster** sunulur
 - NSIS kurulumunda kullanıcı/makine geneli kurulum seçimi sunulur (`perMachine: false`, `oneClick: false`)
@@ -388,8 +397,8 @@ Doğrudan çalıştırma:
 - Tema, arama motoru, giriş sayfası, indirme klasörü, indirme kuyruğu/hız sınırı/tarama, yer imi çubuğu ayarları
 - Nexora menüsü (`⋮`): yeni sekme/pencere, son kapatılan sekmeler, sekme çoğaltma,
   adres kopyalama, bölünmüş ekran, geçmiş/yer imleri/indirmeler, yakınlaştırma yüzdesi,
-  tam ekran, tema ve arama motoru seçimi, yazıcı/PDF araçları, sıkıştırılmış dosya açma,
-  eklenti mağazası ve eklentiler
+  tam ekran, tema ve arama motoru seçimi, yazıcı/PDF araçları (PDF dosyası açma dahil),
+  sıkıştırılmış dosya açma, eklenti mağazası ve eklentiler
 - Uygulama arayüzü Türkçe; site içeriği, tarayıcı motorunun İngilizce hata
   metinleri ve üçüncü taraf eklenti arayüzleri İngilizce kalabilir
 
@@ -416,6 +425,7 @@ Doğrudan çalıştırma:
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
 - `npm run test:memory-saver` (8 kontrol): bellek tasarrufu modlarını, zaman aşımı/bellek baskısı planlamasını, sistem belleği eşiğini, istatistik sayaçlarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:store-catalog` (7 kontrol): en az 20 yerleşik eklentiyi, ad/id/klasör tekilliğini, katalog ↔ manifest tutarlılığını, `<all_urls>` dışında izin olmamasını, simge SVG'lerini, içerik betiklerinin söz dizimini ve ağsız çalışmasını, mağaza klasör kurulumu ve belge/test hattını denetler
+- `npm run test:pdf-viewer` (15 kontrol): PDF sürüm/sayfa/boyut/dönüş ve AcroForm ayrıştırmasını, ek açıklama/form doğrulama ve sınırlarını, Range 200/206/416/404 akışını, yan kaydın profilde kalıcılığını ve temizlenmesini, 1 tabanlı JSON dışa aktarmayı, IPC/preload/menü/adres yönlendirme bağlarını, görüntüleyici CSP/arayüz sözleşmesini ve ağsız çalışmayı denetler
 - `npm run test:i18n-languages` (8 kontrol): 12 dilin eksiksiz anahtar kapsamasını, gömülü sözlüğün `strings.json` ile eşliğini, dil kodu normalizasyonunu, ana süreç çevirisini, Arapça RTL yönünü ve ayarlar seçicisini denetler
 - `npm run test:https-first` (9 kontrol): HTTPS-First alan adı normalizasyonunu, süresi dolmuş/bozuk istisnaların temizlenmesini, alt alan adı eşleşmesini, 7 gün/kalıcı/365 gün süre kurallarını, sıkı mod uyarı sayfasını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
@@ -447,7 +457,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu, HTTPS-First istisna ve bellek tasarrufu kanallarıyla toplam 255).
+taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu, HTTPS-First istisna, bellek tasarrufu ve PDF görüntüleyici kanallarıyla toplam 260).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -581,6 +591,7 @@ nexora/
 │  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)
 │  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
 │  ├─ test-store-catalog.js    Yerleşik 20 eklenti katalogu denetimi (test:store-catalog)
+│  ├─ test-pdf-viewer.js       PDF görüntüleyici/ek açıklama/form denetimi (test:pdf-viewer)
 │  ├─ test-download-manager.js  Kuyruk/Range/SHA-256/Defender denetimi (test:downloads)
 │  ├─ test-tcp.js             C++ TCP katmanı ve HTTP/TCP aktarımı (test:tcp)
 │  ├─ test-ftp.js             Pasif/aktif FTP ve FTPS aktarımı (test:ftp)
@@ -607,6 +618,7 @@ nexora/
    │  ├─ doh.js               DNS-over-HTTPS yapılandırması ve doğrulama
    │  ├─ https-first.js       Kalıcı HTTP istisnaları ve süre yönetimi
    │  ├─ memory-saver.js      Bellek tasarrufu modları ve planlaması
+   │  ├─ pdf.js               PDF doğrulama, AcroForm/yan kayıt ve Range akışı
    │  ├─ safe-browsing.js     Tehdit listesi, HTTPS önceliği ve engel kararları
    │  ├─ ai.js                AI asistanı / utilityProcess yöneticisi
    │  ├─ extensions.js        CRX/mağaza eklentileri ve güncelleme
@@ -644,6 +656,7 @@ nexora/
       ├─ bookmarks.*          Yer imleri
       ├─ downloads.*          İndirmeler
       ├─ archives.*           Arşiv görüntüleyici
+      ├─ pdf.*                PDF görüntüleyici (ek açıklama/form)
       ├─ adblock.*            Reklam engelleyici
       ├─ processes.*          Çoklu işlem ve güvenlik
       ├─ ai.*                 AI Asistanı

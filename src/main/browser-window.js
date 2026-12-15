@@ -2,7 +2,7 @@
 
 const path = require('node:path')
 const fs = require('node:fs')
-const { pathToFileURL } = require('node:url')
+const { pathToFileURL, fileURLToPath } = require('node:url')
 const {
   BaseWindow,
   WebContentsView,
@@ -967,6 +967,18 @@ class NexoraWindow {
       return
     }
 
+    /* Adres çubuğuna yazılan yerel PDF adresleri de Nexora görüntüleyicisine gider. */
+    if (/^file:\/\//i.test(target)) {
+      try {
+        const localPath = fileURLToPath(target)
+        if (/\.pdf$/i.test(localPath)) {
+          target = 'nexora://pdf?path=' + encodeURIComponent(path.resolve(localPath))
+        }
+      } catch {
+        /* geçersiz file URL: normal akış */
+      }
+    }
+
     let finalTarget = target
     let pendingHttps = null
     if (!opts.skipHttpsUpgrade && this.ctx.safeBrowsing && typeof this.ctx.safeBrowsing.upgrade === 'function') {
@@ -1405,6 +1417,16 @@ class NexoraWindow {
         event.preventDefault()
         this.startFtpDownload(url, tab.wc)
         return
+      }
+      if (/^file:\/\//i.test(url) && /\.pdf(?:[?#]|$)/i.test(url)) {
+        try {
+          const targetPath = fileURLToPath(url)
+          event.preventDefault()
+          this.loadURL(tab, 'nexora://pdf?path=' + encodeURIComponent(path.resolve(targetPath)))
+          return
+        } catch {
+          /* geçersiz file URL: varsayılan davranışa bırak */
+        }
       }
       const blocked = this.checkSafeBrowsing(url)
       if (blocked && blocked.blocked) {
@@ -3119,6 +3141,7 @@ class NexoraWindow {
       {
         label: 'Araçlar',
         submenu: [
+          { label: 'PDF dosyası aç…', click: () => this.openPdfDialog() },
           { label: 'PDF olarak kaydet…', enabled: hasPage, click: () => this.savePagePDF() },
           { label: 'Yazıcıları yönet…', click: () => this.openPrinters() },
           { label: 'Sıkıştırılmış dosya aç…', click: () => this.openArchiveDialog() },
@@ -3343,7 +3366,12 @@ class NexoraWindow {
   }
 
   openLocalFile(filePath, newTab = false) {
-    const url = pathToFileURL(path.resolve(filePath)).href
+    const resolved = path.resolve(filePath)
+    /* PDF'ler Chromium'un çıplak görüntüleyicisi yerine Nexora PDF
+       görüntüleyicisinde (ek açıklama + form katmanı) açılır. */
+    const url = /\.pdf$/i.test(resolved)
+      ? 'nexora://pdf?path=' + encodeURIComponent(resolved)
+      : pathToFileURL(resolved).href
     if (newTab || !this.activeTab) this.createTab(url)
     else this.loadURL(this.activeTab, url)
   }
@@ -3358,6 +3386,16 @@ class NexoraWindow {
     const result = await this.ctx.archives.open(this.base)
     if (result.ok) this.openArchive(result.info.path)
     else if (result.error) this.toast('Arşiv açılamadı: ' + result.error)
+  }
+
+  async openPdfDialog() {
+    const result = await dialog.showOpenDialog(this.base, {
+      title: 'PDF dosyası aç',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }]
+    })
+    if (result.canceled || !result.filePaths.length) return
+    this.openLocalFile(result.filePaths[0], true)
   }
 
   setSetting(key, value) {

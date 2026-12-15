@@ -558,6 +558,63 @@ function registerIpc(ctx) {
     return win.memorySaverStatus()
   })
 
+  /* ----------------------- PDF görüntüleyici katmanı ------------------- */
+
+  ipcMain.handle('internal:pdf:info', (event, filePath) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.open(filePath)
+  })
+
+  ipcMain.handle('internal:pdf:pick', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'PDF dosyası seç',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }]
+    })
+    if (canceled || !filePaths.length) return { canceled: true }
+    return { canceled: false, path: path.resolve(filePaths[0]) }
+  })
+
+  ipcMain.handle('internal:pdf:save', (event, arg) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.save(arg && arg.id, arg && arg.record)
+  })
+
+  ipcMain.handle('internal:pdf:clear', (event, id) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.clear(id)
+  })
+
+  ipcMain.handle('internal:pdf:export', async (event, arg) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    const exported = ctx.pdf.exportText(arg && arg.id, arg && arg.record)
+    if (exported.error) return exported
+    let defaultPath = exported.filename
+    try {
+      defaultPath = path.join(app.getPath('documents'), exported.filename)
+    } catch {
+      /* varsayılan ad yeterli */
+    }
+    try {
+      const result = await dialog.showSaveDialog({
+        title: 'PDF ek açıklamalarını dışa aktar',
+        defaultPath,
+        filters: [{ name: 'Nexora PDF kaydı', extensions: ['json'] }]
+      })
+      if (result.canceled || !result.filePath) return { cancelled: true }
+      fs.writeFileSync(result.filePath, exported.content, 'utf8')
+      return { ok: true, path: result.filePath, count: exported.count }
+    } catch (err) {
+      return { error: err.message || String(err) }
+    }
+  })
+
   /* --------------------------- ilk kurulum ---------------------------- */
 
   ipcMain.handle('internal:setup:status', (event) => {

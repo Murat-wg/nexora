@@ -22,6 +22,7 @@ const { SafeBrowsingManager } = require('./safe-browsing')
 const { SessionManager } = require('./sessions')
 const { Translator } = require('./translate')
 const { Importer } = require('./importer')
+const { PdfManager } = require('./pdf')
 const { processList, securityStatus } = require('./processes')
 const { NexoraWindow } = require('./browser-window')
 const { registerIpc } = require('./ipc')
@@ -105,6 +106,12 @@ function serveInternal(request) {
     /* yoksay */
   }
 
+  /* PDF görüntüleyicinin iframe içinde akıttığı yerel PDF (Range destekli). */
+  if (host === 'pdf-file') {
+    if (!pdf) return new Response('Bulunamadı', { status: 404 })
+    return pdf.serve(request)
+  }
+
   let filePath
   if (host === 'assets') {
     filePath = path.join(SHARED_DIR, pathname.replace(/^\/+/, ''))
@@ -154,6 +161,7 @@ let sessions
 let translator
 let importer
 let telemetry
+let pdf
 const ctx = new EventEmitter()
 
 const protocolReady = new WeakSet()
@@ -416,6 +424,7 @@ function bootstrap() {
     pwaApps: [],
     sitePermissions: {},
     savedSessions: [],
+    pdfStudio: { version: 1, docs: {} },
     syncBaseline: null
   })
   store.data.settings = { ...DEFAULT_SETTINGS, ...(store.data.settings || {}) }
@@ -447,7 +456,8 @@ function bootstrap() {
   sessions = new SessionManager(store)
   translator = new Translator(store)
   importer = new Importer(store)
-  Object.assign(ctx, { passwords, permissions, sessions, translator, importer, telemetry, nativeMessaging })
+  pdf = new PdfManager(store)
+  Object.assign(ctx, { passwords, permissions, sessions, translator, importer, telemetry, nativeMessaging, pdf })
   downloads.on('changed', () => {
     ctx.refreshChrome()
     ctx.broadcastInternal('internal:downloads', downloads.list())

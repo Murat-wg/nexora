@@ -112,6 +112,14 @@ if (internal) {
       system: (filePath) => invoke('internal:file:system', filePath)
     },
 
+    pdf: {
+      info: (filePath) => invoke('internal:pdf:info', filePath),
+      pick: () => invoke('internal:pdf:pick'),
+      save: (id, record) => invoke('internal:pdf:save', { id, record }),
+      clear: (id) => invoke('internal:pdf:clear', id),
+      exportJSON: (id, record) => invoke('internal:pdf:export', { id, record })
+    },
+
     safeBrowsing: {
       status: () => invoke('internal:safe-browsing:status'),
       refresh: () => invoke('internal:safe-browsing:refresh'),

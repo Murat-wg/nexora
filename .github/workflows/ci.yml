@@ -92,6 +92,9 @@ jobs:
       - name: Eklenti mağazası katalog denetimi
         run: node scripts/test-store-catalog.js
 
+      - name: PDF görüntüleyici denetimi
+        run: node scripts/test-pdf-viewer.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 
