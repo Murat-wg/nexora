@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "İzleme Pikseli Engelleyici",
+  "version": "1.0.0",
+  "description": "1×1 izleme piksellerini ve bilinen reklam izleyici görsellerini kaldırır.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

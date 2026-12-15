@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Bağlantıları Yeni Sekmede Aç",
+  "version": "1.0.0",
+  "description": "Farklı sitelere giden bağlantıları güvenli yeni sekmede açar.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

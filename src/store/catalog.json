@@ -1,7 +1,7 @@
 {
   "name": "Nexora Eklenti Mağazası",
-  "version": "1.0.0",
-  "updated": "2026-11-21",
+  "version": "1.1.0",
+  "updated": "2026-12-15",
   "source": "Nexora",
   "items": [
     {
@@ -13,7 +13,9 @@
       "icon": "nexora://assets/store-icons/moon.svg",
       "description": "Ziyaret ettiğiniz sitelere yumuşak bir gece modu uygular.",
       "longDescription": "Gece Gözü, sayfaların renklerini koruyarak koyu bir görünüm oluşturur. Görseller ve videolar ters çevrilmez, böylece fotoğraflar doğal kalır. Ek ayar gerektirmez; kurduktan sonra tüm sekmelerde etkindir.",
-      "permissions": ["<all_urls>"],
+      "permissions": [
+        "<all_urls>"
+      ],
       "rating": 4.8,
       "installs": "12,4 B",
       "featured": true,
@@ -28,7 +30,9 @@
       "icon": "nexora://assets/store-icons/focus.svg",
       "description": "Görsel gürültüyü azaltıp içeriğe odaklanmanızı sağlar.",
       "longDescription": "Reklam benzeri blokları, görselleri ve hareketli öğeleri gizler; yazıyı okumayı kolaylaştırır. Özellikle uzun makale ve belgelerde dikkat dağınıklığını azaltır.",
-      "permissions": ["<all_urls>"],
+      "permissions": [
+        "<all_urls>"
+      ],
       "rating": 4.6,
       "installs": "8,1 B",
       "featured": true,
@@ -43,7 +47,9 @@
       "icon": "nexora://assets/store-icons/clock.svg",
       "description": "Sayfadaki metne göre tahmini okuma süresini gösterir.",
       "longDescription": "Makalenin kelime sayısını analiz ederek sağ alt köşede tahmini okuma süresini gösteren küçük bir rozet ekler. Sayfa içeriği değiştiğinde süre otomatik güncellenir.",
-      "permissions": ["<all_urls>"],
+      "permissions": [
+        "<all_urls>"
+      ],
       "rating": 4.5,
       "installs": "5,7 B",
       "featured": false,
@@ -58,11 +64,285 @@
       "icon": "nexora://assets/store-icons/progress.svg",
       "description": "Sayfanın üstünde ince bir kaydırma ilerleme çubuğu gösterir.",
       "longDescription": "Uzun sayfalarda nerede olduğunuzu anlayın. Çubuk sayfanın başında %0, sonunda %100 doluluğa ulaşır; fareyle kaydırdıkça anlık olarak güncellenir.",
-      "permissions": ["<all_urls>"],
+      "permissions": [
+        "<all_urls>"
+      ],
       "rating": 4.7,
       "installs": "9,3 B",
       "featured": false,
       "path": "okuma-ilerlemesi"
+    },
+    {
+      "id": "genis-icerik",
+      "name": "Geniş İçerik",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Görünüm",
+      "icon": "nexora://assets/store-icons/width.svg",
+      "description": "Sabit genişlikli sayfa sınırlarını kaldırıp içeriği pencereye yayar.",
+      "longDescription": "Küçük bir sütuna sıkışmış haber, belge ve forum sayfalarını geniş ekranınıza uyarlar. Ana içerik, makale ve kapsayıcı öğelerin azami genişliğini kaldırır; yan boşlukları azaltarak daha fazla satırı aynı anda görmenizi sağlar. Her sayfa yüklendiğinde otomatik uygulanır; Alt+Shift+W ile sayfa içinde açıp kapatabilirsiniz.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.4,
+      "installs": "3,2 B",
+      "featured": false,
+      "path": "genis-icerik"
+    },
+    {
+      "id": "sepya-okuma",
+      "name": "Sepya Okuma",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Görünüm",
+      "icon": "nexora://assets/store-icons/book.svg",
+      "description": "Sayfaya göz yormayan sıcak sepya tonu uygular.",
+      "longDescription": "Uzun okuma oturumlarında mavi ışığın parlaklığını azaltmak için sayfaya yumuşak bir sepya filtresi ekler. Görseller, videolar ve tuval öğeleri filtreden muaf tutulur. Alt+Shift+S ile sepya tonunu açıp kapatabilirsiniz.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.3,
+      "installs": "2,6 B",
+      "featured": false,
+      "path": "sepya-okuma"
+    },
+    {
+      "id": "baglanti-onizleme",
+      "name": "Bağlantı Önizleme",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Geliştirici",
+      "icon": "nexora://assets/store-icons/link.svg",
+      "description": "Fareyle üzerine gelinen bağlantının hedef adresini sol altta gösterir.",
+      "longDescription": "Bir bağlantıya tıklamadan önce nereye gideceğini görmek için sayfanın sol alt köşesinde küçük bir adres rozeti açar. Yalnızca http ve https bağlantılarını gösterir; tıklamaları engellemez ve sayfaya kalıcı öğe eklemez.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.6,
+      "installs": "7,4 B",
+      "featured": true,
+      "path": "baglanti-onizleme"
+    },
+    {
+      "id": "tablo-seritleme",
+      "name": "Tablo Şeritleme",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/table.svg",
+      "description": "Veri tablolarında satırları şeritli renklendirir ve üzerine gelineni vurgular.",
+      "longDescription": "Yoğun tablolar içeren muhasebe, rapor ve istatistik sayfalarında satır takibini kolaylaştırır. Çift satırlar hafifçe renklendirilir, fareyle üzerine gelinen satır vurgulanır. Sayfa renklerini bozmadan yalnızca tablo satırlarına uygulanır.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.2,
+      "installs": "1,9 B",
+      "featured": false,
+      "path": "tablo-seritleme"
+    },
+    {
+      "id": "baglantilari-yeni-sekmede-ac",
+      "name": "Bağlantıları Yeni Sekmede Aç",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/external.svg",
+      "description": "Farklı sitelere giden bağlantıları güvenli yeni sekmede açar.",
+      "longDescription": "Sayfadaki dış bağlantılara target=_blank ve rel=noopener noreferrer ekler; böylece mevcut sekmedeki içerik kaybolmaz. Aynı site içindeki bağlantılara dokunmaz, indirme bağlantılarını atlar. Sonradan eklenen bağlantılar da izlenerek güncellenir.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.5,
+      "installs": "4,8 B",
+      "featured": false,
+      "path": "baglantilari-yeni-sekmede-ac"
+    },
+    {
+      "id": "gorsel-bilgisi",
+      "name": "Görsel Bilgisi",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Geliştirici",
+      "icon": "nexora://assets/store-icons/image.svg",
+      "description": "Fareyle üzerine gelinen görselin doğal boyutlarını sağ altta gösterir.",
+      "longDescription": "Web geliştirirken ve içerik incelerken görsellerin gerçek çözünürlüğünü hızlıca görmek için tasarlandı. Üzerine gelinen görselin doğal genişlik ve yüksekliği ile gösterilen ölçeğini sağ alt köşedeki rozette gösterir.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.4,
+      "installs": "2,3 B",
+      "featured": false,
+      "path": "gorsel-bilgisi"
+    },
+    {
+      "id": "basa-don",
+      "name": "Başa Dön",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/top.svg",
+      "description": "Uzun sayfalarda sağ alta sabit bir yukarı çık düğmesi ekler.",
+      "longDescription": "Bir sayfada 600 pikselden fazla aşağı kaydırdığınızda sağ alt köşede beliren yuvarlak düğmeyle tek tıkla sayfanın başına dönersiniz. Düğme sayfa içeriğiyle çakışmaz ve ekran okuyucular için etiketlidir.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.1,
+      "installs": "3,5 B",
+      "featured": false,
+      "path": "basa-don"
+    },
+    {
+      "id": "secim-kopyalama",
+      "name": "Seçim Kopyalama",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/copy.svg",
+      "description": "Seçtiğiniz metnin yanında tek tıkla kopyalama düğmesi gösterir.",
+      "longDescription": "Metin seçtiğinizde seçimin hemen üstünde beliren küçük “Kopyala” düğmesiyle panoya kopyalama yaparsınız. Sağ tık menüsüne veya klavye kısayoluna gerek kalmaz. Kopyalama başarılı olduğunda düğme kısa süreliğine “Kopyalandı” yazar.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.7,
+      "installs": "10,2 B",
+      "featured": true,
+      "path": "secim-kopyalama"
+    },
+    {
+      "id": "baglanti-temizleyici",
+      "name": "Bağlantı Temizleyici",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Gizlilik",
+      "icon": "nexora://assets/store-icons/clean.svg",
+      "description": "Bağlantılardan utm, fbclid, gclid gibi izleme parametrelerini temizler.",
+      "longDescription": "Sayfadaki bağlantıların adreslerinden kampanya ve reklam izleme parametrelerini ayıklar; adres çubuğunda bu parametreler varsa sayfayı yeniden yüklemeden temizler. Böylece paylaştığınız bağlantılar gereksiz takip verisi taşımaz. Toplu yönlendirme parametreleri için tasarlanmamıştır.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.8,
+      "installs": "14,6 B",
+      "featured": true,
+      "path": "baglanti-temizleyici"
+    },
+    {
+      "id": "izleme-pikseli-engelleyici",
+      "name": "İzleme Pikseli Engelleyici",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Gizlilik",
+      "icon": "nexora://assets/store-icons/eyeoff.svg",
+      "description": "1×1 izleme piksellerini ve bilinen reklam izleyici görsellerini kaldırır.",
+      "longDescription": "Sayfalara gömülen görünmez 1×1 pikselleri ve bilinen analiz/reklam izleyici adreslerine ait görselleri DOM’dan temizler. Böylece izleme görselleri sayfa görünümünü bozmaz ve raporlama isteklerini azaltır. İçerik betiği olarak çalışır, hiçbir sunucuya veri göndermez.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.5,
+      "installs": "6,1 B",
+      "featured": false,
+      "path": "izleme-pikseli-engelleyici"
+    },
+    {
+      "id": "video-hiz-denetimi",
+      "name": "Video Hız Denetimi",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/speed.svg",
+      "description": "Oynatma hızını klavyeyle 0,25× adımlarla artırıp azaltmanızı sağlar.",
+      "longDescription": "Sayfadaki videonun oynatma hızını Alt+Shift+Sağ Ok ile artırır, Alt+Shift+Sol Ok ile azaltır. Hız 0,25× ile 4× arasında tutulur ve ekranın üstünde kısa süreli bir bildirimle gösterilir. Girdi alanlarında yazarken kısayollar devre dışı kalır.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.6,
+      "installs": "5,3 B",
+      "featured": true,
+      "path": "video-hiz-denetimi"
+    },
+    {
+      "id": "renk-koru-filtresi",
+      "name": "Renk Körü Filtresi",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Erişilebilirlik",
+      "icon": "nexora://assets/store-icons/palette.svg",
+      "description": "Renk ayrımını kolaylaştıran daltonizasyon filtresi uygular.",
+      "longDescription": "Kırmızı-yeşil veya mavi-sarı renk ayrımı yaşayan kullanıcılar için sayfaya renk matrisi tabanlı bir filtre uygular. Alt+Shift+D ile düteranopi, protanopi, tritanopi ve kapalı modları arasında geçiş yapabilirsiniz. Filtre yalnızca sayfa görünümünü değiştirir ve yerel olarak hesaplanır.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.5,
+      "installs": "2,8 B",
+      "featured": false,
+      "path": "renk-koru-filtresi"
+    },
+    {
+      "id": "metin-boyutlandirici",
+      "name": "Metin Boyutlandırıcı",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Erişilebilirlik",
+      "icon": "nexora://assets/store-icons/text.svg",
+      "description": "Sayfa yazı tipi boyutunu klavyeyle adım adım büyütüp küçültür.",
+      "longDescription": "Küçük yazıları okumakta zorlananlar için sayfanın kök yazı tipi boyutunu %100 ile %150 arasında beş kademede ayarlar. Alt+Shift+Artı büyütür, Alt+Shift+Eksi küçültür, Alt+Shift+0 başlangıç boyutuna döndürür. Değişiklik sayfa yenilenene kadar sürer.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.7,
+      "installs": "8,7 B",
+      "featured": true,
+      "path": "metin-boyutlandirici"
+    },
+    {
+      "id": "odak-halkasi",
+      "name": "Odak Halkası",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Erişilebilirlik",
+      "icon": "nexora://assets/store-icons/target.svg",
+      "description": "Klavyeyle gezinirken odaklanan öğeyi belirgin bir halkayla gösterir.",
+      "longDescription": "Tab tuşuyla sayfada gezinirken hangi bağlantı, düğme veya form alanının seçili olduğunu net görmenizi sağlar. Odaklanan öğelere kalın ve yüksek kontrastlı bir dış çizgi ekler. Fareyle tıklamalarda görünmez, yalnızca klavye odağında devreye girer.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.6,
+      "installs": "4,1 B",
+      "featured": false,
+      "path": "odak-halkasi"
+    },
+    {
+      "id": "okuma-cetveli",
+      "name": "Okuma Cetveli",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Erişilebilirlik",
+      "icon": "nexora://assets/store-icons/ruler.svg",
+      "description": "Fareyle birlikte hareket eden yatay bir okuma kılavuz çizgisi gösterir.",
+      "longDescription": "Uzun paragraflarda satır takibini kolaylaştırmak için imlecin bulunduğu hizada yatay bir vurgu şeridi gösterir; şeridin dışı hafifçe karartılır. Tıklamaları engellemez ve sayfayı fareyle terk ettiğinizde gizlenir. Metin seçerken veya form doldururken görsel odağı korumanıza yardımcı olur.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.4,
+      "installs": "3,0 B",
+      "featured": false,
+      "path": "okuma-cetveli"
+    },
+    {
+      "id": "secim-sayaci",
+      "name": "Seçim Sayacı",
+      "version": "1.0.0",
+      "author": "Nexora",
+      "category": "Üretkenlik",
+      "icon": "nexora://assets/store-icons/count.svg",
+      "description": "Seçilen metnin kelime ve karakter sayısını kısa bir bildirimle gösterir.",
+      "longDescription": "Bir metin seçip Alt+Shift+C tuşlarına bastığınızda seçimin kelime ve karakter sayısını ekranın üstünde kısa süreli bir bildirimle raporlar. Editörler, öğrenciler ve çevirmenler için hızlı bir ölçüm aracıdır. Hiçbir veriyi kaydetmez veya dışarı göndermez.",
+      "permissions": [
+        "<all_urls>"
+      ],
+      "rating": 4.2,
+      "installs": "1,6 B",
+      "featured": false,
+      "path": "secim-sayaci"
     }
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Tablo Şeritleme",
+  "version": "1.0.0",
+  "description": "Veri tablolarında satırları şeritli renklendirir ve üzerine gelineni vurgular.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

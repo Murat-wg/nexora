@@ -156,7 +156,16 @@ Doğrudan çalıştırma:
 - Kartlarda “Kurulu / Devre dışı / Güncelleme” rozetleri; klavye ile açılan,
   odak yönetimli ayrıntı diyaloğu
 - Tek tıkla kurma/kaldırma/etkinleştirme/güncelleme; kurulu durum mağazada gösterilir
-- Pakete dahil 4 eklenti: Gece Gözü, Odak Modu, Okuma Süresi, Okuma İlerlemesi
+- Pakete dahil 20 eklenti (5 kategori, tamamı yerel MV3 içerik betiği, ağ çağrısı yapmaz):
+  - **Görünüm:** Gece Gözü, Okuma İlerlemesi, Geniş İçerik, Sepya Okuma
+  - **Üretkenlik:** Odak Modu, Okuma Süresi, Tablo Şeritleme, Bağlantıları Yeni Sekmede Aç, Başa Dön, Seçim Kopyalama, Video Hız Denetimi, Seçim Sayacı
+  - **Gizlilik:** Bağlantı Temizleyici, İzleme Pikseli Engelleyici
+  - **Erişilebilirlik:** Renk Körü Filtresi, Metin Boyutlandırıcı, Odak Halkası, Okuma Cetveli
+  - **Geliştirici:** Bağlantı Önizleme, Görsel Bilgisi
+- Her eklenti `src/store/extensions/<id>/manifest.json` ve `content.js` içerir; simgeleri
+  `src/pages/shared/store-icons/*.svg` altındadır ve `nexora://assets/store-icons/…` ile sunulur.
+  İçerik betikleri yalnızca `<all_urls>` host izni ister; `npm run test:store-catalog` katalog,
+  manifest, simge, söz dizimi ve ağsız çalışma sözleşmesini denetler
 - Mağaza kataloğu `src/store/catalog.json`; eklenti klasörleri `src/store/extensions/`
   (paketlenirken `asarUnpack` ile açılır, böylece Blink eklentileri yüklenebilir)
 - Web Store entegrasyonu: uzak katalog → güvenli CRX indirme → izin onayı → kurulum →
@@ -406,6 +415,7 @@ Doğrudan çalıştırma:
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
 - `npm run test:memory-saver` (8 kontrol): bellek tasarrufu modlarını, zaman aşımı/bellek baskısı planlamasını, sistem belleği eşiğini, istatistik sayaçlarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
+- `npm run test:store-catalog` (7 kontrol): en az 20 yerleşik eklentiyi, ad/id/klasör tekilliğini, katalog ↔ manifest tutarlılığını, `<all_urls>` dışında izin olmamasını, simge SVG'lerini, içerik betiklerinin söz dizimini ve ağsız çalışmasını, mağaza klasör kurulumu ve belge/test hattını denetler
 - `npm run test:i18n-languages` (8 kontrol): 12 dilin eksiksiz anahtar kapsamasını, gömülü sözlüğün `strings.json` ile eşliğini, dil kodu normalizasyonunu, ana süreç çevirisini, Arapça RTL yönünü ve ayarlar seçicisini denetler
 - `npm run test:https-first` (9 kontrol): HTTPS-First alan adı normalizasyonunu, süresi dolmuş/bozuk istisnaların temizlenmesini, alt alan adı eşleşmesini, 7 gün/kalıcı/365 gün süre kurallarını, sıkı mod uyarı sayfasını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
@@ -570,6 +580,7 @@ nexora/
 │  ├─ test-setup.js            İlk kurulum/içe geçiş denetimi (test:setup)
 │  ├─ test-network-zero.js     Gizlilik kanıtı (test:privacy)
 │  ├─ test-extension-update.js  Eklenti bildirimi denetimi (test:extensions)
+│  ├─ test-store-catalog.js    Yerleşik 20 eklenti katalogu denetimi (test:store-catalog)
 │  ├─ test-download-manager.js  Kuyruk/Range/SHA-256/Defender denetimi (test:downloads)
 │  ├─ test-tcp.js             C++ TCP katmanı ve HTTP/TCP aktarımı (test:tcp)
 │  ├─ test-ftp.js             Pasif/aktif FTP ve FTPS aktarımı (test:ftp)

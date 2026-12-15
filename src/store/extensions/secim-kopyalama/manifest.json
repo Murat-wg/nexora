@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Seçim Kopyalama",
+  "version": "1.0.0",
+  "description": "Seçtiğiniz metnin yanında tek tıkla kopyalama düğmesi gösterir.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

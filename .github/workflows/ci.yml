@@ -89,6 +89,9 @@ jobs:
       - name: Bellek tasarrufu denetimi
         run: node scripts/test-memory-saver.js
 
+      - name: Eklenti mağazası katalog denetimi
+        run: node scripts/test-store-catalog.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 
