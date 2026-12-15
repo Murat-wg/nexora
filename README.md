@@ -315,6 +315,13 @@ Doğrudan çalıştırma:
 - Uzun cümleler 180 karakterlik parçalara bölünür; `article`/`main`/`body` sırasıyla okunabilir kök seçilir. Okuyucu modu kapanınca çubuk ve ses temizlenir
 - `npm run test:reader-tts` CSS, metin ayıklama/parçalama, eylem doğrulama ve arayüz bağlarını denetler
 
+### Çoklu dil desteği (12 arayüz dili)
+- Desteklenen diller: Türkçe (`tr`), İngilizce (`en`), Almanca (`de`), Fransızca (`fr`), İspanyolca (`es`), İtalyanca (`it`), Portekizce (`pt`), Rusça (`ru`), Arapça (`ar`), Japonca (`ja`), Çince (`zh`), Korece (`ko`)
+- Ayarlar → Görünüm → **Dil** seçicisi; `de-DE`, `pt_BR`, `zh-CN` gibi bölge ekleri taban koda indirgenir, bilinmeyen kodlar Türkçe’ye düşer
+- Sözlük `src/pages/shared/strings.json` ve gömülü kopya `src/pages/shared/i18n.js` içinde 91 anahtar × 12 dille birebir eş tutulur; ana süreç `src/main/i18n.js` aynı sözlüğü kullanır
+- Çeviri sırası: seçili dil → İngilizce → Türkçe → anahtar. Arapça seçildiğinde belge `lang="ar" dir="rtl"` olur; diğer diller `ltr`
+- `npm run test:i18n-languages` dil sayısını, anahtar kapsamasını, `strings.json` ↔ `i18n.js` eşliğini, kod normalizasyonunu, RTL yönünü ve ayarlar seçicisini denetler
+
 ### AI Asistanı
 - `nexora://ai`, araç çubuğundaki yıldız düğmesi veya `Ctrl+Alt+I`
 - Varsayılan **Yerel** mod: Electron `utilityProcess` içinde çalışan heuristik
@@ -398,6 +405,7 @@ Doğrudan çalıştırma:
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
+- `npm run test:i18n-languages` (8 kontrol): 12 dilin eksiksiz anahtar kapsamasını, gömülü sözlüğün `strings.json` ile eşliğini, dil kodu normalizasyonunu, ana süreç çevirisini, Arapça RTL yönünü ve ayarlar seçicisini denetler
 - `npm run test:https-first` (9 kontrol): HTTPS-First alan adı normalizasyonunu, süresi dolmuş/bozuk istisnaların temizlenmesini, alt alan adı eşleşmesini, 7 gün/kalıcı/365 gün süre kurallarını, sıkı mod uyarı sayfasını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:doh` (6 kontrol): DoH adres doğrulamasını (yalnızca HTTPS, kimlik bilgisi reddi, sunucu sınırı), sağlayıcı çözümlemesini, `configureHostResolver` çağrısını, varsayılan kapalılığı ve arayüz bağlarını denetler
 - `npm run test:reader-tts` (7 kontrol): okuyucu CSS'ini, tamamen yerel `speechSynthesis` kullanımını, metin ayıklama/parçalama sınırlarını, eylem enjeksiyonu korumasını, kapatma temizliğini ve menü/klavye bağlarını denetler

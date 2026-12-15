@@ -248,9 +248,19 @@ function render() {
       ])) +
         settingRow('Yer imi çubuğu', 'Sık kullanılan yer imlerini araç çubuğunun altında göster', switchControl('bookmarkBar')) +
         settingRow('Dikey sekmeler', 'Sekmeleri soldaki dikey şeritte göster; sürükleyerek sırala (Ctrl+Alt+Shift+V)', switchControl('verticalTabs')) +
-        settingRow(tr('language', 'Dil'), 'Arayüz ve dahili sayfaların dili', selectControl('language', [
+        settingRow(tr('language', 'Dil'), 'Arayüz ve dahili sayfaların dili (12 dil; Arapça sağdan sola)', selectControl('language', [
           ['tr', 'Türkçe'],
-          ['en', 'English']
+          ['en', 'English'],
+          ['de', 'Deutsch'],
+          ['fr', 'Français'],
+          ['es', 'Español'],
+          ['it', 'Italiano'],
+          ['pt', 'Português'],
+          ['ru', 'Русский'],
+          ['ar', 'العربية'],
+          ['ja', '日本語'],
+          ['zh', '中文'],
+          ['ko', '한국어']
         ]))
     )}
     ${card(
@@ -804,6 +814,7 @@ function wire() {
     await save(select.dataset.select, select.value)
     if (select.dataset.select === 'language') {
       if (i18n.apply) i18n.apply(document, select.value)
+      if (i18n.applyDirection) i18n.applyDirection(select.value)
       setHeadings()
     }
     if (select.dataset.select === 'dohProvider') {

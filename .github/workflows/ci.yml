@@ -83,6 +83,9 @@ jobs:
       - name: HTTPS-First denetimi
         run: node scripts/test-https-first.js
 
+      - name: Çoklu dil desteği denetimi
+        run: node scripts/test-i18n-languages.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 
