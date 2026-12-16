@@ -48,8 +48,20 @@ try {
 }
 `
 
+/* PowerShell 7 altından çağrıldığında 5.1, PS7 `PSModulePath` değerini miras
+   alıp kendi modüllerini yükleyemez. Windows PowerShell modül dizini başa
+   alınır; aksi halde `Cert:` sürücüsü ve imza cmdlet'leri bulunamaz. */
+const systemRoot = process.env.SystemRoot || 'C:\\Windows'
+const ownModules = path.join(systemRoot, 'system32', 'WindowsPowerShell', 'v1.0', 'Modules')
+const inherited = process.env.PSModulePath ? process.env.PSModulePath.split(';') : []
+const modulePath = [
+  ownModules,
+  ...inherited.filter((dir) => dir && path.resolve(dir) !== path.resolve(ownModules))
+].join(';')
+
 const run = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
-  encoding: 'utf8'
+  encoding: 'utf8',
+  env: { ...process.env, PSModulePath: modulePath }
 })
 
 if (run.status !== 0) {

@@ -47,19 +47,34 @@ if (process.platform !== 'win32') {
   process.exit(1)
 }
 
+/* Windows PowerShell, çağıran süreçten PowerShell 7 `PSModulePath` değerini
+   miras alırsa `Microsoft.PowerShell.Security` modülünü yükleyemez ve
+   Get-AuthenticodeSignature boş döner. 5.1 modül dizini başa alınır. */
+function psEnv() {
+  const systemRoot = process.env.SystemRoot || 'C:\\Windows'
+  const own = path.join(systemRoot, 'system32', 'WindowsPowerShell', 'v1.0', 'Modules')
+  const inherited = process.env.PSModulePath ? process.env.PSModulePath.split(';') : []
+  const merged = [own, ...inherited.filter((dir) => dir && path.resolve(dir) !== path.resolve(own))]
+  return { ...process.env, PSModulePath: merged.join(';') }
+}
+
 function signatureInfo(file) {
   const script =
     `$s = Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}'; ` +
     '"$($s.Status)|$($s.SignerCertificate.Subject)"'
   const run = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
     encoding: 'utf8',
-    windowsHide: true
+    windowsHide: true,
+    env: psEnv()
   })
+  const stdout = String(run.stdout || '').trim()
   if (run.status !== 0) {
-    return { error: String(run.stderr || run.stdout || 'powershell hatası').trim() }
+    return { error: String(run.stderr || stdout || 'powershell hatası').trim() }
   }
-  const [status, subject] = String(run.stdout || '').trim().split('|')
-  if (!status) return { error: 'imza durumu okunamadı' }
+  const [status, subject] = stdout.split('|')
+  if (!status) {
+    return { error: String(run.stderr || 'imza durumu okunamadı').trim() }
+  }
   return { status, subject: subject || '' }
 }
 
