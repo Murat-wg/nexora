@@ -360,7 +360,9 @@ async function openInSystemBrowser(url, deps = {}) {
         const spawn = deps.spawn || execFile
         const child = spawn(exe, [target], { windowsHide: true, detached: true, stdio: 'ignore' })
         if (child && typeof child.unref === 'function') child.unref()
-        return { ok: true, browser: path.basename(exe) }
+        /* Adaylar Windows yolu olduğundan path.win32 kullanılır; Linux CI'da
+           da doğru dosya adı döner. */
+        return { ok: true, browser: path.win32.basename(exe) }
       } catch {
         /* sıradaki kurulum denenir */
       }
