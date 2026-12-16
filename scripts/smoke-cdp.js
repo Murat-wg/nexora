@@ -568,10 +568,19 @@ async function main() {
       const current = await nexora.profiles.current();
       const made = await nexora.profiles.create('CDP Smoke');
       const id = made && made.profile ? made.profile.id : null;
-      const renamed = id ? await nexora.profiles.rename(id, 'CDP Smoke 2') : null;
       const after = await nexora.profiles.list();
+      const renamed = id ? await nexora.profiles.rename(id, 'CDP Smoke 2') : null;
+      const afterRename = await nexora.profiles.list();
       const removed = id ? await nexora.profiles.remove(id) : null;
-      return { list: list.length, active: current && current.active, made: !!(made && made.ok), renamed: !!renamed, grown: after.length === list.length + 1, removed: !!removed };
+      const afterRemove = await nexora.profiles.list();
+      /* Liste uzunluğu yerine kimliğe göre doğrula; eşzamanlı profil
+         değişiklikleri sıralamayı kaydırsa da sonuç kararlı kalır. */
+      const grown = !!id && after.some((p) => p.id === id);
+      const renamedOk = !!(renamed && renamed.ok) &&
+        afterRename.some((p) => p.id === id && p.name === 'CDP Smoke 2');
+      const removedOk = !!(removed && removed.ok) &&
+        !afterRemove.some((p) => p.id === id);
+      return { list: list.length, active: current && current.active, made: !!(made && made.ok), renamed: renamedOk, grown, removed: removedOk };
     })()`)
     check('profil list/current', r && r.list >= 1 && r.active === true, JSON.stringify(r))
     check('profil create/rename/remove', r && r.made && r.renamed && r.grown && r.removed, JSON.stringify(r))
@@ -794,11 +803,26 @@ async function main() {
   // Tam sayfa çeviri betikleri: gerçek DOM'da uygula ve geri al
   {
     const ws = await openInternal('translate', 'openTranslate')
-    /* Dahili sayfa bağlanır bağlanmaz hazır olmayabilir; gövdeyi bekle. */
+    /* Dahili sayfa bağlanır bağlanmaz hazır olmayabilir; betikler ve i18n
+       uygulaması bitmeden okunan metin, geri yükleme karşılaştırmasını
+       yanıltıyordu. Yükleme tamamlanana ve iki ardışık okuma aynı kalana dek
+       bekleyin. */
     let beforeText = null
-    for (let attempt = 0; attempt < 50 && beforeText === null; attempt += 1) {
-      beforeText = await evaluate(ws, 'document.body ? document.body.innerText : null')
-      if (beforeText === null) await new Promise((resolve) => setTimeout(resolve, 100))
+    let previousText = null
+    for (let attempt = 0; attempt < 80 && beforeText === null; attempt += 1) {
+      const state = await evaluate(ws, `(() => {
+        if (!document.body) return null
+        return {
+          complete: document.readyState === 'complete',
+          text: document.body.innerText,
+          options: document.querySelectorAll('#targetLang option').length
+        }
+      })()`)
+      if (state && state.complete && state.options > 0 && state.text) {
+        if (state.text === previousText) beforeText = state.text
+        previousText = state.text
+      }
+      if (beforeText === null) await new Promise((resolve) => setTimeout(resolve, 120))
     }
     const collected = await evaluate(ws, pageTranslateScripts.COLLECT_SCRIPT)
     const nodes = collected && Array.isArray(collected.nodes) ? collected.nodes.slice(0, 3) : []
