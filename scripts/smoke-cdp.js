@@ -315,7 +315,18 @@ async function openInternal(host, openMethod) {
   await evaluate(ws, `window.nexora.${openMethod}()`)
   const matcher = (t) => t.type === 'page' && t.url.startsWith(`nexora://${host}/`)
   const target = await waitForTarget(matcher)
-  return connect(target.webSocketDebuggerUrl, matcher)
+  const internal = await connect(target.webSocketDebuggerUrl, matcher)
+  /* Hedef URL yayınlandığında preload köprüsü henüz enjekte edilmemiş
+     olabilir; çağıranlar nexora.* kullandığı için bridge'i burada bekleyin. */
+  const ready = await evaluate(internal, `(async () => {
+    const due = Date.now() + 15000
+    while (Date.now() < due && !window.nexora) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return !!window.nexora
+  })()`)
+  if (!ready) throw new Error(`${host} internal bridge hazır olmadı`)
+  return internal
 }
 
 function startLoginServer() {
