@@ -11,6 +11,7 @@ const assert = require('node:assert/strict')
 
 const root = path.join(__dirname, '..')
 const safe = require(path.join(root, 'src', 'main', 'safe-browsing'))
+const { isPrivateHost } = require(path.join(root, 'src', 'main', 'http-safety'))
 
 let count = 0
 function check(name, fn) {
@@ -159,6 +160,46 @@ check('yerleşik liste dosyası yükleniyor ve alan adları sayılıyor', () => 
     assert.equal(manager.isBlocked('https://malware.testing.google.test/'), true)
     assert.equal(manager.isBlocked('https://alt.phishing.testing.google.test/'), true)
     assert.equal(manager.isBlocked('https://ornek.com/'), false)
+    manager.close()
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('yerleşik tehdit listesi büyük, benzersiz ve kaynakları belgelenmiş', () => {
+  const data = JSON.parse(source('src/store/safe-browsing.json'))
+  assert.equal(data.version, 2)
+  assert.ok(Array.isArray(data.domains))
+  assert.ok(data.domains.length >= 10000, 'listede en az 10.000 alan adı olmalı')
+  assert.equal(new Set(data.domains).size, data.domains.length, 'alan adları benzersiz')
+  /* Test alan adları korunuyor (test-safe-browsing ve smoke-cdp). */
+  assert.ok(data.domains.includes('malware.testing.google.test'))
+  assert.ok(data.domains.includes('phishing.testing.google.test'))
+  /* Özel/yerel IPv4 kayıtları listeye girmez. */
+  assert.equal(
+    data.domains.some((d) => /^\d{1,3}(\.\d{1,3}){3}$/.test(d) && isPrivateHost(d)),
+    false
+  )
+  /* Kaynak adı/lisansı belgelenmiş; metadata blok listesine karışmıyor. */
+  assert.ok(Array.isArray(data.sources) && data.sources.length >= 3)
+  for (const entry of data.sources) {
+    assert.ok(entry.name && entry.url && entry.license, 'kaynak metadatası eksik')
+    assert.ok(Number.isFinite(entry.added) && entry.added >= 1, entry.id || entry.name)
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nexora-sb-'))
+  try {
+    const fakeStore = {
+      file: path.join(dir, 'nexora.json'),
+      get: () => ({ safeBrowsing: true, httpsUpgrade: true })
+    }
+    const manager = new safe.SafeBrowsingManager(fakeStore, { cacheFile: path.join(dir, 'cache.json') })
+    assert.ok(manager.count() >= 10000)
+    /* Kaynak URL'lerinin alan adları engellenmiyor. */
+    assert.equal(manager.isBlocked('https://openphish.com/'), false)
+    assert.equal(manager.isBlocked('https://hole.cert.pl/'), false)
+    assert.equal(manager.isBlocked('https://raw.githubusercontent.com/'), false)
+    /* Uzak liste yokken varsayılan dış ağ çağrısı yok. */
+    assert.equal(manager.status().listUrl, '')
     manager.close()
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

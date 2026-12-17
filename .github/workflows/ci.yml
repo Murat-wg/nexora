@@ -29,6 +29,9 @@ jobs:
       - name: IPC kanal paritesi
         run: node scripts/check-parity.js
 
+      - name: chrome.* API köprüsü
+        run: node scripts/test-chrome-api.js
+
       - name: Kritik güvenlik denetimi
         run: node scripts/test-security.js
 
@@ -53,6 +56,45 @@ jobs:
       - name: Sekme belleği denetimi
         run: node scripts/test-tab-memory.js
 
+      - name: Sekme uykusu denetimi
+        run: node scripts/test-tab-sleep.js
+
+      - name: Tam sayfa çeviri denetimi
+        run: node scripts/test-page-translation.js
+
+      - name: Yer imi klasörleri denetimi
+        run: node scripts/test-bookmarks.js
+
+      - name: Parola üretici ve sızıntı denetimi
+        run: node scripts/test-passwords.js
+
+      - name: Reklam filtresi abonelikleri denetimi
+        run: node scripts/test-adblock-subscriptions.js
+
+      - name: Okuyucu modu ve sesli okuma denetimi
+        run: node scripts/test-reader-tts.js
+
+      - name: Dikey sekmeler denetimi
+        run: node scripts/test-vertical-tabs.js
+
+      - name: DNS-over-HTTPS denetimi
+        run: node scripts/test-doh.js
+
+      - name: HTTPS-First denetimi
+        run: node scripts/test-https-first.js
+
+      - name: Çoklu dil desteği denetimi
+        run: node scripts/test-i18n-languages.js
+
+      - name: Bellek tasarrufu denetimi
+        run: node scripts/test-memory-saver.js
+
+      - name: Eklenti mağazası katalog denetimi
+        run: node scripts/test-store-catalog.js
+
+      - name: PDF görüntüleyici denetimi
+        run: node scripts/test-pdf-viewer.js
+
       - name: HTTP güvenlik denetimi
         run: npm run test:http-safety
 
@@ -67,6 +109,12 @@ jobs:
 
       - name: FTP/FTPS katmanı denetimi
         run: npm run test:ftp
+
+      - name: Varsayılan tarayıcı kaydı denetimi
+        run: npm run test:default-browser
+
+      - name: DRM/EME algılama denetimi
+        run: npm run test:drm
 
       - name: Süreç izolasyonu ve çökme kurtarma denetimi
         run: node scripts/test-process-isolation.js
@@ -112,8 +160,14 @@ jobs:
       - name: Bağımlılıkları kur
         run: npm ci
 
-      - name: Dağıtım paketini oluştur
-        run: npm run dist
+      - name: Yerel test sertifikası üret
+        run: npm run cert:dev
+
+      - name: İmzalı dağıtım paketini oluştur
+        run: npm run dist:signed
+
+      - name: İmza doğrulaması
+        run: node scripts/verify-signature.js
 
       - name: Sessiz kurulum duman testi
         run: npm run dist:smoke

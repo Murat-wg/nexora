@@ -20,6 +20,10 @@ const SKIP_UPGRADE_SUFFIXES = [
   '.localhost', '.local', '.test', '.invalid', '.example', '.onion'
 ]
 
+/* Yerleşik liste için ucuz yükleme denetimleri (bkz. loadBuiltin). */
+const BUILTIN_DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
+const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/
+
 function normalizeHost(value) {
   let text = String(value == null ? '' : value).trim().toLowerCase()
   if (!text) return ''
@@ -107,7 +111,10 @@ function parseBlocklist(text) {
     }
   }
   if (!values.length) {
-    values.push(...raw.split(/\r?\n/))
+    /* Büyük listelerde spread (`push(...)`) yığın taşırır; satırlar
+       döngüyle eklenir. */
+    const lines = raw.split(/\r?\n/)
+    for (const line of lines) values.push(line)
   }
 
   const domains = new Set()
@@ -238,6 +245,7 @@ class SafeBrowsingManager extends EventEmitter {
     this.cacheFile = options.cacheFile || path.join(path.dirname(store.file), 'safe-browsing-cache.json')
     this.fetchImpl = typeof options.fetch === 'function' ? options.fetch : null
     this.builtin = new Set()
+    this.builtinLoaded = false
     this.remote = new Set()
     this.merged = null
     this.source = ''
@@ -245,7 +253,6 @@ class SafeBrowsingManager extends EventEmitter {
     this.error = ''
     this.refreshTimer = null
     this.refreshInterval = null
-    this.loadBuiltin()
     this.loadCache()
   }
 
@@ -262,11 +269,20 @@ class SafeBrowsingManager extends EventEmitter {
   }
 
   allDomains() {
+    this.ensureBuiltin()
     if (!this.merged) {
       this.merged = new Set(this.builtin)
       for (const host of this.remote) this.merged.add(host)
     }
     return this.merged
+  }
+
+  /* Yerleşik liste ilk sorguda yüklenir; açılış yolu beklemez
+     (100.000 kayıtlık liste ~70 ms). */
+  ensureBuiltin() {
+    if (this.builtinLoaded) return
+    this.builtinLoaded = true
+    this.loadBuiltin()
   }
 
   count() {
@@ -295,6 +311,7 @@ class SafeBrowsingManager extends EventEmitter {
   }
 
   status() {
+    this.ensureBuiltin()
     const settings = this.settings()
     return {
       enabled: this.enabled(),
@@ -309,13 +326,33 @@ class SafeBrowsingManager extends EventEmitter {
     }
   }
 
+  /* Yerleşik liste üretilirken normalize edildiği için yükleme sırasında
+     yalnızca ucuz sözdizimi denetimi yapılır; tam `hostFromEntry`
+     ayrıştırması 100.000 kayıtta ~200 ms'ye mal oluyordu. Özel/yerel
+     IPv4 adresleri ve büyük/küçük harf dışı girdiler elenir. */
   loadBuiltin() {
     try {
       const data = JSON.parse(fs.readFileSync(this.builtinFile, 'utf8'))
-      this.builtin = new Set(parseBlocklist(JSON.stringify(data)))
+      /* Yalnızca `domains` dizisi bloklanır; metadata (kaynak adları, lisans
+         notları, güncelleme adresleri) asla blok listesine karışmaz —
+         aksi halde kaynak URL'lerinin alan adları da engellenirdi. */
+      const list = Array.isArray(data) ? data : (Array.isArray(data.domains) ? data.domains : null)
+      const set = new Set()
+      if (list) {
+        for (const item of list) {
+          if (typeof item !== 'string' || item.length > 253) continue
+          /* Yalnızca özel/yerel IPv4 adresleri elenir; genel IP'li
+             tehdit kayıtları korunur (üretim sırasında da aynı özel
+             filtre uygulanmıştı). */
+          if (IPV4_LITERAL.test(item) && isPrivateHost(item)) continue
+          if (BUILTIN_DOMAIN.test(item)) set.add(item)
+        }
+      }
+      this.builtin = set
     } catch {
       this.builtin = new Set()
     }
+    this.builtinLoaded = true
     this.merged = null
   }
 

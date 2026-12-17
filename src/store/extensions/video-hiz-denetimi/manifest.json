@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Video Hız Denetimi",
+  "version": "1.0.0",
+  "description": "Oynatma hızını klavyeyle 0,25× adımlarla artırıp azaltmanızı sağlar.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

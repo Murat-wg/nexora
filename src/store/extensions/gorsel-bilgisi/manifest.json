@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Görsel Bilgisi",
+  "version": "1.0.0",
+  "description": "Fareyle üzerine gelinen görselin doğal boyutlarını sağ altta gösterir.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

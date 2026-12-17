@@ -20,6 +20,12 @@ class Store {
       const raw = fs.readFileSync(this.file, 'utf8')
       const parsed = JSON.parse(raw)
       if (parsed && typeof parsed === 'object') {
+        /* `settings` derin birleştirilir: yeni sürümde eklenen varsayılan
+           ayarlar, eski profillerde eksik kaldığında da devreye girer. */
+        if (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) {
+          const defaults = this.data.settings && typeof this.data.settings === 'object' ? this.data.settings : {}
+          parsed.settings = { ...defaults, ...parsed.settings }
+        }
         this.data = { ...this.data, ...parsed }
       }
     } catch {
@@ -62,6 +68,7 @@ const DEFAULT_SETTINGS = {
   theme: 'system', // system | light | dark
   language: 'tr', // tr | en
   bookmarkBar: true,
+  verticalTabs: false,
   startup: 'newtab', // newtab | restore
   suggestions: true,
   downloadsDir: '',
@@ -75,11 +82,24 @@ const DEFAULT_SETTINGS = {
   scanDownloads: true,
   warnInstallers: true,
   restoreSession: true,
+  /* Bellek tasarrufu: belirli süre arka planda kalan sekmelerin görünümü
+     ayrılır; etkinleşince anında geri yüklenir (durum korunur). */
+  tabSleep: true,
+  tabSleepMinutes: 5,
+  memorySaverMode: 'balanced', // balanced | maximum (tabSleep kapalıysa etkisiz)
+  memorySaverPressure: true, // sistem belleği daraldığında beklemeden uyut
   backgroundBlur: true,
   sendDoNotTrack: true,
   adBlock: true,
   safeBrowsing: true,
   httpsUpgrade: true,
+  /* Sıkı HTTPS-First: HTTPS başarısız olunca otomatik HTTP'ye düşmek yerine
+     uyarı sayfası gösterilir; kullanıcı açıkça HTTP'yi seçer. */
+  httpsUpgradeStrict: false,
+  /* DNS-over-HTTPS varsayılan kapalı; yalnızca kullanıcı sağlayıcı seçince
+     Chromium'un güvenli DNS çözücüsü yapılandırılır. */
+  dohProvider: 'off', // off | automatic | cloudflare | google | quad9 | custom
+  dohServers: '',
   safeBrowsingListUrl: '',
   extensionAutoUpdate: true,
   extensionCatalogUrl: '',
@@ -105,12 +125,15 @@ const DEFAULT_SETTINGS = {
   translationEndpoint: '',
   translationModel: 'gpt-4o-mini',
   translationKey: '',
+  /* Tam sayfa çeviride kullanılacak hedef dil (menü/klavyeden tetiklenir). */
+  pageTranslateTarget: 'tr',
   webgpu: true,
   siteIsolation: true,
   hardwareAcceleration: true,
   webSecurity: true,
   /* Dosya ilişkilendirmeleri ve tanılama varsayılan olarak kapalıdır. */
   fileAssociations: false,
+  defaultBrowser: false,
   telemetryEnabled: false,
   telemetryEndpoint: '',
 

@@ -34,6 +34,16 @@ if (internal) {
       set: (enabled) => invoke('internal:file-assoc:set', !!enabled)
     },
 
+    drm: {
+      status: () => invoke('internal:drm:status')
+    },
+
+    defaultBrowser: {
+      status: () => invoke('internal:default-browser:status'),
+      set: (enabled) => invoke('internal:default-browser:set', !!enabled),
+      openSettings: () => invoke('internal:default-browser:open-settings')
+    },
+
     telemetry: {
       status: () => invoke('internal:telemetry:status'),
       logs: (limit) => invoke('internal:telemetry:logs', limit),
@@ -54,8 +64,16 @@ if (internal) {
       list: () => invoke('internal:bookmarks:list'),
       add: (bookmark) => invoke('internal:bookmarks:add', bookmark),
       update: (bookmark) => invoke('internal:bookmarks:update', bookmark),
+      move: (bookmark) => invoke('internal:bookmarks:move', bookmark),
       remove: (id) => invoke('internal:bookmarks:remove', id),
-      importJSON: () => invoke('internal:pick-json')
+      importJSON: () => invoke('internal:pick-json'),
+      importFile: () => invoke('internal:bookmarks:import'),
+      folders: {
+        list: () => invoke('internal:bookmark-folders:list'),
+        add: (folder) => invoke('internal:bookmark-folders:add', folder),
+        update: (folder) => invoke('internal:bookmark-folders:update', folder),
+        remove: (id) => invoke('internal:bookmark-folders:remove', id)
+      }
     },
 
     downloads: {
@@ -94,11 +112,36 @@ if (internal) {
       system: (filePath) => invoke('internal:file:system', filePath)
     },
 
+    pdf: {
+      info: (filePath) => invoke('internal:pdf:info', filePath),
+      pick: () => invoke('internal:pdf:pick'),
+      save: (id, record) => invoke('internal:pdf:save', { id, record }),
+      clear: (id) => invoke('internal:pdf:clear', id),
+      exportJSON: (id, record) => invoke('internal:pdf:export', { id, record })
+    },
+
     safeBrowsing: {
       status: () => invoke('internal:safe-browsing:status'),
       refresh: () => invoke('internal:safe-browsing:refresh'),
       check: (url) => invoke('internal:safe-browsing:check', url),
       continue: (url) => invoke('internal:safe-browsing:continue', url)
+    },
+
+    httpsFirst: {
+      list: () => invoke('internal:https-first:list'),
+      continue: (url, ttlDays) => invoke('internal:https-first:continue', { url, ttlDays }),
+      remove: (host) => invoke('internal:https-first:remove', host),
+      clear: () => invoke('internal:https-first:clear')
+    },
+
+    memorySaver: {
+      status: () => invoke('internal:memory-saver:status'),
+      sleepAll: () => invoke('internal:memory-saver:sleep-all'),
+      wakeAll: () => invoke('internal:memory-saver:wake-all'),
+      resetStats: () => invoke('internal:memory-saver:reset-stats'),
+      listExceptions: () => invoke('internal:memory-saver:exceptions:list'),
+      addException: (host) => invoke('internal:memory-saver:exceptions:add', host),
+      removeException: (host) => invoke('internal:memory-saver:exceptions:remove', host)
     },
 
     adblock: {
@@ -109,7 +152,12 @@ if (internal) {
       addFilter: (rule) => invoke('internal:adblock:add-filter', rule),
       removeFilter: (rule) => invoke('internal:adblock:remove-filter', rule),
       resetStats: () => invoke('internal:adblock:reset'),
-      test: (url) => invoke('internal:adblock:test', url)
+      test: (url) => invoke('internal:adblock:test', url),
+      addSubscription: (url, title) => invoke('internal:adblock:add-subscription', { url, title }),
+      removeSubscription: (id) => invoke('internal:adblock:remove-subscription', id),
+      setSubscriptionEnabled: (id, enabled) => invoke('internal:adblock:toggle-subscription', { id, enabled: !!enabled }),
+      refreshSubscription: (id) => invoke('internal:adblock:refresh-subscription', id),
+      refreshSubscriptions: () => invoke('internal:adblock:refresh-subscriptions')
     },
 
     ai: {
@@ -153,6 +201,9 @@ if (internal) {
 
     passwords: {
       available: () => invoke('internal:passwords:available'),
+      generate: (options) => invoke('internal:passwords:generate', options || {}),
+      strength: (password) => invoke('internal:passwords:strength', password),
+      checkBreach: (input) => invoke('internal:passwords:check-breach', input || {}),
       list: () => invoke('internal:passwords:list'),
       find: (origin) => invoke('internal:passwords:find', origin),
       reveal: (id) => invoke('internal:passwords:reveal', id),
@@ -264,6 +315,106 @@ if (internal) {
     onLogs: (cb) => on('internal:log', cb),
     onProcesses: (cb) => on('internal:processes', cb)
   })
+
+  /* ------------------------- chrome.* köprüsü ------------------------- */
+  const chromeCall = {
+    tabs: (method, args) => invoke('chrome:tabs', { method, args }),
+    storage: (method, args) => invoke('chrome:storage', { method, args }),
+    runtime: (method, args) => invoke('chrome:runtime', { method, args }),
+    action: (method, args) => invoke('chrome:action', { method, args }),
+    contextMenus: (method, args) => invoke('chrome:context-menus', { method, args }),
+    scripting: (method, args) => invoke('chrome:scripting', { method, args }),
+    webNavigation: (method, args) => invoke('chrome:web-navigation', { method, args }),
+    webRequest: (method, args) => invoke('chrome:web-request', { method, args }),
+    permissions: (method, args) => invoke('chrome:permissions', { method, args }),
+    sidePanel: (method, args) => invoke('chrome:side-panel', { method, args }),
+    offscreen: (method, args) => invoke('chrome:offscreen', { method, args }),
+    declarativeNetRequest: (method, args) => invoke('chrome:dnr', { method, args })
+  }
+
+  const chromeStorageArea = (area) => ({
+    get: (keys) => chromeCall.storage('get', [area, keys]),
+    set: (items) => chromeCall.storage('set', [area, items]),
+    remove: (keys) => chromeCall.storage('remove', [area, keys]),
+    clear: () => chromeCall.storage('clear', [area])
+  })
+
+  const chromeBridge = {
+    tabs: {
+      query: (query) => chromeCall.tabs('query', [query || {}]),
+      get: (tabId) => chromeCall.tabs('get', [tabId]),
+      create: (props) => chromeCall.tabs('create', [props || {}]),
+      update: (tabId, props) => chromeCall.tabs('update', [tabId, props || {}]),
+      remove: (tabIds) => chromeCall.tabs('remove', [tabIds]),
+      reload: (tabId) => chromeCall.tabs('reload', [tabId]),
+      duplicate: (tabId) => chromeCall.tabs('duplicate', [tabId]),
+      discard: (tabId) => chromeCall.tabs('discard', [tabId])
+    },
+    storage: { local: chromeStorageArea('local'), session: chromeStorageArea('session') },
+    runtime: {
+      id: 'nexora',
+      lastError: null,
+      getManifest: () => chromeCall.runtime('getManifest', []),
+      getURL: (path) => chromeCall.runtime('getURL', [path]),
+      getPlatformInfo: () => chromeCall.runtime('getPlatformInfo', [])
+    },
+    action: {
+      setBadgeText: (details) => chromeCall.action('setBadgeText', [details || {}]),
+      setBadgeBackgroundColor: (details) => chromeCall.action('setBadgeBackgroundColor', [details || {}]),
+      setTitle: (details) => chromeCall.action('setTitle', [details || {}]),
+      setIcon: (details) => chromeCall.action('setIcon', [details || {}]),
+      getState: () => chromeCall.action('getState', [])
+    },
+    contextMenus: {
+      create: (props) => chromeCall.contextMenus('create', [props || {}]),
+      update: (id, props) => chromeCall.contextMenus('update', [id, props || {}]),
+      remove: (id) => chromeCall.contextMenus('remove', [id]),
+      removeAll: () => chromeCall.contextMenus('removeAll', []),
+      list: () => chromeCall.contextMenus('list', [])
+    },
+    scripting: {
+      executeScript: (injection) => chromeCall.scripting('executeScript', [injection || {}]),
+      insertCSS: (injection) => chromeCall.scripting('insertCSS', [injection || {}]),
+      removeCSS: (injection) => chromeCall.scripting('removeCSS', [injection || {}])
+    },
+    webNavigation: {
+      getFrame: (details) => chromeCall.webNavigation('getFrame', [details || {}]),
+      getAllFrames: (details) => chromeCall.webNavigation('getAllFrames', [details || {}])
+    },
+    webRequest: {
+      addListener: () => chromeCall.webRequest('addListener', []),
+      removeListener: () => chromeCall.webRequest('removeListener', [])
+    },
+    permissions: {
+      getAll: () => chromeCall.permissions('getAll', []),
+      contains: (query) => chromeCall.permissions('contains', [query || {}]),
+      request: (query) => chromeCall.permissions('request', [query || {}]),
+      remove: (query) => chromeCall.permissions('remove', [query || {}])
+    },
+    sidePanel: {
+      setOptions: (options) => chromeCall.sidePanel('setOptions', [options || {}]),
+      getOptions: () => chromeCall.sidePanel('getOptions', []),
+      setPanelBehavior: (behavior) => chromeCall.sidePanel('setPanelBehavior', [behavior || {}]),
+      open: () => chromeCall.sidePanel('open', []),
+      close: () => chromeCall.sidePanel('close', [])
+    },
+    offscreen: {
+      createDocument: (options) => chromeCall.offscreen('createDocument', [options || {}]),
+      closeDocument: (id) => chromeCall.offscreen('closeDocument', [id]),
+      hasDocument: () => chromeCall.offscreen('hasDocument', []),
+      sendMessage: (id, message) => chromeCall.offscreen('sendMessage', [id, message])
+    },
+    declarativeNetRequest: {
+      updateSessionRules: (options) => chromeCall.declarativeNetRequest('updateSessionRules', [options || {}]),
+      getSessionRules: () => chromeCall.declarativeNetRequest('getSessionRules', []),
+      updateDynamicRules: (options) => chromeCall.declarativeNetRequest('updateDynamicRules', [options || {}]),
+      getDynamicRules: () => chromeCall.declarativeNetRequest('getDynamicRules', []),
+      isRegexSupported: (options) => chromeCall.declarativeNetRequest('isRegexSupported', [options || {}])
+    }
+  }
+
+  try { contextBridge.exposeInMainWorld('chrome', chromeBridge) } catch { /* window.chrome zaten var */ }
+  contextBridge.exposeInMainWorld('nexoraChrome', chromeBridge)
 } else {
   /* Yalnızca http(s) sayfalarında otomatik doldurma köprüsü. Origin doğrulaması
      ana süreçte yapılır; sayfa kendi origin'i dışındaki kayıtları istese bile alamaz. */
@@ -271,6 +422,12 @@ if (internal) {
     credentials: {
       find: (origin) => invoke('web:credentials:find', origin),
       save: (entry) => invoke('web:credentials:save', entry || {})
+    },
+    /* EME/DRM bildirimi: ana süreç yalnızca http(s) origin'i ve bilgi
+       çubuğu gösterilmiş sayfaları kabul eder. */
+    drm: {
+      report: (keySystem) => invoke('web:drm:report', String(keySystem || '')),
+      openExternal: (url) => invoke('web:drm:open-external', String(url || ''))
     }
   })
 }

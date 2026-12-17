@@ -34,6 +34,8 @@ const ENGINES = [
 let settings = {}
 let info = null
 let fileAssocStatus = null
+let defaultBrowserState = null
+let drmState = null
 let telemetryStatus = null
 let safeBrowsingStatus = null
 let tcpStatus = null
@@ -126,6 +128,24 @@ function fileAssocText() {
   return base + (s.exeDefaultSafe ? ' .exe varsayılan uygulaması değişmedi.' : ' UYARI: .exe varsayılanı Nexora oldu.')
 }
 
+function defaultBrowserText() {
+  const s = defaultBrowserState
+  if (!s) return 'Kayıt durumu okunamadı.'
+  if (!s.supported) return 'Bu platformda Windows kayıt defteri kullanılmıyor.'
+  if (s.isDefault) return 'Nexora, http ve https için varsayılan tarayıcı.'
+  if (s.registered && s.progIdRegistered) {
+    return `Kayıtlar tamam; Windows varsayılanı siz seçmediniz (su an: ${s.httpChosen || 'bilinmiyor'}).`
+  }
+  return 'Nexora, Windows varsayılan tarayıcı listesinde değil.'
+}
+
+function drmStatusText() {
+  if (!drmState) return 'DRM durumu okunamadı.'
+  const wv = drmState.widevine
+  if (wv && wv.available) return `Widevine CDM bulundu: ${wv.path}`
+  return 'Widevine CDM yok — DRM gerektiren içerikler (Netflix, Spotify vb.) Nexora’da oynatılamaz; sayfada sistem tarayıcısında açma önerisi gösterilir.'
+}
+
 async function renderNativeMessagingHosts(hosts) {
   const el = $('#nmHosts')
   if (!el) return
@@ -182,6 +202,81 @@ function showSafeBrowsingStatus(message, kind = '') {
   if (message) safeBrowsingTimer = setTimeout(() => { notice.hidden = true }, 8000)
 }
 
+async function renderHttpsExceptions(list) {
+  const el = $('#httpsExceptionsList')
+  if (!el) return
+  let entries = list
+  if (!entries) {
+    try {
+      const result = await api.httpsFirst.list()
+      entries = result && Array.isArray(result.exceptions) ? result.exceptions : result
+    } catch {
+      entries = []
+    }
+  }
+  entries = Array.isArray(entries) ? entries : []
+  if (!entries.length) {
+    el.innerHTML = '<div class="desc">Etkin HTTP istisnası yok.</div>'
+    return
+  }
+  el.innerHTML = entries.map((entry) => {
+    let expiry = 'kalıcı'
+    if (!entry.permanent && entry.expiresAt) {
+      try {
+        expiry = 'bitiş: ' + new Date(entry.expiresAt).toLocaleString('tr-TR')
+      } catch {
+        expiry = 'bitiş: ' + entry.expiresAt
+      }
+    }
+    return `<div class="setting" style="padding-left:0;padding-right:0"><div class="setting-main"><div class="label">${esc(entry.host)}</div><div class="desc">${esc(expiry)}</div></div><div class="setting-control"><button class="btn" type="button" data-https-exc-remove="${esc(entry.host)}">Kaldır</button></div></div>`
+  }).join('')
+}
+
+let memorySaverState = null
+
+function memorySaverText(s) {
+  if (!s) return 'Durum okunamadı.'
+  const parts = [
+    `Mod: ${s.label || s.mode}${s.enabled ? '' : ' (uyku kapalı)'}`,
+    `Süre: ${s.minutes} dk`,
+    `Uyuyan sekme: ${s.sleeping}/${s.tabs}`,
+    `Tahmini serbest bellek: ${s.freedMb} MB`,
+    `Toplam uyutulan: ${s.slept}`,
+    `Geri yüklenen: ${s.woken}`
+  ]
+  if (s.system) parts.push(`Sistem belleği: %${s.system.usedPercent}${s.system.pressure ? ' (baskı)' : ''}`)
+  return parts.join(' · ')
+}
+
+function renderMemorySaverExceptions(list) {
+  const el = $('#memorySaverExceptionsList')
+  if (!el) return
+  const entries = Array.isArray(list) ? list : []
+  if (!entries.length) {
+    el.innerHTML = '<div class="desc">İstisna yok. Eklediğiniz siteler asla uyutulmaz.</div>'
+    return
+  }
+  el.innerHTML = entries.map((host) =>
+    `<div class="setting" style="padding-left:0;padding-right:0"><div class="setting-main"><div class="label">${esc(host)}</div><div class="desc">Bu site ve alt alan adları uyutulmaz</div></div><div class="setting-control"><button class="btn" type="button" data-memory-exc-remove="${esc(host)}">Kaldır</button></div></div>`
+  ).join('')
+}
+
+async function renderMemorySaverStatus(next) {
+  const el = $('#memorySaverStats')
+  if (!el) return
+  let state = next
+  if (!state) {
+    try {
+      state = await api.memorySaver.status()
+    } catch {
+      state = null
+    }
+  }
+  memorySaverState = state
+  el.textContent = memorySaverText(state)
+  renderMemorySaverExceptions(state && state.exceptions)
+}
+
 function render() {
   const folder = settings.downloadsDir || 'Varsayılan indirilenler klasörü'
   const version = info ? info.version : '—'
@@ -197,9 +292,20 @@ function render() {
         ['dark', 'Koyu']
       ])) +
         settingRow('Yer imi çubuğu', 'Sık kullanılan yer imlerini araç çubuğunun altında göster', switchControl('bookmarkBar')) +
-        settingRow(tr('language', 'Dil'), 'Arayüz ve dahili sayfaların dili', selectControl('language', [
+        settingRow('Dikey sekmeler', 'Sekmeleri soldaki dikey şeritte göster; sürükleyerek sırala (Ctrl+Alt+Shift+V)', switchControl('verticalTabs')) +
+        settingRow(tr('language', 'Dil'), 'Arayüz ve dahili sayfaların dili (12 dil; Arapça sağdan sola)', selectControl('language', [
           ['tr', 'Türkçe'],
-          ['en', 'English']
+          ['en', 'English'],
+          ['de', 'Deutsch'],
+          ['fr', 'Français'],
+          ['es', 'Español'],
+          ['it', 'Italiano'],
+          ['pt', 'Português'],
+          ['ru', 'Русский'],
+          ['ar', 'العربية'],
+          ['ja', '日本語'],
+          ['zh', '中文'],
+          ['ko', '한국어']
         ]))
     )}
     ${card(
@@ -295,10 +401,73 @@ function render() {
       settingRow('Native messaging', 'Varsayılan olarak kapalıdır; host bildirimi kullanıcı tarafından seçilir', switchControl('nativeMessagingEnabled'))
     )}
     ${card(
+      'Bellek tasarrufu (Memory Saver)',
+      'Arka planda kalan sekmelerin renderer süreçlerini kapatıp belleği serbest bırakır; seçildiğinde sayfa yeniden yüklenir',
+      settingRow('Sekme uykusu', 'Etkin olmayan arka plan sekmeleri süre sonunda uyur; seçildiğinde sayfa yeniden yüklenir. Sabitlenmiş, ses çalan, yüklenen ve dahili Nexora sayfaları uyumaz', switchControl('tabSleep')) +
+        settingRow('Tasarruf modu', 'Dengeli: seçilen süre sonunda uyutur. Maksimum: süre en fazla 1 dakikadır ve bellek baskısında beklemeden uyutur', selectControl('memorySaverMode', [
+          ['balanced', 'Dengeli (önerilen)'],
+          ['maximum', 'Maksimum']
+        ])) +
+        settingRow('Bellek baskısı koruması', 'Sistem belleği %90’ın üzerine çıktığında uygun arka plan sekmelerini süre beklemeden uyutur', switchControl('memorySaverPressure')) +
+        settingRow('Uyku süresi', 'Bir sekmenin etkin kalmaması gereken süre', selectControl('tabSleepMinutes', [
+          ['1', '1 dakika'],
+          ['2', '2 dakika'],
+          ['5', '5 dakika'],
+          ['10', '10 dakika'],
+          ['15', '15 dakika'],
+          ['30', '30 dakika']
+        ])) +
+        `<div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Bellek tasarrufu durumu</div>
+            <div class="desc" id="memorySaverStats" data-no-i18n>Durum yükleniyor…</div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" id="sleepAllTabsBtn" type="button">Şimdi uyut</button>
+            <button class="btn" id="wakeAllTabsBtn" type="button">Tümünü uyandır</button>
+            <button class="btn" id="resetMemoryStatsBtn" type="button">İstatistikleri sıfırla</button>
+          </div>
+        </div>
+        <div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Bu siteler asla uyumasın</div>
+            <div class="desc">Listedeki siteler arka plandayken bile uyutulmaz (Chrome "her zaman etkin tut" benzeri). Alt alan adları da eşleşir.</div>
+            <div id="memorySaverExceptionsList" style="margin-top:8px"></div>
+          </div>
+          <div class="setting-control" style="flex-direction:column;align-items:flex-end;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="input" id="memorySaverExcInput" type="text" placeholder="ornek.com" style="width:220px" />
+              <button class="btn" id="memorySaverExcAdd" type="button">Ekle</button>
+            </div>
+            <button class="btn" id="memorySaverExcAddCurrent" type="button">Etkin siteyi ekle</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Uyanma davranışı</div>
+            <div class="desc">Uyuyan sekme; yer imi, geçmiş, indirme ve sekme durumu korunur. Kaydırma konumu, form alanları ve sayfa durumu yeniden yüklenir. Tahmini serbest bellek, uyuyan sekme başına 40 MB üzerinden hesaplanır.</div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" type="button" data-open="nexora://processes">Sekmeleri görüntüle</button>
+          </div>
+        </div>`
+    )}
+    ${card(
       'Güvenli gezinme',
       'Zararlı ve kimlik avı alan adlarını engeller; HTTP adreslerini önce HTTPS üzerinden açar',
       settingRow('Safe Browsing', 'Yerleşik listeyi ve isteğe bağlı HTTPS tehdit listesini kullanır', switchControl('safeBrowsing')) +
         settingRow('HTTPS önceliği', 'HTTP gezinmesini önce HTTPS ile dener; başarısız olursa bir kez HTTP’ye döner', switchControl('httpsUpgrade')) +
+        settingRow('Sıkı HTTPS-First modu', 'HTTPS kurulamayan siteler otomatik HTTP’ye düşürülmez; uyarı sayfasından açıkça HTTP seçilir', switchControl('httpsUpgradeStrict')) +
+        `<div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label">Kalıcı HTTP istisnaları</div>
+            <div class="desc">Kullanıcının “HTTP ile devam et” dediği alan adları; süre dolunca otomatik kaldırılır.</div>
+            <div id="httpsExceptionsList" data-no-i18n style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+          <div class="setting-control">
+            <button class="btn" id="clearHttpsExceptionsBtn" type="button">Tümünü temizle</button>
+          </div>
+        </div>` +
         `<div class="setting">
           <div class="setting-main">
             <div class="label">Tehdit listesi adresi</div>
@@ -321,6 +490,28 @@ function render() {
         <div class="notice" id="safeBrowsingNotice" data-no-i18n hidden style="margin:14px 20px"></div>`
     )}
     ${card(
+      'DNS-over-HTTPS (DoH)',
+      'DNS sorgularını şifreli HTTPS üzerinden çözer; varsayılan olarak kapalıdır',
+      settingRow('Sağlayıcı', 'Kapalıyken sistem DNS\'i kullanılır; güvenli modda yalnızca seçilen DoH sunucuları sorgulanır', selectControl('dohProvider', [
+        ['off', 'Kapalı (sistem DNS)'],
+        ['automatic', 'Otomatik (sistem sağlayıcısı)'],
+        ['cloudflare', 'Cloudflare (güvenli)'],
+        ['google', 'Google (güvenli)'],
+        ['quad9', 'Quad9 (güvenli)'],
+        ['custom', 'Özel sunucular (güvenli)']
+      ])) +
+        `<div class="setting">
+          <div class="setting-main">
+            <div class="label">Özel DoH sunucuları</div>
+            <div class="desc">Virgül veya satırla ayırın; yalnızca https:// kabul edilir, en fazla 5 sunucu. Sağlayıcı "Özel" ise zorunludur.</div>
+          </div>
+          <div class="setting-control">
+            <input class="input" id="dohServersInput" type="text" placeholder="https://dns.example/dns-query" value="${esc(settings.dohServers || '')}" autocomplete="off" spellcheck="false" style="width:320px" data-no-i18n />
+          </div>
+        </div>
+        <div class="notice" id="dohNotice" data-no-i18n hidden style="margin:14px 20px"></div>`
+    )}
+    ${card(
       'Chromium ayarları',
       'Sandbox her zaman açıktır; bazı ayarlar yeniden başlatma gerektirir',
       settingRow('WebGPU', 'GPU üzerinden modern grafik API (yeniden başlatma gerektirir)', switchControl('webgpu')) +
@@ -335,6 +526,17 @@ function render() {
       'Kayıt yalnızca siz onay verdiğinizde yapılır; varsayılan uygulama asla değişmez',
       settingRow('Birlikte aç kayıtları', 'Arşivler, PDF, görseller ve ofis dosyaları Nexora ile açılabilir', switchControl('fileAssociations')) +
         `<div class="setting"><div class="setting-main"><div class="label" id="fileAssocStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(fileAssocText())}</div><div class="desc">.exe dosyaları çalıştırılmaz; güvenli bilgi sayfasında gösterilir.</div></div><div class="setting-control"><button class="btn" id="refreshFileAssocBtn" type="button">Durumu yenile</button></div></div>`
+    )}
+    ${card(
+      'Varsayılan tarayıcı',
+      'Kayıt yalnızca siz onay verdiğinizde yazılır; Windows varsayılanını Ayarlar sayfasında siz seçersiniz',
+      settingRow('Windows listesine ekle', 'Nexora http/https için listeye eklenir ve Ayarlar sayfası açılır', switchControl('defaultBrowser')) +
+        `<div class="setting"><div class="setting-main"><div class="label" id="defaultBrowserStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(defaultBrowserText())}</div><div class="desc">Windows 8+ varsayılanı yalnızca kullanıcı değiştirebilir; Nexora otomatik değiştirmez.</div></div><div class="setting-control"><button class="btn" id="refreshDefaultBrowserBtn" type="button">Durumu yenile</button><button class="btn" id="openDefaultBrowserBtn" type="button" style="margin-left:8px">Ayarları aç</button></div></div>`
+    )}
+    ${card(
+      'DRM (Widevine)',
+      'EME gerektiren içerikler (Netflix, Spotify, Prime Video vb.) Nexora’da oynatılamaz',
+      `<div class="setting"><div class="setting-main"><div class="label" id="drmStatus" data-no-i18n style="overflow-wrap:anywhere">${esc(drmStatusText())}</div><div class="desc">CDM yalnızca lisanslı dağıtımlarda bulunur; Nexora bilgi çubuğuyla sayfayı sistem tarayıcısında açma seçeneği sunar.</div></div></div>`
     )}
 
     <div class="section-title">AI ve senkronizasyon</div>
@@ -374,6 +576,15 @@ function render() {
       <div class="setting">
         <div class="setting-main"><div class="label">API anahtarı</div><div class="desc">Boş bırakılırsa anahtar kaldırılır; günlüğe yazılmaz.</div></div>
         <div class="setting-control"><input class="input" id="translationKeyInput" type="password" placeholder="API anahtarı" autocomplete="new-password" style="width:220px" data-no-i18n /></div>
+      </div>
+      <div class="setting">
+        <div class="setting-main"><div class="label">Sayfa çeviri dili</div><div class="desc">“Sayfayı çevir” menüsü ve Ctrl+Alt+Shift+T için hedef dil</div></div>
+        <div class="setting-control">${selectControl('pageTranslateTarget', [
+          ['tr', 'Türkçe'],
+          ['en', 'English'],
+          ['de', 'Deutsch'],
+          ['fr', 'Français']
+        ])}</div>
       </div>
       <div class="setting">
         <div class="setting-main"><div class="label">Çeviri ayarları</div><div class="desc">Uç nokta, model ve anahtarı kaydet</div></div>
@@ -466,11 +677,20 @@ function wire() {
       const value = !settings[key]
       await save(key, value)
       toggle.classList.toggle('on', value)
+      if (key === 'tabSleep' || key === 'memorySaverPressure') {
+        await renderMemorySaverStatus()
+      }
       if (key === 'fileAssociations') {
         const result = await api.fileAssoc.set(value)
         fileAssocStatus = result && result.status ? result.status : await api.fileAssoc.status()
         const label = $('#fileAssocStatus')
         if (label) label.textContent = fileAssocText()
+      }
+      if (key === 'defaultBrowser') {
+        const result = await api.defaultBrowser.set(value)
+        defaultBrowserState = (result && result.status) || await api.defaultBrowser.status()
+        const label = $('#defaultBrowserStatus')
+        if (label) label.textContent = defaultBrowserText()
       }
       if (key === 'telemetryEnabled') {
         telemetryStatus = await api.telemetry.status()
@@ -529,6 +749,68 @@ function wire() {
       return
     }
 
+    if (event.target.closest('#sleepAllTabsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.sleepAll() : null
+      await renderMemorySaverStatus(state)
+      return
+    }
+    if (event.target.closest('#wakeAllTabsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.wakeAll() : null
+      await renderMemorySaverStatus(state)
+      return
+    }
+    if (event.target.closest('#resetMemoryStatsBtn')) {
+      const state = api.memorySaver ? await api.memorySaver.resetStats() : null
+      await renderMemorySaverStatus(state)
+      return
+    }
+
+    if (event.target.closest('#memorySaverExcAdd')) {
+      const input = $('#memorySaverExcInput')
+      const value = input ? String(input.value || '').trim() : ''
+      if (value) {
+        const result = api.memorySaver ? await api.memorySaver.addException(value) : null
+        if (result && result.ok === false) alert(result.reason || 'Geçersiz alan adı')
+        if (input) input.value = ''
+        await renderMemorySaverStatus(api.memorySaver ? await api.memorySaver.status() : null)
+      }
+      return
+    }
+    if (event.target.closest('#memorySaverExcAddCurrent')) {
+      if (memorySaverState && memorySaverState.activeHost && api.memorySaver) {
+        const result = await api.memorySaver.addException(memorySaverState.activeHost)
+        if (result && result.ok === false) alert(result.reason || 'Geçersiz alan adı')
+        await renderMemorySaverStatus(await api.memorySaver.status())
+      }
+      return
+    }
+    const removeMemoryExc = event.target.closest('[data-memory-exc-remove]')
+    if (removeMemoryExc) {
+      const host = removeMemoryExc.dataset.memoryExcRemove
+      if (host && api.memorySaver) {
+        await api.memorySaver.removeException(host)
+        await renderMemorySaverStatus(await api.memorySaver.status())
+      }
+      return
+    }
+
+    const removeHttps = event.target.closest('[data-https-exc-remove]')
+    if (removeHttps) {
+      if (api.httpsFirst && api.httpsFirst.remove) {
+        const next = await api.httpsFirst.remove(removeHttps.dataset.httpsExcRemove)
+        await renderHttpsExceptions(next)
+      }
+      return
+    }
+
+    if (event.target.closest('#clearHttpsExceptionsBtn')) {
+      if (api.httpsFirst && api.httpsFirst.clear) {
+        const next = await api.httpsFirst.clear()
+        await renderHttpsExceptions(Array.isArray(next) ? next : [])
+      }
+      return
+    }
+
     if (event.target.closest('#nmRegisterBtn')) {
       try {
         const result = await api.nativeMessaging.register()
@@ -569,6 +851,18 @@ function wire() {
       fileAssocStatus = await api.fileAssoc.status()
       const label = $('#fileAssocStatus')
       if (label) label.textContent = fileAssocText()
+      return
+    }
+
+    if (event.target.closest('#refreshDefaultBrowserBtn')) {
+      defaultBrowserState = await api.defaultBrowser.status()
+      const label = $('#defaultBrowserStatus')
+      if (label) label.textContent = defaultBrowserText()
+      return
+    }
+
+    if (event.target.closest('#openDefaultBrowserBtn')) {
+      await api.defaultBrowser.openSettings()
       return
     }
 
@@ -641,9 +935,21 @@ function wire() {
     const select = event.target.closest('[data-select]')
     if (!select) return
     await save(select.dataset.select, select.value)
+    if (select.dataset.select === 'memorySaverMode' || select.dataset.select === 'tabSleepMinutes') {
+      await renderMemorySaverStatus()
+    }
     if (select.dataset.select === 'language') {
       if (i18n.apply) i18n.apply(document, select.value)
+      if (i18n.applyDirection) i18n.applyDirection(select.value)
       setHeadings()
+    }
+    if (select.dataset.select === 'dohProvider') {
+      const notice = $('#dohNotice')
+      if (notice) {
+        const customMissing = select.value === 'custom' && !(($('#dohServersInput') || {}).value || '').trim()
+        notice.hidden = !customMissing
+        notice.textContent = customMissing ? 'Özel sağlayıcı için en az bir https:// DoH adresi girin; aksi halde DoH kapalı kalır.' : ''
+      }
     }
   })
 
@@ -665,6 +971,21 @@ function wire() {
       const value = event.target.value.trim()
       if (value !== settings.downloadProxy) await save('downloadProxy', value)
     }
+    if (event.target.id === 'dohServersInput') {
+      const value = event.target.value.trim()
+      if (value !== settings.dohServers) {
+        await save('dohServers', value)
+        const notice = $('#dohNotice')
+        if (notice) {
+          notice.hidden = false
+          const valid = !value || /^https:\/\/\S+$/i.test(value.split(/[\s,;]+/).filter(Boolean)[0] || '')
+          notice.className = valid ? 'notice done' : 'notice fail'
+          notice.textContent = valid
+            ? 'DoH sunucuları kaydedildi; değişiklik yeni DNS sorgularında geçerli.'
+            : 'DoH adresleri https:// ile başlamalıdır.'
+        }
+      }
+    }
   }, true)
 }
 
@@ -679,6 +1000,14 @@ async function init() {
   settings.language = settings.language || 'tr'
   if (api.fileAssoc && api.fileAssoc.status) {
     fileAssocStatus = await api.fileAssoc.status().catch(() => null)
+  }
+  if (api.defaultBrowser && api.defaultBrowser.status) {
+    defaultBrowserState = await api.defaultBrowser.status().catch(() => null)
+  }
+  if (api.drm && api.drm.status) {
+    drmState = await api.drm.status().catch(() => null)
+    const label = $('#drmStatus')
+    if (label) label.textContent = drmStatusText()
   }
   if (api.telemetry && api.telemetry.status) {
     telemetryStatus = await api.telemetry.status().catch(() => null)
@@ -699,6 +1028,8 @@ async function init() {
   if (i18n.apply) i18n.apply(document, settings.language)
   setHeadings()
   render()
+  renderHttpsExceptions().catch(() => {})
+  renderMemorySaverStatus().catch(() => {})
   renderNativeMessagingHosts().catch(() => {})
 }
 

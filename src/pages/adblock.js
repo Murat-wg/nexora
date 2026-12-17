@@ -13,10 +13,13 @@ let state = {
   requests: 0,
   allowed: [],
   filters: [],
+  subscriptions: [],
+  subscriptionRules: 0,
   rules: 0,
   elementRules: 0
 }
 let busy = false
+let subscriptionBusy = false
 
 async function call(method, ...args) {
   if (!api.adblock || typeof api.adblock[method] !== 'function') {
@@ -45,7 +48,9 @@ function applyStatus(next) {
     rules: Number(value.rules) || 0,
     elementRules: Number(value.elementRules) || 0,
     allowed: Array.isArray(value.allowed) ? value.allowed : [],
-    filters: Array.isArray(value.filters) ? value.filters : []
+    filters: Array.isArray(value.filters) ? value.filters : [],
+    subscriptions: Array.isArray(value.subscriptions) ? value.subscriptions : [],
+    subscriptionRules: Number(value.subscriptionRules) || 0
   }
 
   enableSwitch.classList.toggle('on', state.enabled)
@@ -63,6 +68,7 @@ function applyStatus(next) {
 
   renderAllowed()
   renderFilters()
+  renderSubscriptions()
 }
 
 function normalizeDomain(value) {
@@ -122,6 +128,48 @@ function renderFilters() {
         </div>
         <div class="row-actions">
           <button class="iconbtn" type="button" data-action="remove-filter" data-value="${esc(rule)}" title="Filtreyi kaldır">${ICONS.trash}</button>
+        </div>
+      </div>
+    `
+  }).join('')
+}
+
+function showSubscriptionNotice(message, kind = '') {
+  const element = $('#subscriptionNotice')
+  element.textContent = message
+  element.className = message ? (kind ? `notice ${kind}` : 'notice') : 'notice'
+  element.hidden = !message
+}
+
+function subscriptionHost(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return String(url || '')
+  }
+}
+
+function renderSubscriptions() {
+  const list = $('#subscriptionList')
+  if (!state.subscriptions.length) {
+    list.innerHTML = emptyState('shield', 'Abonelik yok', 'Bir filtre listesi adresi ekleyerek başlayın.')
+    return
+  }
+  list.innerHTML = state.subscriptions.map((sub) => {
+    const updated = Number(sub.updated) > 0 ? dayLabel(Number(sub.updated)) : 'Henüz indirilmedi'
+    const count = Number(sub.ruleCount) || 0
+    const enabled = sub.enabled !== false
+    return `
+      <div class="row" data-id="${esc(sub.id)}">
+        <div class="row-icon">${ICONS.shield}</div>
+        <div class="row-main">
+          <div class="row-title">${esc(sub.title || subscriptionHost(sub.url))}</div>
+          <div class="row-sub">${esc(subscriptionHost(sub.url))} · ${count.toLocaleString('tr-TR')} kural · ${esc(updated)}${enabled ? '' : ' · kapalı'}</div>
+        </div>
+        <div class="row-actions">
+          <button class="${enabled ? 'switch on' : 'switch'}" type="button" role="switch" aria-checked="${enabled}" data-action="toggle-subscription" title="${enabled ? 'Aboneliği kapat' : 'Aboneliği aç'}"></button>
+          <button class="btn" type="button" data-action="refresh-subscription">Yenile</button>
+          <button class="iconbtn" type="button" data-action="remove-subscription" title="Aboneliği kaldır">${ICONS.trash}</button>
         </div>
       </div>
     `
@@ -203,6 +251,158 @@ $('#filterForm').addEventListener('submit', async (event) => {
     showStatus('Filtre eklendi.', 'done')
   } catch (err) {
     showStatus('Filtre eklenemedi: ' + err.message, 'fail')
+  }
+})
+
+$('#subscriptionForm').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  if (subscriptionBusy) return
+  const urlInput = $('#subscriptionInput')
+  const titleInput = $('#subscriptionTitle')
+  const url = urlInput.value.trim()
+  if (!url) {
+    showSubscriptionNotice('Abonelik adresi girin.', 'warn')
+    urlInput.focus()
+    return
+  }
+  const button = $('#subscriptionAddBtn')
+  subscriptionBusy = true
+  button.disabled = true
+  const original = button.textContent
+  button.textContent = 'İndiriliyor…'
+  try {
+    const added = await call('addSubscription', url, titleInput.value.trim())
+    if (!added || !added.ok) {
+      if (added && added.status) applyStatus(added.status)
+      showSubscriptionNotice((added && added.error) || 'Abonelik eklenemedi.', 'fail')
+      return
+    }
+    applyStatus(added.status)
+    const refreshed = await call('refreshSubscription', added.id)
+    applyStatus((refreshed && refreshed.status) || added.status)
+    if (refreshed && refreshed.ok) {
+      const entry = (state.subscriptions || []).find((sub) => sub.id === added.id)
+      const count = entry ? Number(entry.ruleCount) || 0 : 0
+      showSubscriptionNotice(`Abonelik eklendi: ${count.toLocaleString('tr-TR')} kural indirildi.`, 'done')
+      urlInput.value = ''
+      titleInput.value = ''
+    } else {
+      showSubscriptionNotice(
+        'Abonelik eklendi ancak liste indirilemedi: ' + ((refreshed && refreshed.error) || 'bilinmeyen hata'),
+        'warn'
+      )
+    }
+  } catch (err) {
+    showSubscriptionNotice('Abonelik eklenemedi: ' + err.message, 'fail')
+  } finally {
+    subscriptionBusy = false
+    button.disabled = false
+    button.textContent = original
+  }
+})
+
+$('#subscriptionList').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-action]')
+  if (!button || subscriptionBusy) return
+  const row = button.closest('[data-id]')
+  const id = row && row.dataset.id
+  if (!id) return
+  const entry = (state.subscriptions || []).find((sub) => sub.id === id)
+  const action = button.dataset.action
+
+  if (action === 'toggle-subscription') {
+    subscriptionBusy = true
+    button.disabled = true
+    try {
+      const next = !(entry && entry.enabled !== false)
+      const result = await call('setSubscriptionEnabled', id, next)
+      if (result && result.status) applyStatus(result.status)
+      showSubscriptionNotice(next ? 'Abonelik açıldı.' : 'Abonelik kapatıldı; kuralları uygulanmıyor.', 'done')
+    } catch (err) {
+      showSubscriptionNotice('Abonelik durumu değiştirilemedi: ' + err.message, 'fail')
+    } finally {
+      subscriptionBusy = false
+    }
+    return
+  }
+
+  if (action === 'refresh-subscription') {
+    subscriptionBusy = true
+    button.disabled = true
+    const original = button.textContent
+    button.textContent = 'Yenileniyor…'
+    try {
+      const result = await call('refreshSubscription', id)
+      if (result && result.status) applyStatus(result.status)
+      if (result && result.ok) {
+        const fresh = (state.subscriptions || []).find((sub) => sub.id === id)
+        const count = fresh ? Number(fresh.ruleCount) || 0 : 0
+        showSubscriptionNotice(`Abonelik yenilendi: ${count.toLocaleString('tr-TR')} kural.`, 'done')
+      } else {
+        showSubscriptionNotice('Abonelik yenilenemedi: ' + ((result && result.error) || 'bilinmeyen hata'), 'warn')
+      }
+    } catch (err) {
+      showSubscriptionNotice('Abonelik yenilenemedi: ' + err.message, 'fail')
+    } finally {
+      subscriptionBusy = false
+    }
+    return
+  }
+
+  if (action !== 'remove-subscription') return
+  if (button.dataset.armed !== '1') {
+    button.dataset.armed = '1'
+    button.title = 'Silmek için tekrar tıklayın'
+    button.classList.add('danger')
+    setTimeout(() => {
+      if (button.dataset.armed === '1') {
+        button.dataset.armed = '0'
+        button.title = 'Aboneliği kaldır'
+        button.classList.remove('danger')
+      }
+    }, 4000)
+    return
+  }
+
+  subscriptionBusy = true
+  button.disabled = true
+  try {
+    const result = await call('removeSubscription', id)
+    if (result && result.status) applyStatus(result.status)
+    if (result && result.ok) showSubscriptionNotice('Abonelik kaldırıldı.', 'done')
+    else showSubscriptionNotice((result && result.error) || 'Abonelik kaldırılamadı.', 'fail')
+  } catch (err) {
+    showSubscriptionNotice('Abonelik kaldırılamadı: ' + err.message, 'fail')
+  } finally {
+    subscriptionBusy = false
+  }
+})
+
+$('#refreshAllBtn').addEventListener('click', async (event) => {
+  if (subscriptionBusy) return
+  const button = event.currentTarget
+  subscriptionBusy = true
+  button.disabled = true
+  const original = button.textContent
+  button.textContent = 'Yenileniyor…'
+  try {
+    const result = await call('refreshSubscriptions')
+    if (result && result.status) applyStatus(result.status)
+    if (!result) {
+      showSubscriptionNotice('Abonelikler yenilenemedi.', 'warn')
+    } else if (result.failed) {
+      showSubscriptionNotice(`${result.refreshed} abonelik yenilendi, ${result.failed} abonelik indirilemedi.`, 'warn')
+    } else if (result.refreshed) {
+      showSubscriptionNotice(`${result.refreshed} abonelik yenilendi.`, 'done')
+    } else {
+      showSubscriptionNotice('Etkin abonelik yok.', 'warn')
+    }
+  } catch (err) {
+    showSubscriptionNotice('Abonelikler yenilenemedi: ' + err.message, 'fail')
+  } finally {
+    subscriptionBusy = false
+    button.disabled = false
+    button.textContent = original
   }
 })
 

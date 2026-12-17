@@ -73,15 +73,26 @@ function handleShortcut(win, input) {
       return true
     }
     if (key === 'd') { win.openInternal('devtools'); return true }
-    if (key === 'r') return call('toggleReader')
-    if (key === 't') { win.openInternal('translate'); return true }
+    if (key === 'r') return shift ? call('readerTts', 'toggle') : call('toggleReader')
+    if (key === 't') {
+      if (shift) return call('translatePage')
+      win.openInternal('translate')
+      return true
+    }
     if (key === 'h') { win.openInternal('shortcuts'); return true }
     if (key === 'k') { win.openInternal('passwords'); return true }
     if (key === 'm') { win.openInternal('permissions'); return true }
     if (key === 's') { win.openInternal('sessions'); return true }
     if (key === 'u') { win.openInternal('import'); return true }
     if (key === 'y') { win.openInternal('sync'); return true }
-    if (key === 'v') return call('printPreview')
+    if (key === 'v') {
+      if (shift) {
+        const settings = win.store.get('settings')
+        win.setSetting('verticalTabs', !settings.verticalTabs)
+        return true
+      }
+      return call('printPreview')
+    }
     if (key === 'e') return call('installExtension')
     if (key === 'g') return call('checkExtensionUpdates')
     if (key === 'o') return call('checkPwaUpdates')

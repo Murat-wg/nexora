@@ -53,4 +53,21 @@ try {
   cleanup(feedConfig)
 }
 
+/* electron-updater için `app-update.yml` zorunludur; `--publish never` ile
+   electron-builder bunu üretmeyebilir. En az provider + url ile oluştur. */
+if (status === 0) {
+  try {
+    const resources = path.join(root, 'dist', 'win-unpacked', 'resources')
+    if (fs.existsSync(resources)) {
+      const target = path.join(resources, 'app-update.yml')
+      if (!fs.existsSync(target)) {
+        const url = (feedConfig && feedConfig.url) || env.NEXORA_UPDATE_URL || 'https://updates.nexora.example/win'
+        fs.writeFileSync(target, 'provider: generic\nurl: ' + url + '\n', 'utf8')
+      }
+    }
+  } catch {
+    /* yoksay */
+  }
+}
+
 process.exit(status)

@@ -167,6 +167,8 @@ function applyI18n() {
 function render() {
   if (!state) return
   document.documentElement.dataset.theme = state.theme || 'dark'
+  const vertical = settings.verticalTabs === true
+  document.body.classList.toggle('vertical-tabs', vertical)
   renderTabs()
   renderToolbar()
   renderBookmarks()
@@ -183,6 +185,7 @@ function render() {
       ? `<svg viewBox="0 0 16 16" width="10" height="10"><rect x="2.8" y="4.8" width="8.4" height="8.4" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.8 4.8V2.8h8.4v8.4h-2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`
       : `<svg viewBox="0 0 16 16" width="10" height="10"><rect x="3" y="3" width="10" height="10" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>`
   }
+  reportLayout()
 }
 
 function renderTabs() {
@@ -291,6 +294,8 @@ function createTabEl(tab) {
     <img class="favicon" alt="" draggable="false" />
     <span class="favicon-fallback">${GLOBE}</span>
     <span class="crash-badge" title="Sekme çöktü">!</span>
+    <span class="sleep-badge" title="Sekme uyuyor (bellek tasarrufu)">Zz</span>
+    <span class="translate-badge" title="Sayfa çevrildi">Ç</span>
     <span class="pin-badge" title="Sabitlenmiş sekme"><svg viewBox="0 0 16 16" width="11" height="11"><path d="M5.4 2.2 8 4.8l2.6-2.6 1 1L10.2 6l2.6 2.6-1 1L10 8.6V13H9v-4.4L7.4 10l-1-1L9.2 6 6.4 3.2z" fill="currentColor"/></svg></span>
     <span class="split-badge" title="Bölünmüş ekran paneli"><svg viewBox="0 0 16 16" width="11" height="11"><rect x="2" y="2.5" width="12" height="11" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 2.5v11" stroke="currentColor" stroke-width="1.2"/></svg></span>
     <span class="title"></span>
@@ -343,7 +348,10 @@ function createTabEl(tab) {
     if (draggingId === null) return
     e.preventDefault()
     const r = el.getBoundingClientRect()
-    const before = e.clientX < r.left + r.width / 2
+    const vertical = document.body.classList.contains('vertical-tabs')
+    const before = vertical
+      ? e.clientY < r.top + r.height / 2
+      : e.clientX < r.left + r.width / 2
     const ids = state.tabs.map((t) => t.id)
     const targetIdx = ids.indexOf(tab.id)
     dropIndex = targetIdx + (before ? 0 : 1)
@@ -361,7 +369,9 @@ function updateTabEl(el, tab) {
   el.classList.toggle('loading', !!tab.loading)
   el.classList.toggle('audible', !!tab.audible && !tab.muted)
   el.classList.toggle('split', !!tab.split)
-  el.title = (tab.title || tab.url || '') + (tab.pinned ? ' — Sabitlenmiş sekme' : '') + (tab.split ? ' — Bölünmüş ekran paneli' : '') + (tab.crashed ? ' — Sekme çöktü' : '')
+  el.classList.toggle('sleeping', !!tab.sleeping)
+  el.classList.toggle('translated', !!tab.translated)
+  el.title = (tab.title || tab.url || '') + (tab.pinned ? ' — Sabitlenmiş sekme' : '') + (tab.split ? ' — Bölünmüş ekran paneli' : '') + (tab.sleeping ? ' — Uyuyor, tıklanınca yeniden yüklenir' : '') + (tab.translated ? ' — Sayfa çevrildi' : '') + (tab.crashed ? ' — Sekme çöktü' : '')
 
   const group = tab.groupId ? groupById(tab.groupId) : null
   el.classList.toggle('pinned', !!tab.pinned)
@@ -401,8 +411,18 @@ function showMarker(el, before) {
     document.body.appendChild(marker)
   }
   const r = el.getBoundingClientRect()
-  marker.style.left = Math.round(before ? r.left - 1 : r.right - 1) + 'px'
-  marker.style.top = Math.round(r.top + 3) + 'px'
+  const vertical = document.body.classList.contains('vertical-tabs')
+  if (vertical) {
+    marker.style.left = Math.round(r.left + 3) + 'px'
+    marker.style.top = Math.round(before ? r.top - 1 : r.bottom - 1) + 'px'
+    marker.style.width = Math.max(24, Math.round(r.width - 6)) + 'px'
+    marker.style.height = '2px'
+  } else {
+    marker.style.left = Math.round(before ? r.left - 1 : r.right - 1) + 'px'
+    marker.style.top = Math.round(r.top + 3) + 'px'
+    marker.style.width = '2px'
+    marker.style.height = '30px'
+  }
   marker.style.display = 'block'
 }
 
@@ -490,21 +510,172 @@ function renderToolbar() {
   }
 }
 
+/* Klasör simgesi (yer imi çubuğu klasörleri için). */
+const FOLDER = `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M2.4 4.4h4l1.2 1.5h5.9v6.3a1 1 0 0 1-1 1H3.4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>`
+
+let bookmarkMenu = null
+
+function closeBookmarkMenu() {
+  if (!bookmarkMenu) return
+  bookmarkMenu.remove()
+  bookmarkMenu = null
+}
+
+function stateFolders() {
+  return state && Array.isArray(state.bookmarkFolders) ? state.bookmarkFolders : []
+}
+
+function fillBookmarkMenu(folderId) {
+  const menu = bookmarkMenu
+  if (!menu) return
+  menu.dataset.folder = folderId || ''
+  menu.textContent = ''
+  const folders = stateFolders()
+  const current = folderId ? folders.find((folder) => folder.id === folderId) : null
+  if (current && current.parentId) {
+    const back = document.createElement('button')
+    back.className = 'bookmark-menu-back'
+    back.dataset.menuBack = current.parentId
+    back.innerHTML = '<span aria-hidden="true">‹</span> Geri'
+    menu.appendChild(back)
+  }
+  const children = folders
+    .filter((folder) => (folder.parentId || null) === (folderId || null))
+    .sort((left, right) => left.name.localeCompare(right.name, 'tr'))
+  for (const folder of children) {
+    const button = document.createElement('button')
+    button.dataset.subfolder = folder.id
+    button.className = 'bookmark-menu-folder'
+    const icon = document.createElement('span')
+    icon.className = 'bm-icon'
+    icon.innerHTML = FOLDER
+    button.appendChild(icon)
+    const label = document.createElement('span')
+    label.textContent = folder.name
+    button.appendChild(label)
+    menu.appendChild(button)
+  }
+  const bookmarks = state.bookmarks.filter((bookmark) => (
+    (bookmark.folderId || null) === (folderId || null)
+  ))
+  for (const bookmark of bookmarks) {
+    const button = document.createElement('button')
+    button.dataset.menuUrl = bookmark.url
+    button.title = bookmark.url
+    const icon = document.createElement('span')
+    icon.className = 'bm-icon'
+    icon.innerHTML = GLOBE
+    button.appendChild(icon)
+    const label = document.createElement('span')
+    label.textContent = bookmark.title || displayUrl(bookmark.url)
+    button.appendChild(label)
+    menu.appendChild(button)
+  }
+  if (!children.length && !bookmarks.length) {
+    const empty = document.createElement('span')
+    empty.className = 'bookmark-menu-empty'
+    empty.textContent = 'Klasör boş'
+    menu.appendChild(empty)
+  }
+  positionBookmarkMenu()
+}
+
+function positionBookmarkMenu() {
+  const menu = bookmarkMenu
+  if (!menu) return
+  const anchor = menu._anchor
+  if (!anchor) return
+  const rect = anchor.getBoundingClientRect()
+  menu.style.left = Math.round(rect.left) + 'px'
+  menu.style.top = Math.round(rect.bottom + 4) + 'px'
+  const bounds = menu.getBoundingClientRect()
+  const maxLeft = window.innerWidth - bounds.width - 8
+  if (bounds.left > maxLeft) menu.style.left = Math.round(Math.max(8, maxLeft)) + 'px'
+  if (bounds.bottom > window.innerHeight - 8) {
+    menu.style.top = Math.round(Math.max(8, rect.top - bounds.height - 4)) + 'px'
+  }
+}
+
+function openBookmarkMenu(folderId, anchor) {
+  closeBookmarkMenu()
+  const menu = document.createElement('div')
+  menu.className = 'bookmark-menu'
+  menu._anchor = anchor
+  document.body.appendChild(menu)
+  bookmarkMenu = menu
+  menu.addEventListener('click', (event) => {
+    const back = event.target.closest('[data-menu-back]')
+    if (back) {
+      event.stopPropagation()
+      fillBookmarkMenu(back.dataset.menuBack)
+      return
+    }
+    const folder = event.target.closest('[data-subfolder]')
+    if (folder) {
+      event.stopPropagation()
+      fillBookmarkMenu(folder.dataset.subfolder)
+      return
+    }
+    const item = event.target.closest('[data-menu-url]')
+    if (item) {
+      event.stopPropagation()
+      const url = item.dataset.menuUrl
+      closeBookmarkMenu()
+      api.go(url)
+    }
+  })
+  fillBookmarkMenu(folderId)
+}
+
 function renderBookmarks() {
   const visible = !!state.bookmarkBar
   els.bookmarkBar.classList.toggle('visible', visible)
-  if (!visible) return
-  if (els.bookmarkBar.dataset.key !== String(state.bookmarks.length) + '|' + state.bookmarks.map((b) => b.id).join(',')) {
-    els.bookmarkBar.dataset.key = String(state.bookmarks.length) + '|' + state.bookmarks.map((b) => b.id).join(',')
+  if (!visible) {
+    closeBookmarkMenu()
+    return
+  }
+  const folders = stateFolders()
+  const key = [
+    state.bookmarks.length,
+    state.bookmarks.map((b) => `${b.id}:${b.folderId || ''}`).join(','),
+    folders.map((f) => `${f.id}:${f.parentId || ''}:${f.name}`).join(',')
+  ].join('|')
+  if (els.bookmarkBar.dataset.key !== key) {
+    closeBookmarkMenu()
+    els.bookmarkBar.dataset.key = key
     els.bookmarkBar.textContent = ''
-    if (!state.bookmarks.length) {
+    const rootFolders = folders
+      .filter((folder) => !folder.parentId)
+      .sort((left, right) => left.name.localeCompare(right.name, 'tr'))
+    const rootBookmarks = state.bookmarks.filter((bookmark) => (
+      !bookmark.folderId || !folders.some((folder) => folder.id === bookmark.folderId)
+    ))
+    if (!rootFolders.length && !rootBookmarks.length) {
       const empty = document.createElement('span')
       empty.className = 'empty'
       empty.textContent = 'Yer imi yok — adres çubuğundaki yıldıza tıklayarak ekleyin'
       els.bookmarkBar.appendChild(empty)
       return
     }
-    for (const bookmark of state.bookmarks.slice(0, 24)) {
+    for (const folder of rootFolders) {
+      const btn = document.createElement('button')
+      btn.className = 'bookmark folder'
+      btn.title = `${folder.name} klasörü`
+      const icon = document.createElement('span')
+      icon.className = 'bm-icon'
+      icon.innerHTML = FOLDER
+      btn.appendChild(icon)
+      const label = document.createElement('span')
+      label.textContent = folder.name
+      btn.appendChild(label)
+      btn.addEventListener('click', (event) => {
+        event.stopPropagation()
+        if (bookmarkMenu && bookmarkMenu.dataset.folder === folder.id) closeBookmarkMenu()
+        else openBookmarkMenu(folder.id, btn)
+      })
+      els.bookmarkBar.appendChild(btn)
+    }
+    for (const bookmark of rootBookmarks.slice(0, 24)) {
       const btn = document.createElement('button')
       btn.className = 'bookmark'
       btn.title = bookmark.url
@@ -556,6 +727,15 @@ els.forward.addEventListener('click', () => api.nav('forward'))
 els.reload.addEventListener('click', () => api.nav(state.loading ? 'stop' : 'reload'))
 els.home.addEventListener('click', () => api.nav('home'))
 els.star.addEventListener('click', () => api.toggleBookmark())
+
+document.addEventListener('click', (event) => {
+  if (!bookmarkMenu) return
+  if (bookmarkMenu.contains(event.target)) return
+  if (event.target.closest && event.target.closest('.bookmark.folder')) return
+  closeBookmarkMenu()
+})
+window.addEventListener('blur', closeBookmarkMenu)
+window.addEventListener('resize', closeBookmarkMenu)
 els.archives.addEventListener('click', () => api.openArchives())
 els.downloads.addEventListener('click', () => api.openDownloads())
 els.ai.addEventListener('click', () => api.openAI())
@@ -789,16 +969,33 @@ api.onRequestUrl(() => {
 
 /* ------------------------------ boyut bildir ----------------------------- */
 
-function reportHeight() {
-  const height = Math.ceil(els.chrome.getBoundingClientRect().height)
-  api.setHeight(height)
+const SIDEBAR_WIDTH = 232
+
+/* Yatay düzende chrome yüksekliği tüm üst şerittir. Dikey sekmelerde chrome
+   görünümü pencereyi kaplar; içerik yalnızca sağ sütunun üst şeridinin altında
+   başlar, bu yüzden yükseklik araç çubuğu/kitap çubuğu/bul çubuğu toplamıdır. */
+function reportLayout() {
+  const vertical = document.body.classList.contains('vertical-tabs')
+  if (!vertical) {
+    api.setSidebar(0)
+    api.setHeight(Math.ceil(els.chrome.getBoundingClientRect().height))
+    return
+  }
+  api.setSidebar(SIDEBAR_WIDTH)
+  let top = 0
+  for (const el of [document.querySelector('.toolbar'), els.bookmarkBar, els.findBar]) {
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    if (rect.height > 0) top = Math.max(top, rect.bottom)
+  }
+  api.setHeight(Math.max(48, Math.ceil(top)))
 }
 
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(() => reportHeight()).observe(els.chrome)
+  new ResizeObserver(() => reportLayout()).observe(els.chrome)
 }
-window.addEventListener('resize', reportHeight)
+window.addEventListener('resize', reportLayout)
 
-reportHeight()
+reportLayout()
 api.ready()
 api.requestUpdateStatus()

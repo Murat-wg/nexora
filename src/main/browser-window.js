@@ -2,7 +2,7 @@
 
 const path = require('node:path')
 const fs = require('node:fs')
-const { pathToFileURL } = require('node:url')
+const { pathToFileURL, fileURLToPath } = require('node:url')
 const {
   BaseWindow,
   WebContentsView,
@@ -27,6 +27,18 @@ const {
   buildSearchURL,
   SEARCH_ENGINES
 } = require('./util')
+const drm = require('./drm')
+const httpsFirst = require('./https-first')
+const memorySaver = require('./memory-saver')
+const pageTranslate = require('./page-translate')
+const bookmarkTree = require('./bookmarks')
+const { normalizeTarget } = require('./translate')
+const {
+  READER_CSS,
+  READER_BAR_SCRIPT,
+  READER_TEARDOWN_SCRIPT,
+  readerTtsScript
+} = require('./reader')
 
 const ROOT = path.join(__dirname, '..')
 const CHROME_PRELOAD = path.join(ROOT, 'preload', 'chrome.js')
@@ -47,58 +59,7 @@ const FIND_CSS = `
 }
 `
 
-/* Okuyucu modu, sayfaya yalnızca geçici bir CSS ve kök sınıfı ekler. */
-const READER_CSS = `
-html.nexora-reader,
-html.nexora-reader body {
-  background: #f7f5ef !important;
-  color: #1b1b1b !important;
-}
-html.nexora-reader nav,
-html.nexora-reader header,
-html.nexora-reader aside,
-html.nexora-reader footer,
-html.nexora-reader script,
-html.nexora-reader style,
-html.nexora-reader noscript,
-html.nexora-reader [class~='ad'],
-html.nexora-reader [class^='ad-'],
-html.nexora-reader [class*=' ad-'],
-html.nexora-reader [class*='advert'],
-html.nexora-reader [id^='ad-'],
-html.nexora-reader [id*='-ad'],
-html.nexora-reader [id*='advert'],
-html.nexora-reader [role='banner'],
-html.nexora-reader [role='navigation'],
-html.nexora-reader [role='complementary'] {
-  display: none !important;
-}
-html.nexora-reader body {
-  max-width: 720px;
-  margin: 0 auto !important;
-  padding: 32px 24px 64px !important;
-  font-family: Georgia, 'Times New Roman', serif !important;
-  font-size: 18px !important;
-  line-height: 1.75 !important;
-}
-html.nexora-reader main,
-html.nexora-reader article,
-html.nexora-reader [role='main'] {
-  max-width: 720px !important;
-  margin: 0 auto !important;
-}
-html.nexora-reader p {
-  margin: 0 0 1.35em !important;
-}
-html.nexora-reader a {
-  color: #1455a8 !important;
-}
-html.nexora-reader img,
-html.nexora-reader video {
-  max-width: 100% !important;
-  height: auto !important;
-}
-`
+/* Okuyucu modu CSS'i ve sesli okuma betikleri `reader.js` içinde tutulur. */
 
 /* Otomatik doldurma betiği sabit ve kısa tutulur; hiçbir değer günlüğe yazılmaz. */
 function buildAutofillScript(saveEnabled) {
@@ -356,6 +317,9 @@ class NexoraWindow {
     this.groups = new Map()
     this.groupCounter = 0
     this.chromeHeight = 82
+    /* Dikey sekme şeridi açıkken chrome görünümü tüm pencereyi kaplar;
+       içerik bu genişlik kadar sağdan başlar. */
+    this.sidebarWidth = 0
     this.htmlFullscreen = false
     this.closing = false
     this.destroyed = false
@@ -368,6 +332,9 @@ class NexoraWindow {
        kalır; güvenli gezinme "Yine de aç" kararları da pencere bazlıdır. */
     this.httpsFallbacks = new Set()
     this.httpsFallbackNotified = new Set()
+    /* Gizli pencerelerde kalıcı istisnalar kullanılmaz; yalnızca bu pencere
+       için bellek içi istisna tutulur. */
+    this.httpsFirstMem = []
     this.safeBrowsingBypass = new Set()
     /* Çökme kurtarma: son çökmeler süreç sayfasında ve tanılamada görünür. */
     this.crashTotal = 0
@@ -437,6 +404,15 @@ class NexoraWindow {
     })
 
     this.wireWindowEvents()
+    /* Sekme uykusu: arka planda süresi dolan sekmelerin renderer'ı
+       kapatılır; 30 saniyede bir kez taranır. */
+    this.sleepTimer = setInterval(() => {
+      try {
+        this.sweepSleepingTabs()
+      } catch (err) {
+        console.error('[nexora] sekme uykusu taraması:', err.message)
+      }
+    }, 30000)
     this.updateLayout()
   }
 
@@ -461,9 +437,10 @@ class NexoraWindow {
     })
     win.on('closed', () => {
       this.destroyed = true
+      clearInterval(this.sleepTimer)
       for (const tab of this.tabs.values()) {
         try {
-          tab.wc.close()
+          if (tab.wc) tab.wc.close()
         } catch {
           /* yoksay */
         }
@@ -557,27 +534,34 @@ class NexoraWindow {
   updateLayout() {
     if (this.destroyed) return
     const { width, height } = this.base.getContentBounds()
+    const sidebar = this.appMode || this.htmlFullscreen ? 0 : this.sidebarWidth
     const chromeH = this.appMode ? 0 : Math.min(Math.max(this.chromeHeight, 44), Math.max(44, Math.floor(height * 0.75)))
-    this.chromeView.setBounds({ x: 0, y: 0, width, height: chromeH })
+    /* Dikey sekmelerde chrome görünümü pencereyi kaplar; içerik onun üstünde
+       sağ tarafta konumlanır. Yatay düzende chrome yalnızca üst şerittir. */
+    this.chromeView.setBounds(sidebar > 0
+      ? { x: 0, y: 0, width, height }
+      : { x: 0, y: 0, width, height: chromeH })
     const top = this.htmlFullscreen ? 0 : chromeH
+    const left = sidebar
+    const contentWidth = Math.max(0, width - left)
     const contentHeight = Math.max(0, height - top)
     const split = this.splitId ? this.tabs.get(this.splitId) : null
     const active = this.activeTab
     if (split && active && split.id !== active.id && !this.htmlFullscreen) {
       const gap = 1
-      const leftWidth = Math.floor((width - gap) / 2)
-      const rightWidth = width - gap - leftWidth
-      active.view.setBounds({ x: 0, y: top, width: leftWidth, height: contentHeight })
-      split.view.setBounds({ x: leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
+      const leftWidth = Math.floor((contentWidth - gap) / 2)
+      const rightWidth = contentWidth - gap - leftWidth
+      if (active.view) active.view.setBounds({ x: left, y: top, width: leftWidth, height: contentHeight })
+      if (split.view) split.view.setBounds({ x: left + leftWidth + gap, y: top, width: rightWidth, height: contentHeight })
       for (const tab of this.tabs.values()) {
         if (tab.viewAttached && tab.id !== active.id && tab.id !== split.id) {
-          tab.view.setBounds({ x: 0, y: top, width, height: contentHeight })
+          tab.view.setBounds({ x: left, y: top, width: contentWidth, height: contentHeight })
         }
       }
     } else {
       for (const tab of this.tabs.values()) {
         if (!tab.viewAttached) continue
-        tab.view.setBounds({ x: 0, y: this.htmlFullscreen ? 0 : top, width, height: contentHeight })
+        tab.view.setBounds({ x: left, y: this.htmlFullscreen ? 0 : top, width: contentWidth, height: contentHeight })
       }
     }
     this.chromeView.setVisible(!this.appMode && !this.htmlFullscreen)
@@ -611,7 +595,7 @@ class NexoraWindow {
     if (!wc) return false
     if (this.chromeWc && this.chromeWc.id === wc.id) return true
     for (const tab of this.tabs.values()) {
-      if (tab.wc.id === wc.id) return true
+      if (tab.wc && tab.wc.id === wc.id) return true
     }
     return false
   }
@@ -622,6 +606,9 @@ class NexoraWindow {
      çalışma kümesini düşürüyoruz; WebContents ve sayfa durumu korunur. */
   attachTabView(tab) {
     if (!tab || tab.viewAttached || this.destroyed || this.closing) return
+    /* Uyuyan sekme seçilince önce uyanır (sayfa yeniden yüklenir). */
+    if (!tab.view || !tab.wc || tab.wc.isDestroyed()) this.wakeTab(tab)
+    if (!tab.view) return
     try {
       this.base.contentView.addChildView(tab.view)
       tab.viewAttached = true
@@ -632,7 +619,7 @@ class NexoraWindow {
   }
 
   detachTabView(tab) {
-    if (!tab || !tab.viewAttached) return
+    if (!tab || !tab.viewAttached || !tab.view) return
     try {
       tab.view.setVisible(false)
       this.base.contentView.removeChildView(tab.view)
@@ -640,6 +627,258 @@ class NexoraWindow {
       console.error('[nexora] sekme görünümü ayrılamadı:', err.message)
     }
     tab.viewAttached = false
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sekme uykusu (bellek tasarrufu)                                    */
+  /* ------------------------------------------------------------------ */
+
+  /* Bellek tasarrufu politikası: `tabSleep`, `tabSleepMinutes`,
+     `memorySaverMode` (balanced | maximum) ve `memorySaverPressure`. */
+  sleepSettings() {
+    const settings = this.store.get('settings') || {}
+    return memorySaver.resolve(settings)
+  }
+
+  /* Sistem belleği kullanımı eşiğin üzerinde mi? (Electron Process API) */
+  systemMemoryPressure() {
+    try {
+      const info = process.getSystemMemoryInfo ? process.getSystemMemoryInfo() : null
+      return memorySaver.memoryPressureFromInfo(info)
+    } catch {
+      return false
+    }
+  }
+
+  memoryStats() {
+    if (this.incognito) return memorySaver.normalizeStats(this.memoryStatsMem)
+    return memorySaver.normalizeStats(this.store.get('memorySaverStats'))
+  }
+
+  recordMemoryEvent(kind) {
+    const stats = memorySaver.nextStats(this.memoryStats(), kind)
+    if (this.incognito) {
+      this.memoryStatsMem = stats
+      return stats
+    }
+    this.store.set('memorySaverStats', stats)
+    this.store.flush()
+    return stats
+  }
+
+  /* Ayarlar sayfası ve menü için anlık bellek tasarrufu özeti. */
+  memorySaverStatus() {
+    const config = this.sleepSettings()
+    const sleeping = [...this.tabs.values()].filter((tab) => tab.sleeping).length
+    const stats = this.memoryStats()
+    let system = null
+    try {
+      const info = process.getSystemMemoryInfo ? process.getSystemMemoryInfo() : null
+      if (info && Number(info.total) > 0) {
+        const total = Number(info.total)
+        const free = Number(info.available != null ? info.available : info.free) || 0
+        system = {
+          totalKb: total,
+          freeKb: free,
+          usedPercent: Math.round(((total - free) / total) * 100),
+          pressure: memorySaver.memoryPressureFromInfo(info)
+        }
+      }
+    } catch {
+      system = null
+    }
+    const active = this.activeTab()
+    const activeUrl = String((active && active.url) || '')
+    const activeHost = /^(?:https?|file):/i.test(activeUrl) ? memorySaver.normalizeHost(activeUrl) : ''
+    return {
+      mode: config.mode,
+      label: config.label,
+      enabled: config.enabled,
+      minutes: config.minutes,
+      pressureProtection: config.pressure,
+      tabs: this.tabs.size,
+      sleeping,
+      freedMb: memorySaver.estimateFreedMb(sleeping),
+      slept: stats.slept,
+      woken: stats.woken,
+      lastSleepAt: stats.lastSleepAt,
+      lastWakeAt: stats.lastWakeAt,
+      system,
+      exceptions: this.memorySaverExceptions(),
+      activeHost
+    }
+  }
+
+  /* Elle "şimdi uyut": süre beklemeden uyuyabilen tüm arka plan sekmelerini uyutur. */
+  sleepAllEligible() {
+    let slept = 0
+    for (const tab of [...this.tabs.values()]) {
+      if (!this.canSleep(tab)) continue
+      if (this.sleepTab(tab)) slept += 1
+    }
+    if (slept > 0) this.toast(`${slept} arka plan sekmesi uyutuldu`)
+    return slept
+  }
+
+  resetMemoryStats() {
+    if (this.incognito) this.memoryStatsMem = null
+    else {
+      this.store.set('memorySaverStats', memorySaver.nextStats({}, 'reset'))
+      this.store.flush()
+    }
+    return this.memoryStats()
+  }
+
+  /* Uyuması güvenli sekmeler: etkin/bölünmüş değil, sabitlenmiş değil,
+     sesli/çökük/yüklenmiyor değil ve uyanınca yeniden yüklenebilen bir
+     adres (http, https, file) taşıyor. Dahili `nexora://` sayfaları
+     form/oturum durumu taşıdığı için hiç uutmaz. */
+  canSleep(tab) {
+    if (!tab || tab.sleeping || !tab.wc || tab.wc.isDestroyed()) return false
+    if (tab.id === this.activeId || tab.id === this.splitId) return false
+    if (tab.viewAttached) return false
+    if (tab.pinned || tab.audible || tab.loading || tab.crashed) return false
+    const url = String(tab.url || '')
+    if (this.isMemorySaverExcepted(url)) return false
+    return /^(?:https?|file):/i.test(String(tab.url || ''))
+  }
+
+  memorySaverExceptions() {
+    if (this.incognito) return memorySaver.normalizeExceptions(this.memorySaverExceptionsMem)
+    return memorySaver.normalizeExceptions(this.store.get('memorySaverExceptions'))
+  }
+
+  isMemorySaverExcepted(url) {
+    return memorySaver.matchesException(url, this.memorySaverExceptions())
+  }
+
+  addMemorySaverException(hostOrUrl) {
+    const raw = String(hostOrUrl || '').trim()
+    if (/^(?:nexora|about|chrome|edge|devtools|data|blob|javascript):/i.test(raw)) {
+      return { ok: false, reason: 'Yalnızca web siteleri eklenebilir', exceptions: this.memorySaverExceptions() }
+    }
+    const result = memorySaver.addException(this.memorySaverExceptions(), hostOrUrl)
+    if (!result.ok) return result
+    if (this.incognito) this.memorySaverExceptionsMem = result.exceptions
+    else {
+      this.store.set('memorySaverExceptions', result.exceptions)
+      this.store.flush()
+    }
+    return result
+  }
+
+  removeMemorySaverException(hostOrUrl) {
+    const result = memorySaver.removeException(this.memorySaverExceptions(), hostOrUrl)
+    if (!result.ok) return result
+    if (this.incognito) this.memorySaverExceptionsMem = result.exceptions
+    else {
+      this.store.set('memorySaverExceptions', result.exceptions)
+      this.store.flush()
+    }
+    return result
+  }
+
+  /* Arka planda süresi dolan sekmelerin renderer süreçlerini kapatır.
+     Etkinlik durumu korunur; sekme seçildiğinde sayfa yeniden yüklenir. */
+  sweepSleepingTabs() {
+    if (this.destroyed || this.closing || this.appMode) return 0
+    const config = this.sleepSettings()
+    if (!config.enabled) return 0
+    /* İndirme sürerken sekmeler uutmaz: indirme kaynağı WebContents olabilir. */
+    if (this.ctx.downloads && typeof this.ctx.downloads.activeCount === 'function' && this.ctx.downloads.activeCount() > 0) return 0
+    const pressure = config.pressure && this.systemMemoryPressure()
+    const plan = memorySaver.planSleep({
+      config,
+      now: Date.now(),
+      pressure,
+      tabs: [...this.tabs.values()]
+        .filter((tab) => this.canSleep(tab))
+        .map((tab) => ({ id: tab.id, lastActiveAt: tab.lastActiveAt }))
+    })
+    let slept = 0
+    for (const id of plan.ids) {
+      const tab = this.tabs.get(id)
+      if (tab && this.sleepTab(tab)) slept += 1
+    }
+    if (slept > 0 && plan.pressure) this.toast(`${slept} sekme bellek baskısı nedeniyle uyutuldu`)
+    return slept
+  }
+
+  /* Sekmenin WebContentsView'ini ve WebContents'ini kapatır; sekme kaydı,
+     başlık, adres, grup, sabitleme ve yakınlaştırma durumu korunur. */
+  sleepTab(tab) {
+    if (!this.canSleep(tab)) return false
+    const wc = tab.wc
+    const nav = navState(wc)
+    tab.sleeping = true
+    tab.sleepAt = Date.now()
+    tab.sleepBack = nav.back
+    tab.sleepForward = nav.forward
+    /* Uyanınca sayfa özgün adresinden yüklenir; çeviri durumu geçersizdir. */
+    tab.translated = false
+    tab.translateTarget = null
+    tab.translateCount = 0
+    tab.translating = false
+    tab.loading = false
+    tab.audible = false
+    tab.findCssKey = null
+    tab.readerCssKey = null
+    tab.reader = false
+    this.detachTabView(tab)
+    tab.view = null
+    tab.wc = null
+    /* `destroyed` dinleyicisi tab.wc ile eşleşmediği için sekme kaydı
+       kapanan süreçle birlikte silinmez. */
+    try {
+      wc.close()
+    } catch {
+      /* yoksay */
+    }
+    this.recordMemoryEvent('sleep')
+    this.pushState()
+    return true
+  }
+
+  /* Uyuyan sekmeye yeni bir WebContentsView oluşturur ve kayıtlı adresini
+     yeniden yükler. Yalnızca seçildiğinde görünüm hiyerarşisine eklenir;
+     API erişimiyle uyanan sekme arka planda kalır. */
+  wakeTab(tab, opts = {}) {
+    if (!tab || this.destroyed || this.closing) return null
+    if (tab.wc && !tab.wc.isDestroyed()) return tab.wc
+    const view = this.createTabView()
+    const wc = this.bindTabView(tab, view)
+    const wasSleeping = !!tab.sleeping
+    tab.sleeping = false
+    tab.sleepAt = null
+    tab.lastActiveAt = Date.now()
+    view.setVisible(false)
+    if (wasSleeping) this.recordMemoryEvent('wake')
+    try {
+      if (tab.zoom) wc.setZoomLevel(tab.zoom)
+      wc.setAudioMuted(!!tab.muted)
+    } catch {
+      /* yoksay */
+    }
+    const target = tab.url
+    if (target && opts.load !== false) {
+      tab.loading = true
+      wc.loadURL(target).catch((err) => {
+        if (err && err.code !== 'ERR_ABORTED') {
+          console.error('[nexora] uyuyan sekme yüklenemedi:', target, err.message)
+        }
+      })
+    }
+    this.pushState()
+    return wc
+  }
+
+  wakeAllSleeping() {
+    let count = 0
+    for (const tab of [...this.tabs.values()]) {
+      if (!tab.sleeping) continue
+      if (this.wakeTab(tab)) count += 1
+    }
+    return count
   }
 
   get activeTab() {
@@ -650,10 +889,10 @@ class NexoraWindow {
   /* Sekmeler                                                           */
   /* ------------------------------------------------------------------ */
 
-  createTab(url, opts = {}) {
-    if (this.closing || this.destroyed) return null
-    const id = nextTabId++
-    const view = new WebContentsView({
+  /* Sekme görünümü; yeni sekme ve uyanan uyuyan sekme aynı webPreferences
+     ile aynı yolu kullanır. */
+  createTabView() {
+    return new WebContentsView({
       webPreferences: {
         preload: INTERNAL_PRELOAD,
         contextIsolation: true,
@@ -671,16 +910,32 @@ class NexoraWindow {
         backgroundThrottling: true
       }
     })
+  }
+
+  /* Görünümü sekme kaydına bağlar: süreç takibi, çökme dinleyicisi, kısayollar
+     ve sekme olayları. Uyuyan sekme uyanırken de aynı yol kullanılır. */
+  bindTabView(tab, view) {
     const wc = view.webContents
     if (this.ctx && this.ctx.knownWebContents) this.ctx.knownWebContents.add(wc)
     if (this.ctx.devtools) this.ctx.devtools.attach(wc)
     wc.on('destroyed', () => {
       try { this.handleWebContentsDestroyed(wc) } catch { /* yoksay */ }
     })
+    tab.view = view
+    tab.wc = wc
+    this.wireTab(tab)
+    if (this.ctx.wireShortcuts) this.ctx.wireShortcuts(wc, this)
+    return wc
+  }
+
+  createTab(url, opts = {}) {
+    if (this.closing || this.destroyed) return null
+    const id = nextTabId++
+    const view = this.createTabView()
     const tab = {
       id,
       view,
-      wc,
+      wc: view.webContents,
       title: 'Yeni sekme',
       url: '',
       favicon: null,
@@ -693,11 +948,12 @@ class NexoraWindow {
       findCssKey: null,
       groupId: opts.groupId || null,
       pinned: !!opts.pinned,
-      viewAttached: false
+      viewAttached: false,
+      sleeping: false,
+      lastActiveAt: Date.now()
     }
     this.tabs.set(id, tab)
-    this.wireTab(tab)
-    if (this.ctx.wireShortcuts) this.ctx.wireShortcuts(wc, this)
+    this.bindTabView(tab, view)
 
     if (opts.index !== undefined && opts.index >= 0) {
       const entries = [...this.tabs.entries()]
@@ -735,6 +991,11 @@ class NexoraWindow {
   loadURL(tab, target, opts = {}) {
     if (!tab || !target) return
 
+    /* Uyuyan sekme yeni adresle uyanır; eski sayfa gereksiz yüklenmez. */
+    if (!tab.wc || tab.wc.isDestroyed()) {
+      if (!this.wakeTab(tab, { load: false })) return
+    }
+
     if (!opts.skipSafeBrowsing) {
       const check = this.checkSafeBrowsing(target)
       if (check && check.blocked) {
@@ -748,11 +1009,26 @@ class NexoraWindow {
       return
     }
 
+    /* Adres çubuğuna yazılan yerel PDF adresleri de Nexora görüntüleyicisine gider. */
+    if (/^file:\/\//i.test(target)) {
+      try {
+        const localPath = fileURLToPath(target)
+        if (/\.pdf$/i.test(localPath)) {
+          target = 'nexora://pdf?path=' + encodeURIComponent(path.resolve(localPath))
+        }
+      } catch {
+        /* geçersiz file URL: normal akış */
+      }
+    }
+
     let finalTarget = target
     let pendingHttps = null
     if (!opts.skipHttpsUpgrade && this.ctx.safeBrowsing && typeof this.ctx.safeBrowsing.upgrade === 'function') {
       try {
-        const upgraded = this.ctx.safeBrowsing.upgrade(target, this.httpsFallbacks)
+        /* Oturum içi düşüşler ve kullanıcının kalıcı HTTP istisnaları birlikte atlanır. */
+        const skipHosts = new Set(this.httpsFallbacks)
+        for (const entry of this.getHttpsExceptions()) skipHosts.add(entry.host)
+        const upgraded = this.ctx.safeBrowsing.upgrade(target, skipHosts)
         if (upgraded) {
           pendingHttps = { from: target, to: upgraded, host: hostOf(target) }
           finalTarget = upgraded
@@ -824,6 +1100,108 @@ class NexoraWindow {
     return true
   }
 
+  /* ---------------------- HTTPS-First kalıcı istisnalar -------------------- */
+
+  getHttpsExceptions() {
+    if (this.incognito) return httpsFirst.pruneExceptions(this.httpsFirstMem, Date.now())
+    return httpsFirst.pruneExceptions(this.store.get('httpsExceptions'), Date.now())
+  }
+
+  setHttpsExceptions(list) {
+    const clean = httpsFirst.pruneExceptions(list, Date.now())
+    if (this.incognito) {
+      this.httpsFirstMem = clean
+      return clean
+    }
+    this.store.set('httpsExceptions', clean)
+    this.store.flush()
+    return clean
+  }
+
+  isHttpsExcepted(host) {
+    return httpsFirst.isExcepted(host, this.getHttpsExceptions(), Date.now())
+  }
+
+  allowHttpForHost(host, ttlDays) {
+    const result = httpsFirst.addException(this.getHttpsExceptions(), host, { ttlDays })
+    if (!result.ok) return result
+    this.setHttpsExceptions(result.list)
+    this.httpsFallbacks.delete(result.entry.host)
+    return result
+  }
+
+  removeHttpsException(host) {
+    return this.setHttpsExceptions(httpsFirst.removeException(this.getHttpsExceptions(), host))
+  }
+
+  clearHttpsExceptions() {
+    return this.setHttpsExceptions([])
+  }
+
+  /** Sıkı modda HTTPS başarısız olduğunda otomatik HTTP'ye düşmek yerine
+      uyarı sayfası gösterilir; kullanıcı açıkça HTTP'yi seçebilir. */
+  showHttpWarning(tab, target, host) {
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) return
+    const page =
+      'nexora://httpwarning/?url=' + encodeURIComponent(target) +
+      '&host=' + encodeURIComponent(host || hostOf(target) || '')
+    tab.httpWarningURL = target
+    tab.pendingHttps = null
+    tab.url = page
+    tab.title = 'Güvenli bağlantı kurulamadı'
+    tab.loading = false
+    tab.crashed = false
+    tab.crashReason = ''
+    tab.crashPage = null
+    tab.wc.loadURL(page).catch(() => {})
+    this.pushState()
+  }
+
+  /** Uyarı sayfasındaki "HTTP ile devam et" eylemi: kalıcı istisna ekler. */
+  continueHttpWarning(target, ttlDays) {
+    if (!target || !/^http:\/\//i.test(String(target))) return false
+    const host = httpsFirst.normalizeHost(target)
+    const tab = this.activeTab
+    if (!tab || !host) return false
+    if (tab.httpWarningURL && tab.httpWarningURL !== target && !/^nexora:\/\/httpwarning/i.test(String(tab.url || ''))) {
+      return false
+    }
+    this.allowHttpForHost(host, ttlDays === undefined ? httpsFirst.DEFAULT_TTL_DAYS : ttlDays)
+    tab.httpWarningURL = null
+    this.loadURL(tab, target, { skipHttpsUpgrade: true })
+    return true
+  }
+
+  /** Menü eylemi: etkin http(s) sitesi için HTTP istisnasını aç/kapat. */
+  toggleHttpsExceptionForActive() {
+    const tab = this.activeTab
+    const host = httpsFirst.normalizeHost(tab && tab.url)
+    if (!host) return false
+    if (this.isHttpsExcepted(host)) {
+      this.removeHttpsException(host)
+      this.toast(host + ' için HTTPS önceliği yeniden açıldı')
+      if (/^http:\/\//i.test(String(tab.url || ''))) this.loadURL(tab, tab.url)
+      return true
+    }
+    const result = this.allowHttpForHost(host, httpsFirst.DEFAULT_TTL_DAYS)
+    if (!result.ok) {
+      this.toast('HTTP istisnası eklenemedi: ' + (result.error || 'geçersiz alan adı'))
+      return false
+    }
+    this.toast(host + ' 7 gün boyunca HTTP üzerinden açılacak')
+    if (/^https:\/\//i.test(String(tab.url || ''))) {
+      try {
+        const next = new URL(tab.url)
+        next.protocol = 'http:'
+        if (next.port === '443') next.port = ''
+        this.loadURL(tab, next.href, { skipHttpsUpgrade: true })
+      } catch {
+        /* yoksay */
+      }
+    }
+    return true
+  }
+
   tryHttpsFallback(tab, code, validatedURL) {
     const pending = tab.pendingHttps
     if (!pending) return false
@@ -833,6 +1211,11 @@ class NexoraWindow {
 
     tab.pendingHttps = null
     const host = String(pending.host || hostOf(pending.from) || '').toLowerCase()
+    const settings = this.store.get('settings') || {}
+    if (settings.httpsUpgradeStrict === true) {
+      this.showHttpWarning(tab, pending.from, host)
+      return true
+    }
     if (host) this.httpsFallbacks.add(host)
     if (host && !this.httpsFallbackNotified.has(host)) {
       this.httpsFallbackNotified.add(host)
@@ -846,6 +1229,9 @@ class NexoraWindow {
     const tab = this.tabs.get(id)
     if (!tab) return
     const prev = this.tabs.get(this.activeId)
+    /* Sekmeden ayrılma anı, uyku sayacının başlangıcıdır; uzun süre etkin
+       kalan sekme başka sekmeye geçilir geçilmez uyumaz. */
+    if (prev && prev.id !== id) prev.lastActiveAt = Date.now()
     if (this.splitId && prev && prev.id !== id) {
       if (id === this.splitId) {
         /* Sağ paneldeki sekmeye geçildi: paneller yer değiştirir. */
@@ -870,6 +1256,7 @@ class NexoraWindow {
       if (group && group.collapsed) group.collapsed = false
     }
     this.activeId = id
+    tab.lastActiveAt = Date.now()
     this.attachTabView(tab)
     this.updateLayout()
     if (!this.htmlFullscreen) {
@@ -933,7 +1320,7 @@ class NexoraWindow {
     this.pruneGroups()
     this.detachTabView(tab)
     try {
-      tab.wc.close()
+      if (tab.wc) tab.wc.close()
     } catch {
       /* yoksay */
     }
@@ -1013,7 +1400,14 @@ class NexoraWindow {
     const tab = this.tabs.get(id)
     if (!tab) return
     tab.muted = !tab.muted
-    tab.wc.setAudioMuted(tab.muted)
+    /* Uyuyan sekmenin sesi uyanınca uygulanır. */
+    if (tab.wc) {
+      try {
+        tab.wc.setAudioMuted(tab.muted)
+      } catch {
+        /* yoksay */
+      }
+    }
     this.pushState()
   }
 
@@ -1071,6 +1465,16 @@ class NexoraWindow {
         event.preventDefault()
         this.showBlocked(tab, url, blocked)
         return
+      }
+      if (/^file:\/\//i.test(url) && /\.pdf(?:[?#]|$)/i.test(url)) {
+        try {
+          const targetPath = fileURLToPath(url)
+          event.preventDefault()
+          this.loadURL(tab, 'nexora://pdf?path=' + encodeURIComponent(path.resolve(targetPath)))
+          return
+        } catch {
+          /* geçersiz file URL: varsayılan davranışa bırak */
+        }
       }
       if (this.appMode && this.appScope && !this.inAppScope(url)) {
         event.preventDefault()
@@ -1142,6 +1546,13 @@ class NexoraWindow {
       tab.reader = false
       if (!isInPlace) tab.favicon = null
       if (!isInPlace) tab.title = titleFromURL(url)
+      /* Yeni belge: önceki sayfanın çeviri durumu geçersizdir. */
+      if (!isInPlace) {
+        tab.translated = false
+        tab.translateTarget = null
+        tab.translateCount = 0
+        tab.translating = false
+      }
       tab.loading = true
       push()
     })
@@ -1153,6 +1564,9 @@ class NexoraWindow {
         return
       }
       tab.url = url
+      /* EME probu erken kurulur; sayfa isteği daha sonra reddederse
+         bilgi çubuğu gösterilir. */
+      if (/^https?:\/\//i.test(url)) drm.installProbe(wc, url).catch(() => {})
       tab.loading = wc.isLoading()
       /* HTTPS yüklemesi başarıyla tamamlandıysa geri dönüş kaydı gerekmez. */
       tab.pendingHttps = null
@@ -1173,7 +1587,9 @@ class NexoraWindow {
     })
 
     wc.on('did-finish-load', async () => {
-      if (this.isCrashPage(tab.wc.getURL())) {
+      /* Handler kapanmış bir WebContents'e denk gelirse tab.wc null olabilir. */
+      if (!tab.wc || tab.wc !== wc) return
+      if (this.isCrashPage(wc.getURL())) {
         tab.loading = false
         tab.crashed = true
         tab.title = 'Sayfa çöktü'
@@ -1188,6 +1604,7 @@ class NexoraWindow {
       if (!/^https?:\/\//i.test(tab.url)) return
 
       wc.executeJavaScript(buildAutofillScript(settings.passwordManager !== false), true).catch(() => {})
+      drm.installProbe(wc, tab.url).catch(() => {})
 
       if (
         settings.pwaSuggestions !== false &&
@@ -1385,7 +1802,10 @@ class NexoraWindow {
      yüklemeyle (render süreç yeniden kullanılırsa) veya doğrudan yüklenmeyle
      yeniden açılır. */
   restartTab(tab) {
-    if (!tab || !tab.wc || tab.wc.isDestroyed()) return false
+    if (!tab) return false
+    /* Uyuyan sekme yenileme isteğinde uyanır ve adresini yeniden yükler. */
+    if (tab.sleeping) return !!this.wakeTab(tab)
+    if (!tab.wc || tab.wc.isDestroyed()) return false
     if (!tab.url) return false
     if (this.isCrashPage(tab.url)) return false
     const wasCrashed = !!tab.crashed
@@ -1559,7 +1979,7 @@ class NexoraWindow {
     }
   }
 
-  toggleBookmark() {
+  toggleBookmark(folderId) {
     const tab = this.activeTab
     if (!tab || !tab.url || tab.url === 'about:blank') return
     if (/^nexora:\/\/(error|downloads)/i.test(tab.url)) {
@@ -1572,17 +1992,81 @@ class NexoraWindow {
     if (idx >= 0) {
       list.splice(idx, 1)
       this.toast('Yer imi kaldırıldı')
-    } else {
-      list.unshift({
-        id: crypto.randomUUID(),
-        url: tab.url,
-        title: tab.title || prettyURL(tab.url),
-        time: Date.now()
-      })
-      this.toast('Yer imlerine eklendi')
+      this.store.set('bookmarks', list)
+      this.pushState()
+      return
     }
+    this.addBookmarkTo(folderId)
+  }
+
+  /* Etkin sayfayı belirtilen klasöre ekler (klasör yoksa köke). */
+  addBookmarkTo(folderId) {
+    const tab = this.activeTab
+    if (!tab || !tab.url || tab.url === 'about:blank') return false
+    if (/^nexora:\/\/(error|downloads)/i.test(tab.url)) {
+      this.toast('Bu sayfa yer imlerine eklenemez')
+      return false
+    }
+    const norm = (value) => String(value || '').replace(/\/+$/, '').toLowerCase()
+    const list = this.store.get('bookmarks', [])
+    if (list.some((b) => norm(b.url) === norm(tab.url))) {
+      this.toast('Sayfa zaten yer imlerinde')
+      return false
+    }
+    const folders = bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+    const folder = bookmarkTree.folderById(folders, folderId)
+    list.unshift({
+      id: crypto.randomUUID(),
+      url: tab.url,
+      title: tab.title || prettyURL(tab.url),
+      time: Date.now(),
+      folderId: folder ? folder.id : null
+    })
     this.store.set('bookmarks', list)
     this.pushState()
+    this.toast(folder
+      ? `Yer imlerine eklendi · ${bookmarkTree.folderPath(folders, folder.id).join(' / ')}`
+      : 'Yer imlerine eklendi')
+    return true
+  }
+
+  /* Var olan yer imini başka klasöre taşır. */
+  setBookmarkFolder(folderId) {
+    const tab = this.activeTab
+    if (!tab || !tab.url) return false
+    const norm = (value) => String(value || '').replace(/\/+$/, '').toLowerCase()
+    const folders = bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+    const folder = bookmarkTree.folderById(folders, folderId)
+    const result = bookmarkTree.moveBookmark(
+      this.store.get('bookmarks', []),
+      (this.store.get('bookmarks', []).find((b) => norm(b.url) === norm(tab.url)) || {}).id,
+      folder ? folder.id : null,
+      folders
+    )
+    if (!result.ok) {
+      this.toast('Yer imi taşınamadı')
+      return false
+    }
+    this.store.set('bookmarks', result.bookmarks)
+    this.pushState()
+    this.toast(folder
+      ? `Yer imi taşındı · ${bookmarkTree.folderPath(folders, folder.id).join(' / ')}`
+      : 'Yer imi çubuğuna taşındı')
+    return true
+  }
+
+  /* Yer imi menülerinde kullanılacak klasör listesi (düz, yol etiketli). */
+  bookmarkFolderMenu(onPick) {
+    const folders = bookmarkTree.sortedFolders(this.store.get('bookmarkFolders', []))
+    const items = [{ label: 'Yer imi çubuğu', click: () => onPick(null) }]
+    if (folders.length) items.push({ type: 'separator' })
+    for (const folder of folders.slice(0, 40)) {
+      items.push({
+        label: bookmarkTree.folderPath(folders, folder.id).join(' / '),
+        click: () => onPick(folder.id)
+      })
+    }
+    return items
   }
 
   /* ------------------------------------------------------------------ */
@@ -1772,14 +2256,124 @@ class NexoraWindow {
         `(() => { document.documentElement.classList.toggle('nexora-reader', ${enable ? 'true' : 'false'}); return document.documentElement.classList.contains('nexora-reader') })()`,
         true
       )
+      if (enable) {
+        await tab.wc.executeJavaScript(READER_BAR_SCRIPT, true)
+      } else {
+        await tab.wc.executeJavaScript(READER_TEARDOWN_SCRIPT, true)
+      }
     } catch (err) {
       this.toast('Okuyucu modu değiştirilemedi: ' + err.message)
       return false
     }
     tab.reader = enable
     this.pushState()
-    this.toast(enable ? 'Okuyucu modu açıldı' : 'Okuyucu modu kapatıldı')
+    this.toast(enable ? 'Okuyucu modu açıldı; çubuktan sesli okuyabilirsiniz' : 'Okuyucu modu kapatıldı')
     return enable
+  }
+
+  /* Okuyucu çubuğundaki sesli okuma denetimini klavye/menüden tetikler. */
+  async readerTts(action = 'toggle', options = {}) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed() || !tab.reader) {
+      this.toast('Sesli okuma için okuyucu modunu açın (Ctrl+Alt+R)')
+      return { ok: false, reason: 'reader-off' }
+    }
+    try {
+      const result = await tab.wc.executeJavaScript(readerTtsScript(action, options), true)
+      if (!result || result.ok === false) {
+        this.toast(result && result.reason === 'empty' ? 'Sayfada okunacak metin bulunamadı' : 'Sesli okuma kullanılamıyor')
+      }
+      return result || { ok: false }
+    } catch (err) {
+      this.toast('Sesli okuma hatası: ' + err.message)
+      return { ok: false, error: err.message }
+    }
+  }
+
+  /* Etkin web sayfasını yerinde çevirir. Metinler toplanır, çeviri servisine
+     (yoksa yerel sözlüğe) gönderilir ve sayfaya uygulanır. Özgün metinler
+     geri yükleme için sayfada saklanır. */
+  async translatePage(target) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed()) {
+      this.toast('Çevrilecek açık sayfa yok')
+      return false
+    }
+    if (!/^https?:\/\//i.test(tab.url)) {
+      this.toast('Yalnızca web sayfaları çevrilebilir')
+      return false
+    }
+    if (!this.ctx.translator || typeof this.ctx.translator.translateBatch !== 'function') {
+      this.toast('Çeviri servisi kullanılamıyor')
+      return false
+    }
+    if (tab.translating) {
+      this.toast('Sayfa çevirisi zaten sürüyor')
+      return false
+    }
+    if (tab.loading) {
+      this.toast('Sayfa yüklenirken çevrilemez')
+      return false
+    }
+    const settings = this.store.get('settings')
+    const lang = normalizeTarget(target || settings.pageTranslateTarget)
+
+    /* Hedef dil değiştiyse önce özgün metinler geri getirilir. */
+    if (tab.translated) await this.restorePageTranslation({ quiet: true })
+
+    tab.translating = true
+    this.pushState()
+    try {
+      const collected = await tab.wc.executeJavaScript(pageTranslate.COLLECT_SCRIPT, true)
+      const result = await pageTranslate.translateCollected(this.ctx.translator, collected, lang)
+      if (!result.ok) {
+        this.toast(result.error || 'Sayfa çevrilemedi')
+        return false
+      }
+      if (!result.items.length && !result.title) {
+        this.toast('Bu sayfada çevrilecek metin bulunamadı')
+        return false
+      }
+      const applied = await tab.wc.executeJavaScript(pageTranslate.buildApplyScript(result, lang), true)
+      const count = Number(applied) || 0
+      if (!count) {
+        this.toast('Çeviri uygulanamadı')
+        return false
+      }
+      tab.translated = true
+      tab.translateTarget = lang
+      tab.translateCount = count
+      if (settings.pageTranslateTarget !== lang) this.setSetting('pageTranslateTarget', lang)
+      this.toast(`Sayfa çevrildi · ${count} metin` + (result.provider ? ` · ${result.provider}` : ''))
+      return true
+    } catch (err) {
+      this.toast('Sayfa çevrilemedi: ' + ((err && err.message) || 'bilinmeyen hata'))
+      return false
+    } finally {
+      tab.translating = false
+      this.pushState()
+    }
+  }
+
+  /* Çevrilmiş sayfayı özgün metinlerine döndürür. */
+  async restorePageTranslation(opts = {}) {
+    const tab = this.activeTab
+    if (!tab || !tab.wc || tab.wc.isDestroyed() || !tab.translated) {
+      if (!opts.quiet) this.toast('Gösterilecek özgün sayfa yok')
+      return false
+    }
+    try {
+      await tab.wc.executeJavaScript(pageTranslate.RESTORE_SCRIPT, true)
+    } catch (err) {
+      if (!opts.quiet) this.toast('Özgün sayfa geri yüklenemedi: ' + ((err && err.message) || 'hata'))
+      return false
+    }
+    tab.translated = false
+    tab.translateTarget = null
+    tab.translateCount = 0
+    this.pushState()
+    if (!opts.quiet) this.toast('Özgün sayfa gösteriliyor')
+    return true
   }
 
   async printPreview() {
@@ -2368,6 +2962,11 @@ class NexoraWindow {
     const hasPage = !!url && !isInternal && url !== 'about:blank'
     const canBookmark = !!url && url !== 'about:blank' && !/^nexora:\/\/(error|downloads)/i.test(url)
     const canFind = !!url && url !== 'about:blank'
+    const canTranslate = !!url && /^https?:\/\//i.test(url)
+    const languages = this.ctx.translator && typeof this.ctx.translator.languages === 'function'
+      ? this.ctx.translator.languages()
+      : []
+    const pageTarget = settings.pageTranslateTarget || 'tr'
     const starred = canBookmark && this.isBookmarked(url)
     const zoomPct = Math.round(1.2 ** ((tab && tab.zoom) || 0) * 100)
     const fullscreen = this.base.isFullScreen()
@@ -2430,12 +3029,26 @@ class NexoraWindow {
           ...splitSubmenu
         ]
       },
-      {
-        label: starred ? 'Yer iminden çıkar' : 'Sayfayı yer imlerine ekle',
-        accelerator: 'Ctrl+D',
-        enabled: canBookmark,
-        click: () => this.toggleBookmark()
-      },
+      starred
+        ? {
+          label: 'Yer iminden çıkar',
+          accelerator: 'Ctrl+D',
+          enabled: canBookmark,
+          click: () => this.toggleBookmark()
+        }
+        : {
+          label: 'Sayfayı yer imlerine ekle',
+          accelerator: 'Ctrl+D',
+          enabled: canBookmark,
+          submenu: this.bookmarkFolderMenu((folderId) => this.addBookmarkTo(folderId))
+        },
+      ...(starred
+        ? [{
+          label: 'Yer imi klasörü',
+          enabled: canBookmark,
+          submenu: this.bookmarkFolderMenu((folderId) => this.setBookmarkFolder(folderId))
+        }]
+        : []),
       {
         label: 'Adresi kopyala',
         enabled: !!url && url !== 'about:blank',
@@ -2505,6 +3118,13 @@ class NexoraWindow {
         click: () => this.setSetting('bookmarkBar', !settings.bookmarkBar)
       },
       {
+        label: 'Dikey sekmeler',
+        type: 'checkbox',
+        checked: !!settings.verticalTabs,
+        accelerator: 'Ctrl+Alt+Shift+V',
+        click: () => this.setSetting('verticalTabs', !settings.verticalTabs)
+      },
+      {
         label: 'Tema',
         submenu: [
           { label: 'Sistem', type: 'radio', checked: theme === 'system', click: () => this.setSetting('theme', 'system') },
@@ -2526,13 +3146,49 @@ class NexoraWindow {
       { label: 'Sayfayı yazdır…', accelerator: 'Ctrl+P', enabled: hasPage, click: () => this.print() },
       { label: 'Yazdırma önizlemesi', accelerator: 'Ctrl+Alt+V', enabled: !!tab, click: () => this.printPreview() },
       { label: 'Okuyucu modu', accelerator: 'Ctrl+Alt+R', enabled: /^https?:\/\//i.test(url), click: () => this.toggleReader() },
+      {
+        label: 'Sesli oku / duraklat',
+        accelerator: 'Ctrl+Alt+Shift+R',
+        enabled: !!(tab && tab.reader),
+        click: () => this.readerTts('toggle')
+      },
+      { label: 'Sesli okumayı durdur', enabled: !!(tab && tab.reader), click: () => this.readerTts('stop') },
+      {
+        label: httpsFirst.isExcepted(hostOf(url), this.getHttpsExceptions(), Date.now())
+          ? 'Bu site için HTTPS kullan'
+          : 'Bu site için HTTP kullan (7 gün)',
+        enabled: /^https?:\/\//i.test(url) && !!httpsFirst.normalizeHost(url),
+        click: () => this.toggleHttpsExceptionForActive()
+      },
       { label: 'Çevir', accelerator: 'Ctrl+Alt+T', enabled: /^https?:\/\//i.test(url), click: () => this.openInternal('translate') },
+      {
+        label: 'Sayfayı çevir',
+        accelerator: 'Ctrl+Alt+Shift+T',
+        enabled: canTranslate && !(tab && tab.translating),
+        click: () => this.translatePage()
+      },
+      {
+        label: 'Sayfa çeviri dili',
+        enabled: canTranslate && languages.length > 0,
+        submenu: languages.length
+          ? languages.map((lang) => ({
+            label: lang.name || lang.code,
+            type: 'radio',
+            checked: pageTarget === lang.code,
+            click: () => this.setSetting('pageTranslateTarget', lang.code)
+          }))
+          : [{ label: 'Dil listesi yüklenemedi', enabled: false }]
+      },
+      { label: 'Özgün sayfayı göster', enabled: !!(tab && tab.translated), click: () => this.restorePageTranslation() },
       {
         label: 'Araçlar',
         submenu: [
+          { label: 'PDF dosyası aç…', click: () => this.openPdfDialog() },
           { label: 'PDF olarak kaydet…', enabled: hasPage, click: () => this.savePagePDF() },
           { label: 'Yazıcıları yönet…', click: () => this.openPrinters() },
           { label: 'Sıkıştırılmış dosya aç…', click: () => this.openArchiveDialog() },
+          { label: 'Bellek tasarrufu: arka plan sekmelerini şimdi uyut', click: () => this.sleepAllEligible() },
+          { label: 'Bellek tasarrufu: uyuyan sekmeleri uyandır', click: () => this.wakeAllSleeping() },
           { label: 'Sayfayı farklı kaydet', accelerator: 'Ctrl+S', enabled: hasPage, click: () => this.savePage() },
           {
             label: 'Sayfa kaynağını görüntüle',
@@ -2690,9 +3346,27 @@ class NexoraWindow {
     }
 
     if (/^https?:\/\//i.test(tab.url)) {
+      const settings = this.store.get('settings')
+      const languages = this.ctx.translator && typeof this.ctx.translator.languages === 'function'
+        ? this.ctx.translator.languages()
+        : []
+      const pageTarget = settings.pageTranslateTarget || 'tr'
       template.push(
         { label: 'Okuyucu modu', accelerator: 'Ctrl+Alt+R', click: () => this.toggleReader() },
         { label: 'Çevir', accelerator: 'Ctrl+Alt+T', click: () => this.openInternal('translate') },
+        { label: 'Sayfayı çevir', accelerator: 'Ctrl+Alt+Shift+T', enabled: !tab.translating, click: () => this.translatePage() },
+        {
+          label: 'Sayfa çeviri dili',
+          submenu: languages.length
+            ? languages.map((lang) => ({
+              label: lang.name || lang.code,
+              type: 'radio',
+              checked: pageTarget === lang.code,
+              click: () => this.setSetting('pageTranslateTarget', lang.code)
+            }))
+            : [{ label: 'Dil listesi yüklenemedi', enabled: false }]
+        },
+        { label: 'Özgün sayfayı göster', enabled: !!tab.translated, click: () => this.restorePageTranslation() },
         sep()
       )
     }
@@ -2734,7 +3408,12 @@ class NexoraWindow {
   }
 
   openLocalFile(filePath, newTab = false) {
-    const url = pathToFileURL(path.resolve(filePath)).href
+    const resolved = path.resolve(filePath)
+    /* PDF'ler Chromium'un çıplak görüntüleyicisi yerine Nexora PDF
+       görüntüleyicisinde (ek açıklama + form katmanı) açılır. */
+    const url = /\.pdf$/i.test(resolved)
+      ? 'nexora://pdf?path=' + encodeURIComponent(resolved)
+      : pathToFileURL(resolved).href
     if (newTab || !this.activeTab) this.createTab(url)
     else this.loadURL(this.activeTab, url)
   }
@@ -2749,6 +3428,16 @@ class NexoraWindow {
     const result = await this.ctx.archives.open(this.base)
     if (result.ok) this.openArchive(result.info.path)
     else if (result.error) this.toast('Arşiv açılamadı: ' + result.error)
+  }
+
+  async openPdfDialog() {
+    const result = await dialog.showOpenDialog(this.base, {
+      title: 'PDF dosyası aç',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }]
+    })
+    if (result.canceled || !result.filePaths.length) return
+    this.openLocalFile(result.filePaths[0], true)
   }
 
   setSetting(key, value) {
@@ -2774,6 +3463,10 @@ class NexoraWindow {
     if (key === 'httpsUpgrade') {
       this.httpsFallbacks.clear()
       this.httpsFallbackNotified.clear()
+    }
+    if (key === 'tabSleep' && value === false) this.wakeAllSleeping()
+    if (key === 'dohProvider' || key === 'dohServers') {
+      require('./doh').applyDoh(app, settings)
     }
     if ((key === 'safeBrowsing' || key === 'httpsUpgrade' || key === 'safeBrowsingListUrl') && this.ctx.safeBrowsing) {
       this.ctx.safeBrowsing.configure()
@@ -2803,12 +3496,17 @@ class NexoraWindow {
   statePayload() {
     const tabs = []
     for (const tab of this.tabs.values()) {
-      const nav = navState(tab.wc)
+      /* Uyuyan sekmenin geri/ileri durumu uyumadan önceki son durumdur. */
+      const nav = tab.sleeping
+        ? { back: !!tab.sleepBack, forward: !!tab.sleepForward }
+        : navState(tab.wc)
       let audible = !!tab.audible
-      try {
-        audible = audible || tab.wc.isCurrentlyAudible()
-      } catch {
-        /* yoksay */
+      if (!tab.sleeping) {
+        try {
+          audible = audible || tab.wc.isCurrentlyAudible()
+        } catch {
+          /* yoksay */
+        }
       }
       tabs.push({
         id: tab.id,
@@ -2825,13 +3523,18 @@ class NexoraWindow {
         groupId: tab.groupId || null,
         pinned: !!tab.pinned,
         split: tab.id === this.splitId,
+        sleeping: !!tab.sleeping,
+        translated: !!tab.translated,
+        translateTarget: tab.translateTarget || null,
+        translateCount: Number(tab.translateCount || 0),
+        translating: !!tab.translating,
         canGoBack: nav.back,
         canGoForward: nav.forward,
         internal: isInternalURL(tab.url)
       })
     }
     const active = this.activeTab
-    const activeNav = active ? navState(active.wc) : { back: false, forward: false }
+    const activeNav = active && active.wc ? navState(active.wc) : { back: false, forward: false }
     const settings = this.store.get('settings')
     const downloads = this.ctx.downloads.progress()
     const groups = [...this.groups.values()].map((group) => ({
@@ -2853,7 +3556,14 @@ class NexoraWindow {
       maximized: this.base.isMaximized(),
       fullscreen: this.base.isFullScreen(),
       bookmarkBar: !!settings.bookmarkBar,
-      bookmarks: this.store.get('bookmarks', []).map((b) => ({ id: b.id, title: b.title, url: b.url })),
+      bookmarks: this.store.get('bookmarks', []).map((b) => ({
+        id: b.id,
+        title: b.title,
+        url: b.url,
+        folderId: b.folderId || null
+      })),
+      bookmarkFolders: bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+        .map((folder) => ({ id: folder.id, name: folder.name, parentId: folder.parentId || null })),
       downloads,
       adblock: this.ctx.adblock
         ? { enabled: !!this.ctx.adblock.enabled, blocked: this.ctx.adblock.status().blocked }

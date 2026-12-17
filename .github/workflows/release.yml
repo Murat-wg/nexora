@@ -1,0 +1,106 @@
+name: Nexora Yayın
+
+# İmzalı sürüm hattı: secret'lar → dist:signed → zincir doğrulaması →
+# güncelleme hattı uçtan uca → (isteğe bağlı) feed yayını.
+#
+# Zorunlu repository secret'ları (Settings → Secrets and variables → Actions):
+#   CSC_LINK           gerçek kod imzalama sertifikası (base64 .pfx içeriği)
+#   CSC_KEY_PASSWORD   sertifika parolası
+#   NEXORA_UPDATE_URL  gerçek HTTPS feed adresi (ör. https://sunucu/win)
+# İsteğe bağlı:
+#   NEXORA_PUBLISH_TOKEN  feed PUT yetkilendirme anahtarı; tanımlıysa feed
+#                         otomatik yayınlanır, tanımlı değilse yayın elle yapılır.
+#
+# Sürüm çıkarmak için package.json sürümüyle eşleşen `vX.Y.Z` etiği etiketleyin.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: İmzalı sürüm ve güncelleme hattı
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v7
+
+      - name: Node 22 kur
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: Yayın sırları ve sürüm eşleşmesi
+        run: node scripts/check-release.js
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          NEXORA_UPDATE_URL: ${{ secrets.NEXORA_UPDATE_URL }}
+
+      - name: İmzalı derleme
+        run: npm run dist:signed
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          NEXORA_UPDATE_URL: ${{ secrets.NEXORA_UPDATE_URL }}
+
+      - name: İmza zinciri doğrulaması
+        run: node scripts/verify-signature.js --require-valid
+
+      - name: Statik denetimler
+        run: |
+          node scripts/check-parity.js
+          node scripts/test-chrome-api.js
+          node scripts/test-security.js
+          node scripts/test-safe-browsing.js
+
+      - name: Güncelleme hattı uçtan uca
+        run: npm run test:update
+
+      - name: Feed yayını
+        shell: pwsh
+        env:
+          NEXORA_PUBLISH_URL: ${{ secrets.NEXORA_UPDATE_URL }}
+          NEXORA_PUBLISH_TOKEN: ${{ secrets.NEXORA_PUBLISH_TOKEN }}
+        run: |
+          if (-not $env:NEXORA_PUBLISH_TOKEN) {
+            $lines = @(
+              '### Feed yayını',
+              '',
+              'NEXORA_PUBLISH_TOKEN tanımlı değil; feed elle yayınlanacak:',
+              '',
+              '```',
+              'npm run feed:prepare',
+              'npm run feed:publish',
+              '```',
+              ''
+            )
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ($lines -join "`n")
+            Write-Host 'Feed yayını elle yapılacak (NEXORA_PUBLISH_TOKEN yok).'
+            exit 0
+          }
+          npm run feed:prepare
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run feed:publish
+          exit $LASTEXITCODE
+
+      - name: Çıktıları yükle
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-release
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+            artifacts/update/**
+          if-no-files-found: warn

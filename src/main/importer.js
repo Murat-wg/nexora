@@ -27,6 +27,7 @@ try {
 const { readTables, chromeTime } = require('./sqlite-lite')
 const { parseSessionFile, toSessionRecord } = require('./session-import')
 const { createSkipped } = require('./import-skipped')
+const bookmarkTree = require('./bookmarks')
 
 function logError(where, err) {
   console.error(LOG, where + ':', err && err.message ? err.message : err)
@@ -86,45 +87,86 @@ function cleanURL(raw, skipped) {
   }
 }
 
-/** Convert a Chrome/Edge Bookmarks JSON document to Nexora bookmark rows. */
+/** Convert a Chrome/Edge Bookmarks JSON document to Nexora bookmark rows.
+ *  Nested folders are preserved in `folderPath` (root → leaf); the caller
+ *  creates the matching folder rows. Plain arrays and `{ bookmarks: [] }`
+ *  documents are still accepted for backwards compatibility. */
 function parseBookmarksJSON(text, skipped) {
   const data = typeof text === 'string' ? JSON.parse(text) : text
-  if (!data || typeof data !== 'object' || !data.roots || typeof data.roots !== 'object') {
-    throw new Error('Bookmarks JSON kökleri (roots) bulunamadı')
-  }
   const out = []
   const seen = new Set()
 
-  function walk(node) {
-    if (!node || typeof node !== 'object') return
-    if (node.type !== 'folder' && (node.type === 'url' || typeof node.url === 'string')) {
-      const url = cleanURL(node.url, skipped)
-      if (url) {
-        if (seen.has(url)) {
-          if (skipped) skipped.add('duplicate', url)
-        } else if (out.length >= MAX_BOOKMARKS) {
-          if (skipped) skipped.add('cap', url)
-        } else {
-          seen.add(url)
-          const time = chromeTime(node.date_added)
-          out.push({
-            id: crypto.randomUUID(),
-            url,
-            title: String(node.name || url).slice(0, 500),
-            time: time === null ? Date.now() : time
-          })
-        }
-      }
+  function pushURL(raw, name, time, path) {
+    const url = cleanURL(raw, skipped)
+    if (!url) return
+    if (seen.has(url)) {
+      if (skipped) skipped.add('duplicate', url)
+      return
     }
+    if (out.length >= MAX_BOOKMARKS) {
+      if (skipped) skipped.add('cap', url)
+      return
+    }
+    seen.add(url)
+    const folderPath = path.map((part) => bookmarkTree.normalizeName(part)).filter(Boolean).slice(0, 10)
+    out.push({
+      id: crypto.randomUUID(),
+      url,
+      title: String(name || url).slice(0, 500),
+      time: time === null ? Date.now() : time,
+      folderPath
+    })
+  }
+
+  function walk(node, path) {
+    if (!node || typeof node !== 'object') return
+    const isFolder = node.type === 'folder' || Array.isArray(node.children)
+    if (!isFolder && (node.type === 'url' || typeof node.url === 'string')) {
+      pushURL(node.url, node.name, chromeTime(node.date_added), path)
+      return
+    }
+    const name = bookmarkTree.normalizeName(node.name)
+    const next = name ? [...path, name] : path
     if (Array.isArray(node.children)) {
-      for (const child of node.children) walk(child)
+      for (const child of node.children) walk(child, next)
     }
   }
 
-  for (const key of ['bookmark_bar', 'other', 'synced']) {
-    if (data.roots[key]) walk(data.roots[key])
+  if (data && typeof data === 'object' && !Array.isArray(data) && data.roots && typeof data.roots === 'object') {
+    const roots = data.roots
+    /* bookmark_bar kökün adı taşınmaz; diğer kökler görünür klasör olur. */
+    if (roots.bookmark_bar) {
+      if (Array.isArray(roots.bookmark_bar.children)) {
+        for (const child of roots.bookmark_bar.children) walk(child, [])
+      } else {
+        walk(roots.bookmark_bar, [])
+      }
+    }
+    if (roots.other) {
+      if (Array.isArray(roots.other.children)) {
+        for (const child of roots.other.children) walk(child, ['Diğer yer imleri'])
+      } else {
+        walk(roots.other, [])
+      }
+    }
+    if (roots.synced) {
+      if (Array.isArray(roots.synced.children)) {
+        for (const child of roots.synced.children) walk(child, ['Mobil yer imleri'])
+      } else {
+        walk(roots.synced, [])
+      }
+    }
+    return out
   }
-  return out
+
+  const list = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object' && Array.isArray(data.bookmarks) ? data.bookmarks : null
+  if (list) {
+    for (const item of list) walk(item, [])
+    return out
+  }
+  throw new Error('Bookmarks JSON kökleri (roots) bulunamadı')
 }
 
 /** Convert a copied Chrome/Edge History SQLite file to Nexora history rows. */
@@ -414,6 +456,33 @@ class Importer {
       const incoming = parseBookmarksJSON(fs.readFileSync(files[0], 'utf8').replace(/^\uFEFF/, ''), collector)
       const stored = this.store.get('bookmarks', [])
       const existing = Array.isArray(stored) ? stored : []
+      let folders = bookmarkTree.sanitizeFolders(this.store.get('bookmarkFolders', []))
+      let foldersAdded = 0
+
+      /* İçe aktarılan yol (root → leaf) için klasörleri sırayla oluşturur. */
+      const ensureFolder = (path) => {
+        let parentId = null
+        for (const part of Array.isArray(path) ? path : []) {
+          const name = bookmarkTree.normalizeName(part)
+          if (!name) continue
+          const lower = name.toLocaleLowerCase('tr')
+          const existingFolder = folders.find((folder) => (
+            (folder.parentId || null) === (parentId || null) &&
+            folder.name.toLocaleLowerCase('tr') === lower
+          ))
+          if (existingFolder) {
+            parentId = existingFolder.id
+            continue
+          }
+          const created = bookmarkTree.createFolder(folders, { name, parentId })
+          if (!created.ok) break
+          folders = created.folders
+          foldersAdded += 1
+          parentId = created.folder.id
+        }
+        return parentId
+      }
+
       const merged = existing.slice()
       const seen = new Set()
       for (const item of existing) {
@@ -427,7 +496,16 @@ class Importer {
           continue
         }
         seen.add(item.url)
-        merged.push(item)
+        const folderId = Array.isArray(item.folderPath) && item.folderPath.length
+          ? ensureFolder(item.folderPath)
+          : null
+        merged.push({
+          id: item.id,
+          url: item.url,
+          title: item.title,
+          time: item.time,
+          folderId
+        })
         added++
       }
       const final = merged.slice(-MAX_BOOKMARKS)
@@ -435,8 +513,16 @@ class Importer {
         for (const item of merged.slice(0, merged.length - final.length)) collector.add('cap', item.url)
       }
       this.store.set('bookmarks', final)
+      this.store.set('bookmarkFolders', folders)
       this.store.save()
-      return { ok: true, added, total: final.length, skipped: collector.result(), error: null }
+      return {
+        ok: true,
+        added,
+        foldersAdded,
+        total: final.length,
+        skipped: collector.result(),
+        error: null
+      }
     } catch (err) {
       logError('yer imleri', err)
       collector.add('file', label(provider))

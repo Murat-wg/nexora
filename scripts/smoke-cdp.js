@@ -22,6 +22,7 @@ const rangePayload = Buffer.from(
 const rangePayloadHash = crypto.createHash('sha256').update(rangePayload).digest('hex')
 
 const root = path.join(__dirname, '..')
+const pageTranslateScripts = require(path.join(root, 'src', 'main', 'page-translate'))
 const port = Number(process.argv[2] || process.env.NEXORA_CDP_PORT || 9223)
 const base = `http://127.0.0.1:${port}`
 const results = []
@@ -314,7 +315,18 @@ async function openInternal(host, openMethod) {
   await evaluate(ws, `window.nexora.${openMethod}()`)
   const matcher = (t) => t.type === 'page' && t.url.startsWith(`nexora://${host}/`)
   const target = await waitForTarget(matcher)
-  return connect(target.webSocketDebuggerUrl, matcher)
+  const internal = await connect(target.webSocketDebuggerUrl, matcher)
+  /* Hedef URL yayınlandığında preload köprüsü henüz enjekte edilmemiş
+     olabilir; çağıranlar nexora.* kullandığı için bridge'i burada bekleyin. */
+  const ready = await evaluate(internal, `(async () => {
+    const due = Date.now() + 15000
+    while (Date.now() < due && !window.nexora) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return !!window.nexora
+  })()`)
+  if (!ready) throw new Error(`${host} internal bridge hazır olmadı`)
+  return internal
 }
 
 function startLoginServer() {
@@ -567,13 +579,83 @@ async function main() {
       const current = await nexora.profiles.current();
       const made = await nexora.profiles.create('CDP Smoke');
       const id = made && made.profile ? made.profile.id : null;
-      const renamed = id ? await nexora.profiles.rename(id, 'CDP Smoke 2') : null;
       const after = await nexora.profiles.list();
+      const renamed = id ? await nexora.profiles.rename(id, 'CDP Smoke 2') : null;
+      const afterRename = await nexora.profiles.list();
       const removed = id ? await nexora.profiles.remove(id) : null;
-      return { list: list.length, active: current && current.active, made: !!(made && made.ok), renamed: !!renamed, grown: after.length === list.length + 1, removed: !!removed };
+      const afterRemove = await nexora.profiles.list();
+      /* Liste uzunluğu yerine kimliğe göre doğrula; eşzamanlı profil
+         değişiklikleri sıralamayı kaydırsa da sonuç kararlı kalır. */
+      const grown = !!id && after.some((p) => p.id === id);
+      const renamedOk = !!(renamed && renamed.ok) &&
+        afterRename.some((p) => p.id === id && p.name === 'CDP Smoke 2');
+      const removedOk = !!(removed && removed.ok) &&
+        !afterRemove.some((p) => p.id === id);
+      return { list: list.length, active: current && current.active, made: !!(made && made.ok), renamed: renamedOk, grown, removed: removedOk };
     })()`)
     check('profil list/current', r && r.list >= 1 && r.active === true, JSON.stringify(r))
     check('profil create/rename/remove', r && r.made && r.renamed && r.grown && r.removed, JSON.stringify(r))
+  }
+
+  // Yer imi klasörleri: gerçek IPC üzerinden ekle, taşı, sil
+  {
+    const ws = await openInternal('bookmarks', 'openBookmarks')
+    const r = await evaluate(ws, `(async () => {
+      const name = 'CDP Klasör ' + Date.now();
+      const made = await nexora.bookmarks.folders.add({ name });
+      const folderId = made && made.folder ? made.folder.id : null;
+      const url = 'https://cdp-bookmark.example/';
+      const added = await nexora.bookmarks.add({ url, title: 'CDP Yer İmi', folderId });
+      const bookmark = (await nexora.bookmarks.list()).find((item) => item.url === url);
+      const listed = (await nexora.bookmarks.folders.list()).some((folder) => folder.id === folderId);
+      /* Sayfayı gerçek bir kullanıcı tıklamasıyla yenile; DOM'da klasör adını ara. */
+      const rootRow = document.querySelector('[data-folder="root"]');
+      if (rootRow) rootRow.click();
+      const deadline = Date.now() + 4000;
+      let rendered = false;
+      while (Date.now() < deadline) {
+        const host = document.querySelector('#folders');
+        if (host && host.textContent.includes(name)) {
+          rendered = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      /* Çift tıklayarak yeniden adlandır; yeni adı IPC'den doğrula. */
+      let renamed = false;
+      const nameEl = [...document.querySelectorAll('[data-folder-name]')]
+        .find((element) => element.textContent === name);
+      if (nameEl) {
+        nameEl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        nameEl.textContent = name + ' X';
+        nameEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        const renameDeadline = Date.now() + 4000;
+        while (Date.now() < renameDeadline) {
+          const folderList = await nexora.bookmarks.folders.list();
+          if (folderList.some((folder) => folder.id === folderId && folder.name === name + ' X')) {
+            renamed = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+      const moved = bookmark ? await nexora.bookmarks.move({ id: bookmark.id, folderId: null }) : null;
+      const afterMove = (await nexora.bookmarks.list()).find((item) => item.url === url);
+      const removedFolder = folderId ? await nexora.bookmarks.folders.remove(folderId) : null;
+      if (bookmark) await nexora.bookmarks.remove(bookmark.id);
+      return {
+        made: !!(made && made.ok),
+        listed,
+        added: Array.isArray(added),
+        rendered,
+        renamed,
+        bound: !!(bookmark && bookmark.folderId === folderId),
+        moved: !!(moved && moved.ok && afterMove && !afterMove.folderId),
+        removed: !!(removedFolder && removedFolder.ok)
+      };
+    })()`)
+    check('yer imi klasörü ekle/adlandır/taşı/sil', r && r.made && r.listed && r.added && r.rendered && r.renamed && r.bound && r.moved && r.removed, JSON.stringify(r))
   }
 
   // İçe aktarma
@@ -639,10 +721,50 @@ async function main() {
       const found = await nexora.passwords.find('https://cdp-smoke.example');
       const revealed = saved && saved.id ? await nexora.passwords.reveal(saved.id) : null;
       const removed = saved && saved.id ? await nexora.passwords.remove(saved.id) : null;
-      return { available, saved: !!(saved && saved.ok), listed: list.some((x) => x.origin === 'https://cdp-smoke.example'), found: found.length, revealed: revealed && revealed.password === 's3cret', removed: !!removed };
+      const generated = await nexora.passwords.generate({ length: 24 });
+      const strength = generated && generated.password ? await nexora.passwords.strength(generated.password) : null;
+      const noPassword = await nexora.passwords.checkBreach({});
+      return {
+        available,
+        saved: !!(saved && saved.ok),
+        listed: list.some((x) => x.origin === 'https://cdp-smoke.example'),
+        found: found.length,
+        revealed: revealed && revealed.password === 's3cret',
+        removed: !!removed,
+        generated: !!(generated && generated.ok && generated.password.length === 24),
+        strength: strength ? strength.score : -1,
+        breachGuard: !!(noPassword && noPassword.ok === false && /gerekli/i.test(noPassword.error || '')),
+        ui: !!document.querySelector('#genLength') && !!document.querySelector('#genOutput') && !!document.querySelector('#breachBtn')
+      };
     })()`)
     check('şifre safeStorage uygunluğu', r && r.available === true, JSON.stringify(r))
     check('şifre save/list/find/reveal/remove', r && r.saved && r.listed && r.found >= 1 && r.revealed && r.removed, JSON.stringify(r))
+    check('parola üret/güç/sızıntı koruması ve arayüzü', r && r.generated && r.strength >= 3 && r.breachGuard && r.ui, JSON.stringify(r))
+  }
+
+  // Reklam filtresi abonelikleri
+  {
+    const ws = await openInternal('adblock', 'openAdblock')
+    const r = await evaluate(ws, `(async () => {
+      const added = await nexora.adblock.addSubscription('https://cdp-smoke.example/filters.txt', 'CDP liste');
+      const has = !!(added && added.ok && added.id);
+      const listed = has ? (await nexora.adblock.status()).subscriptions.some((x) => x.id === added.id) : false;
+      const toggled = has ? await nexora.adblock.setSubscriptionEnabled(added.id, false) : null;
+      const disabled = !!(toggled && toggled.ok && (toggled.status.subscriptions || []).some((x) => x.id === added.id && x.enabled === false));
+      const removed = has ? await nexora.adblock.removeSubscription(added.id) : null;
+      const gone = !!(removed && removed.ok && !(removed.status.subscriptions || []).some((x) => x.id === added.id));
+      const invalid = await nexora.adblock.addSubscription('http://cdp-smoke.example/filters.txt');
+      return {
+        ui: !!document.querySelector('#subscriptionForm') && !!document.querySelector('#subscriptionList'),
+        has,
+        listed,
+        disabled,
+        gone,
+        rejected: !!(invalid && invalid.ok === false),
+        noAutoFetch: !!(added && added.status.subscriptionRules === 0)
+      };
+    })()`)
+    check('reklam aboneliği ekle/aç-kapat/kaldır ve arayüzü', r && r.ui && r.has && r.listed && r.disabled && r.gone && r.rejected && r.noAutoFetch, JSON.stringify(r))
   }
 
   // Site izinleri
@@ -687,6 +809,43 @@ async function main() {
       return { languages: Array.isArray(languages) ? languages.length : -1, detected: detected || '', text: translated && translated.text, ok: !!(translated && translated.ok) };
     })()`)
     check('çeviri languages/detect/translate', r && r.languages >= 2 && /^(tr|en|de|fr)$/.test(r.detected) && r.ok && /merhaba/i.test(String(r.text || '')), JSON.stringify(r))
+  }
+
+  // Tam sayfa çeviri betikleri: gerçek DOM'da uygula ve geri al
+  {
+    const ws = await openInternal('translate', 'openTranslate')
+    /* Dahili sayfa bağlanır bağlanmaz hazır olmayabilir; betikler ve i18n
+       uygulaması bitmeden okunan metin, geri yükleme karşılaştırmasını
+       yanıltıyordu. Yükleme tamamlanana ve iki ardışık okuma aynı kalana dek
+       bekleyin. */
+    let beforeText = null
+    let previousText = null
+    for (let attempt = 0; attempt < 80 && beforeText === null; attempt += 1) {
+      const state = await evaluate(ws, `(() => {
+        if (!document.body) return null
+        return {
+          complete: document.readyState === 'complete',
+          text: document.body.innerText,
+          options: document.querySelectorAll('#targetLang option').length
+        }
+      })()`)
+      if (state && state.complete && state.options > 0 && state.text) {
+        if (state.text === previousText) beforeText = state.text
+        previousText = state.text
+      }
+      if (beforeText === null) await new Promise((resolve) => setTimeout(resolve, 120))
+    }
+    const collected = await evaluate(ws, pageTranslateScripts.COLLECT_SCRIPT)
+    const nodes = collected && Array.isArray(collected.nodes) ? collected.nodes.slice(0, 3) : []
+    const items = nodes.map((node) => ({ id: node.id, text: 'CDP çeviri ' + node.id }))
+    const applied = await evaluate(ws, pageTranslateScripts.buildApplyScript({ items, title: '', target: 'tr' }, 'tr'))
+    const appliedText = await evaluate(ws, 'document.body.innerText')
+    const restored = await evaluate(ws, pageTranslateScripts.RESTORE_SCRIPT)
+    const restoredText = await evaluate(ws, 'document.body.innerText')
+    const ok = nodes.length >= 1 && applied >= 1 &&
+      appliedText.includes('CDP çeviri') && restored >= 1 && restoredText === beforeText
+    check('tam sayfa çeviri betikleri uygular ve geri alır', ok,
+      JSON.stringify({ nodes: nodes.length, applied, restored, restoredEqual: restoredText === beforeText }))
   }
 
   // Senkronizasyon

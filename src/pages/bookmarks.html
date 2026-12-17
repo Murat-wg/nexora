@@ -10,6 +10,99 @@
     <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
     <link rel="stylesheet" href="shared/pages.css" />
     <style>
+      .head-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .bm-layout {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      @media (max-width: 860px) {
+        .bm-layout {
+          grid-template-columns: 1fr;
+        }
+      }
+      .bm-side {
+        padding: 8px;
+        overflow: hidden;
+      }
+      .bm-tree-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 8px 7px calc(8px + var(--depth, 0) * 14px);
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--muted);
+        font-size: 13px;
+        user-select: none;
+      }
+      .bm-tree-item:hover {
+        background: var(--card-hover);
+        color: var(--text);
+      }
+      .bm-tree-item.active {
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+      .bm-tree-item .icon {
+        display: flex;
+        flex: 0 0 auto;
+        opacity: 0.75;
+      }
+      .bm-folder-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bm-folder-name[contenteditable='true'] {
+        outline: none;
+        border-bottom: 1px dashed var(--accent);
+      }
+      .bm-tree-count {
+        flex: 0 0 auto;
+        font-size: 11px;
+        opacity: 0.7;
+      }
+      .bm-tree-del {
+        flex: 0 0 auto;
+        opacity: 0;
+        padding: 0;
+        width: 20px;
+        height: 20px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .bm-tree-item:hover .bm-tree-del {
+        opacity: 1;
+      }
+      .bm-tree-del:hover {
+        background: var(--hover);
+        color: var(--text);
+      }
+      .folder-form {
+        margin-bottom: 18px;
+      }
+      .folder-form .add-row {
+        align-items: center;
+      }
+      .folder-form .input {
+        flex: 1 1 180px;
+      }
+      .folder-error {
+        margin-top: 8px;
+        color: #ff8a8a;
+        font-size: 12px;
+      }
       .add-row {
         display: flex;
         gap: 8px;
@@ -17,7 +110,7 @@
         align-items: center;
       }
       .add-row .input {
-        flex: 1 1 200px;
+        flex: 1 1 180px;
       }
       .row-title[contenteditable='true'] {
         outline: none;
@@ -26,6 +119,38 @@
       .row-title[contenteditable='true']:focus {
         background: var(--accent-soft);
         border-radius: 4px;
+      }
+      .bm-tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: var(--hover);
+        color: var(--muted);
+        font-size: 11px;
+        vertical-align: 1px;
+        max-width: 240px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bm-move {
+        max-width: 150px;
+        height: 26px;
+        padding: 0 6px;
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        background: var(--card);
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .bm-move:hover {
+        color: var(--text);
+      }
+      .bm-empty {
+        padding: 40px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
       }
     </style>
   </head>
@@ -37,27 +162,51 @@
           <h2>Yer imleri</h2>
           <p id="count">Yükleniyor…</p>
         </div>
-        <button class="btn" id="importBtn">İçe aktar</button>
+        <div class="head-actions">
+          <button class="btn" id="newFolderBtn">Yeni klasör</button>
+          <button class="btn" id="importBtn">İçe aktar</button>
+        </div>
       </div>
 
-      <div class="card" style="margin-bottom: 18px">
+      <div class="card folder-form" id="folderForm" hidden>
         <div class="card-body" style="padding-top: 16px">
           <div class="add-row">
-            <input class="input" id="newUrl" placeholder="Adres (ör. example.com)" spellcheck="false" autocomplete="off" />
-            <input class="input" id="newTitle" placeholder="Ad (isteğe bağlı)" autocomplete="off" />
-            <button class="btn primary" id="addBtn">Ekle</button>
+            <input class="input" id="folderName" placeholder="Klasör adı" maxlength="80" autocomplete="off" />
+            <select class="input" id="folderParent" style="flex: 0 1 220px"></select>
+            <button class="btn primary" id="folderCreate">Oluştur</button>
+            <button class="btn ghost" id="folderCancel">İptal</button>
           </div>
+          <div class="folder-error" id="folderError" hidden></div>
         </div>
       </div>
 
-      <div class="toolbar">
-        <div class="search">
-          <span id="searchIcon"></span>
-          <input class="input" id="q" type="text" placeholder="Yer imlerinde ara" spellcheck="false" autocomplete="off" />
+      <div class="bm-layout">
+        <aside class="card bm-side">
+          <div id="folders"></div>
+        </aside>
+
+        <div>
+          <div class="card" style="margin-bottom: 18px">
+            <div class="card-body" style="padding-top: 16px">
+              <div class="add-row">
+                <input class="input" id="newUrl" placeholder="Adres (ör. example.com)" spellcheck="false" autocomplete="off" />
+                <input class="input" id="newTitle" placeholder="Ad (isteğe bağlı)" autocomplete="off" />
+                <select class="input" id="newFolder" style="flex: 0 1 200px"></select>
+                <button class="btn primary" id="addBtn">Ekle</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search">
+              <span id="searchIcon"></span>
+              <input class="input" id="q" type="text" placeholder="Yer imlerinde ara" spellcheck="false" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="list" class="fade-in"></div>
         </div>
       </div>
-
-      <div id="list" class="fade-in"></div>
     </div>
 
     <script src="shared/pages.js"></script>

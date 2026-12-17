@@ -9,10 +9,16 @@ const {
   isExecutableFile, safeWebDAVURL
 } = require('./util')
 const { openWithStatus, applyOpenWith } = require('./file-assoc')
+const { defaultBrowserStatus, applyDefaultBrowser, openDefaultBrowserSettings } = require('./default-browser')
+const drm = require('./drm')
 const { normalizeSkipped } = require('./import-skipped')
 const updater = require('./updater')
 const { isPrivateHost } = require('./http-safety')
 const { categoryFor } = require('./downloads')
+const { createChromeApi } = require('./chrome-api')
+const bookmarkTree = require('./bookmarks')
+const passwordTools = require('./password-tools')
+const httpsFirst = require('./https-first')
 
 function registerIpc(ctx) {
   const winFor = (event) => ctx.windowForWebContents(event.sender)
@@ -54,6 +60,21 @@ function registerIpc(ctx) {
     return result
   }
 
+  /* ------------------------- chrome.* köprüsü ------------------------ */
+  const chromeApi = createChromeApi(ctx)
+  ipcMain.handle('chrome:tabs', (e, message) => chromeApi.handle('tabs', e, message))
+  ipcMain.handle('chrome:storage', (e, message) => chromeApi.handle('storage', e, message))
+  ipcMain.handle('chrome:runtime', (e, message) => chromeApi.handle('runtime', e, message))
+  ipcMain.handle('chrome:action', (e, message) => chromeApi.handle('action', e, message))
+  ipcMain.handle('chrome:context-menus', (e, message) => chromeApi.handle('contextMenus', e, message))
+  ipcMain.handle('chrome:scripting', (e, message) => chromeApi.handle('scripting', e, message))
+  ipcMain.handle('chrome:web-navigation', (e, message) => chromeApi.handle('webNavigation', e, message))
+  ipcMain.handle('chrome:web-request', (e, message) => chromeApi.handle('webRequest', e, message))
+  ipcMain.handle('chrome:permissions', (e, message) => chromeApi.handle('permissions', e, message))
+  ipcMain.handle('chrome:side-panel', (e, message) => chromeApi.handle('sidePanel', e, message))
+  ipcMain.handle('chrome:offscreen', (e, message) => chromeApi.handle('offscreen', e, message))
+  ipcMain.handle('chrome:dnr', (e, message) => chromeApi.handle('declarativeNetRequest', e, message))
+
   /* ----------------------------- chrome ----------------------------- */
 
   ipcMain.on('chrome:ready', (e) => {
@@ -65,6 +86,14 @@ function registerIpc(ctx) {
     const win = winFor(e)
     if (win && Number.isFinite(height)) {
       win.chromeHeight = Math.round(height)
+      win.updateLayout()
+    }
+  })
+
+  ipcMain.on('chrome:sidebar', (e, width) => {
+    const win = winFor(e)
+    if (win && Number.isFinite(width)) {
+      win.sidebarWidth = Math.min(360, Math.max(0, Math.round(width)))
       win.updateLayout()
     }
   })
@@ -465,6 +494,147 @@ function registerIpc(ctx) {
     return win.continueBlocked(String(target))
   })
 
+  /* --------------------------- HTTPS-First --------------------------- */
+
+  ipcMain.handle('internal:https-first:list', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const list = win ? win.getHttpsExceptions() : []
+    return httpsFirst.describeExceptions(list, Date.now())
+  })
+
+  ipcMain.handle('internal:https-first:continue', (event, arg) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const target = typeof arg === 'string' ? arg : arg && arg.url
+    const ttlDays = arg && typeof arg === 'object' ? arg.ttlDays : undefined
+    if (!win || !target) return false
+    return win.continueHttpWarning(String(target), ttlDays)
+  })
+
+  ipcMain.handle('internal:https-first:remove', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return []
+    return httpsFirst.describeExceptions(win.removeHttpsException(String(host == null ? '' : host)), Date.now())
+  })
+
+  ipcMain.handle('internal:https-first:clear', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return []
+    return httpsFirst.describeExceptions(win.clearHttpsExceptions(), Date.now())
+  })
+
+  /* ------------------------- bellek tasarrufu ------------------------ */
+
+  ipcMain.handle('internal:memory-saver:status', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return win ? win.memorySaverStatus() : null
+  })
+
+  ipcMain.handle('internal:memory-saver:sleep-all', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.sleepAllEligible()
+    return win.memorySaverStatus()
+  })
+
+  ipcMain.handle('internal:memory-saver:wake-all', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.wakeAllSleeping()
+    return win.memorySaverStatus()
+  })
+
+  ipcMain.handle('internal:memory-saver:reset-stats', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return null
+    win.resetMemoryStats()
+    return win.memorySaverStatus()
+  })
+
+  ipcMain.handle('internal:memory-saver:exceptions:list', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return { exceptions: win ? win.memorySaverExceptions() : [] }
+  })
+
+  ipcMain.handle('internal:memory-saver:exceptions:add', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return { ok: false, reason: 'Pencere yok', exceptions: [] }
+    return win.addMemorySaverException(host)
+  })
+
+  ipcMain.handle('internal:memory-saver:exceptions:remove', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return { ok: false, reason: 'Pencere yok', exceptions: [] }
+    return win.removeMemorySaverException(host)
+  })
+
+  /* ----------------------- PDF görüntüleyici katmanı ------------------- */
+
+  ipcMain.handle('internal:pdf:info', (event, filePath) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.open(filePath)
+  })
+
+  ipcMain.handle('internal:pdf:pick', async (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    const { canceled, filePaths } = await dialog.showOpenDialog(win ? win.base : null, {
+      title: 'PDF dosyası seç',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF belgesi', extensions: ['pdf'] }]
+    })
+    if (canceled || !filePaths.length) return { canceled: true }
+    return { canceled: false, path: path.resolve(filePaths[0]) }
+  })
+
+  ipcMain.handle('internal:pdf:save', (event, arg) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.save(arg && arg.id, arg && arg.record)
+  })
+
+  ipcMain.handle('internal:pdf:clear', (event, id) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    return ctx.pdf.clear(id)
+  })
+
+  ipcMain.handle('internal:pdf:export', async (event, arg) => {
+    requireInternal(event)
+    if (!ctx.pdf) return { error: 'PDF görüntüleyici kullanılamıyor' }
+    const exported = ctx.pdf.exportText(arg && arg.id, arg && arg.record)
+    if (exported.error) return exported
+    let defaultPath = exported.filename
+    try {
+      defaultPath = path.join(app.getPath('documents'), exported.filename)
+    } catch {
+      /* varsayılan ad yeterli */
+    }
+    try {
+      const result = await dialog.showSaveDialog({
+        title: 'PDF ek açıklamalarını dışa aktar',
+        defaultPath,
+        filters: [{ name: 'Nexora PDF kaydı', extensions: ['json'] }]
+      })
+      if (result.canceled || !result.filePath) return { cancelled: true }
+      fs.writeFileSync(result.filePath, exported.content, 'utf8')
+      return { ok: true, path: result.filePath, count: exported.count }
+    } catch (err) {
+      return { error: err.message || String(err) }
+    }
+  })
+
   /* --------------------------- ilk kurulum ---------------------------- */
 
   ipcMain.handle('internal:setup:status', (event) => {
@@ -613,6 +783,33 @@ function registerIpc(ctx) {
     const win = winFor(event)
     if (win) win.setSetting('fileAssociations', value)
     return applyOpenWith(value)
+  })
+
+  /* --------------------- varsayilan tarayici kaydi -------------------- */
+
+  ipcMain.handle('internal:default-browser:status', (event) => {
+    requireInternal(event)
+    return defaultBrowserStatus()
+  })
+
+  ipcMain.handle('internal:default-browser:set', (event, enabled) => {
+    requireInternal(event)
+    const value = !!enabled
+    const win = winFor(event)
+    if (win) win.setSetting('defaultBrowser', value)
+    else {
+      const settings = ctx.store.get('settings') || {}
+      ctx.store.set('settings', { ...settings, defaultBrowser: value })
+    }
+    const result = applyDefaultBrowser(value)
+    /* Kayitlar yazildiktan sonra son adim (UserChoice) icin Ayarlar acilir. */
+    if (value && result && result.applied) openDefaultBrowserSettings()
+    return result
+  })
+
+  ipcMain.handle('internal:default-browser:open-settings', (event) => {
+    requireInternal(event)
+    return openDefaultBrowserSettings()
   })
 
   /* ----------------------- tanılama ve telemetri ---------------------- */
@@ -769,6 +966,29 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:passwords:available', (event) => {
     requireInternal(event)
     return ctx.passwords.available()
+  })
+
+  ipcMain.handle('internal:passwords:generate', (event, options) => {
+    requireInternal(event)
+    return passwordTools.generatePassword(options || {})
+  })
+
+  ipcMain.handle('internal:passwords:strength', (event, password) => {
+    requireInternal(event)
+    return passwordTools.estimateStrength(password)
+  })
+
+  ipcMain.handle('internal:passwords:check-breach', async (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    let password = typeof source.password === 'string' ? source.password : ''
+    if (!password && source.id) {
+      const entry = ctx.passwords.peek(source.id)
+      if (!entry) return { ok: false, count: 0, error: 'Parola bulunamadı' }
+      password = entry.password
+    }
+    if (!password) return { ok: false, count: 0, error: 'Parola gerekli' }
+    return passwordTools.checkPasswordBreach(password)
   })
 
   ipcMain.handle('internal:passwords:list', (event) => {
@@ -931,10 +1151,14 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:bookmarks:add', (event, arg) => {
     requireInternal(event)
     const list = ctx.store.get('bookmarks', [])
-    const url = String(arg && arg.url ? arg.url : '')
+    const source = arg && typeof arg === 'object' ? arg : {}
+    const url = String(source.url ? source.url : '')
     if (!url) return list
     if (list.some((b) => b.url === url)) return list
-    list.unshift({ id: crypto.randomUUID(), url, title: arg.title || prettyURL(url), time: Date.now() })
+    const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+    const folderId = bookmarkTree.folderById(folders, source.folderId) ? String(source.folderId) : null
+    const title = typeof source.title === 'string' && source.title.trim() ? source.title.trim() : prettyURL(url)
+    list.unshift({ id: crypto.randomUUID(), url, title, time: Date.now(), folderId })
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
@@ -943,11 +1167,32 @@ function registerIpc(ctx) {
   ipcMain.handle('internal:bookmarks:update', (event, arg) => {
     requireInternal(event)
     const list = ctx.store.get('bookmarks', [])
-    const item = list.find((b) => b.id === arg.id)
-    if (item && typeof arg.title === 'string') item.title = arg.title
+    const source = arg && typeof arg === 'object' ? arg : {}
+    const item = list.find((b) => b.id === source.id)
+    if (item && typeof source.title === 'string') item.title = source.title
+    if (item && Object.prototype.hasOwnProperty.call(source, 'folderId')) {
+      const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+      item.folderId = bookmarkTree.folderById(folders, source.folderId) ? String(source.folderId) : null
+    }
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
+  })
+
+  ipcMain.handle('internal:bookmarks:move', (event, arg) => {
+    requireInternal(event)
+    const folders = bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+    const result = bookmarkTree.moveBookmark(
+      ctx.store.get('bookmarks', []),
+      arg && arg.id,
+      arg && arg.folderId,
+      folders
+    )
+    if (result.ok) {
+      ctx.store.set('bookmarks', result.bookmarks)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, bookmarks: result.bookmarks, error: result.error || null }
   })
 
   ipcMain.handle('internal:bookmarks:remove', (event, id) => {
@@ -956,6 +1201,59 @@ function registerIpc(ctx) {
     ctx.store.set('bookmarks', list)
     ctx.refreshChrome()
     return list
+  })
+
+  ipcMain.handle('internal:bookmarks:import', async (event) => {
+    requireInternal(event)
+    if (!ctx.importer) return { ok: false, error: 'İçe aktarma kullanılamıyor' }
+    return ctx.importer.pickAndImportBookmarks('chrome')
+  })
+
+  ipcMain.handle('internal:bookmark-folders:list', (event) => {
+    requireInternal(event)
+    return bookmarkTree.sanitizeFolders(ctx.store.get('bookmarkFolders', []))
+  })
+
+  ipcMain.handle('internal:bookmark-folders:add', (event, arg) => {
+    requireInternal(event)
+    const result = bookmarkTree.createFolder(ctx.store.get('bookmarkFolders', []), arg)
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, folders: result.folders, folder: result.folder || null, error: result.error || null }
+  })
+
+  ipcMain.handle('internal:bookmark-folders:update', (event, arg) => {
+    requireInternal(event)
+    const result = bookmarkTree.updateFolder(ctx.store.get('bookmarkFolders', []), arg)
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.refreshChrome()
+    }
+    return { ok: result.ok, folders: result.folders, folder: result.folder || null, error: result.error || null }
+  })
+
+  ipcMain.handle('internal:bookmark-folders:remove', (event, id) => {
+    requireInternal(event)
+    const result = bookmarkTree.removeFolder(
+      ctx.store.get('bookmarkFolders', []),
+      ctx.store.get('bookmarks', []),
+      id
+    )
+    if (result.ok) {
+      ctx.store.set('bookmarkFolders', result.folders)
+      ctx.store.set('bookmarks', result.bookmarks)
+      ctx.refreshChrome()
+    }
+    return {
+      ok: result.ok,
+      folders: result.folders,
+      bookmarks: result.bookmarks,
+      folder: result.folder || null,
+      moved: Number(result.moved) || 0,
+      error: result.error || null
+    }
   })
 
   ipcMain.handle('internal:downloads:list', (event) => {
@@ -1487,6 +1785,33 @@ function registerIpc(ctx) {
     return ctx.adblock.test(url)
   })
 
+  ipcMain.handle('internal:adblock:add-subscription', (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    return ctx.adblock.addSubscription(source.url, source.title)
+  })
+
+  ipcMain.handle('internal:adblock:remove-subscription', (event, id) => {
+    requireInternal(event)
+    return ctx.adblock.removeSubscription(id)
+  })
+
+  ipcMain.handle('internal:adblock:toggle-subscription', (event, input) => {
+    requireInternal(event)
+    const source = input && typeof input === 'object' ? input : {}
+    return ctx.adblock.setSubscriptionEnabled(source.id, !!source.enabled)
+  })
+
+  ipcMain.handle('internal:adblock:refresh-subscription', (event, id) => {
+    requireInternal(event)
+    return ctx.adblock.refreshSubscription(id)
+  })
+
+  ipcMain.handle('internal:adblock:refresh-subscriptions', (event) => {
+    requireInternal(event)
+    return ctx.adblock.refreshAllSubscriptions()
+  })
+
   /* ---------------------------- AI asistanı --------------------------- */
 
   ipcMain.handle('internal:ai:status', (event) => {
@@ -1680,6 +2005,56 @@ function registerIpc(ctx) {
     } catch {
       return { ok: false, error: 'Şifre kaydedilemedi' }
     }
+  })
+
+  /* ------------------------------ DRM / EME ---------------------------- */
+
+  ipcMain.handle('internal:drm:status', (event) => {
+    requireInternal(event)
+    return { widevine: drm.widevineStatus(), stats: drm.statsSnapshot() }
+  })
+
+  /* Sayfa EME isteğini bildirir; yalnızca CDM yoksa ve daha önce
+     bildirilmediyse sayfaya bilgi çubuğu enjekte edilir. */
+  ipcMain.handle('web:drm:report', async (event, keySystem) => {
+    const origin = senderOrigin(event)
+    if (!origin) return { ok: false, error: 'yetkisiz' }
+    const ks = String(keySystem || '').slice(0, 160)
+    if (!drm.isDrmKeySystem(ks)) return { ok: true, notify: false }
+    drm.recordReport()
+    if (drm.widevineStatus().available) return { ok: true, notify: false }
+    let url = ''
+    try {
+      url = (event.senderFrame && event.senderFrame.url) || event.sender.getURL() || ''
+    } catch {
+      url = ''
+    }
+    const notified = await drm.notify(event.sender, url, ks)
+    return { ok: true, notify: notified }
+  })
+
+  /* Yalnızca bilgi çubuğu gösterilmiş sayfada ve sınırlı sayıda çalışır;
+     açılacak adres sayfanın kendi adresidir, sayfa tarafından verilmez. */
+  ipcMain.handle('web:drm:open-external', async (event) => {
+    const origin = senderOrigin(event)
+    if (!origin) return { ok: false, error: 'yetkisiz' }
+    let url = ''
+    try {
+      url = (event.senderFrame && event.senderFrame.url) || event.sender.getURL() || ''
+    } catch {
+      url = ''
+    }
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'geçersiz adres' }
+    if (!drm.canOpen(event.sender, url)) return { ok: false, error: 'önce bilgi çubuğu gösterilmeli' }
+    drm.noteOpen(event.sender, url)
+    const isDefault = () => {
+      try {
+        return defaultBrowserStatus().isDefault
+      } catch {
+        return false
+      }
+    }
+    return drm.openInSystemBrowser(url, { isDefault })
   })
 
   /* -------------------------- geliştirici araçları -------------------- */

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' nexora:; img-src data: blob: nexora:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src nexora:; connect-src 'self' nexora:"
+    />
+    <title>PDF Görüntüleyici</title>
+    <link rel="icon" type="image/svg+xml" href="shared/favicon.svg" />
+    <link rel="stylesheet" href="shared/pages.css" />
+    <link rel="stylesheet" href="pdf.css" />
+  </head>
+  <body class="pdf-body">
+    <div id="top"></div>
+
+    <div class="pdf-shell" id="shell" hidden>
+      <div class="pdf-toolbar" role="toolbar" aria-label="PDF araçları">
+        <div class="tb-group page-group">
+          <button class="tb-btn" id="prevPageBtn" type="button" title="Önceki sayfa (PageUp)" aria-label="Önceki sayfa">‹</button>
+          <input
+            class="tb-page-input"
+            id="pageInput"
+            type="number"
+            min="1"
+            step="1"
+            value="1"
+            aria-label="Sayfa numarası"
+          />
+          <span class="tb-page-total" id="pageTotal">/ 1</span>
+          <button class="tb-btn" id="nextPageBtn" type="button" title="Sonraki sayfa (PageDown)" aria-label="Sonraki sayfa">›</button>
+        </div>
+
+        <div class="tb-sep" aria-hidden="true"></div>
+
+        <div class="tb-group tools-group" id="toolButtons" role="group" aria-label="Araçlar">
+          <button class="tb-btn tool-btn" type="button" data-tool="select" title="Seç ve taşı (V)">Seç</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="highlight" title="Vurgu (H)">Vurgu</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="underline" title="Altı çizili (U)">Altı</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="strikeout" title="Üstü çizili (S)">Üstü</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="note" title="Not ekle (N)">Not</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="textbox" title="Metin kutusu ekle (T)">Metin</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="ink" title="Serbest çizim (D)">Çizim</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="form" title="Form alanı ekle (F)">Form</button>
+          <button class="tb-btn tool-btn" type="button" data-tool="erase" title="Sil (X)">Sil</button>
+        </div>
+
+        <div class="tb-sep" aria-hidden="true"></div>
+
+        <div class="tb-group">
+          <label class="tb-label" for="formType">Form türü</label>
+          <select class="tb-select" id="formType" title="Eklenecek form alanı türü">
+            <option value="text">Metin alanı</option>
+            <option value="checkbox">Onay kutusu</option>
+            <option value="signature">İmza alanı</option>
+          </select>
+        </div>
+
+        <div class="tb-group colors-group" id="colorButtons" role="group" aria-label="Ek açıklama rengi"></div>
+
+        <div class="tb-group opacity-group">
+          <label class="tb-label" for="opacityRange">Opaklık</label>
+          <input id="opacityRange" type="range" min="0.2" max="1" step="0.05" value="0.55" />
+        </div>
+
+        <div class="tb-spacer"></div>
+
+        <div class="tb-group zoom-group">
+          <button class="tb-btn" id="zoomOutBtn" type="button" title="Uzaklaştır" aria-label="Uzaklaştır">−</button>
+          <button class="tb-btn" id="zoomResetBtn" type="button" title="Sığdır (%100)" aria-label="Sığdır">%100</button>
+          <button class="tb-btn" id="zoomInBtn" type="button" title="Yakınlaştır" aria-label="Yakınlaştır">+</button>
+        </div>
+        <button class="btn" id="openPdfBtn" type="button">PDF Aç</button>
+      </div>
+
+      <div class="pdf-status notice" id="status" hidden></div>
+
+      <div class="pdf-main">
+        <div class="stage-wrap" id="stageWrap">
+          <div class="page-stage" id="pageStage">
+            <iframe
+              id="pdfFrame"
+              class="page-frame"
+              title="PDF sayfası"
+              referrerpolicy="no-referrer"
+            ></iframe>
+            <div id="pageLayer" class="page-layer" data-tool="select" aria-label="Ek açıklama ve form katmanı"></div>
+            <div id="frameLoading" class="frame-loading">Sayfa yükleniyor…</div>
+          </div>
+        </div>
+
+        <aside class="pdf-side" id="pdfSide" aria-label="PDF paneli">
+          <section class="side-card">
+            <h3>Belge</h3>
+            <div class="doc-name" id="docName">—</div>
+            <div class="doc-meta" id="docMeta"></div>
+            <div class="doc-counts" id="docCounts"></div>
+            <div class="save-row">
+              <span class="save-pill" id="saveState">Kaydedildi</span>
+            </div>
+            <div class="side-actions">
+              <button class="btn" id="exportBtn" type="button">JSON dışa aktar</button>
+              <button class="btn danger" id="clearBtn" type="button">Temizle</button>
+            </div>
+            <p class="side-hint">
+              Ek açıklamalar ve form değerleri orijinal PDF dosyasına yazılmaz; profil klasöründe yan kayıt
+              olarak saklanır. İşlemler tamamen cihazınızda yapılır, hiçbir veri dışarı gönderilmez.
+            </p>
+          </section>
+
+          <section class="side-card">
+            <h3 id="inspectorTitle">Seçili öğe</h3>
+            <div id="inspector"></div>
+          </section>
+
+          <section class="side-card">
+            <h3>Form alanları <span class="count-badge" id="fieldCount">0</span></h3>
+            <div id="fieldList" class="side-list"></div>
+          </section>
+
+          <section class="side-card" id="detectedCard" hidden>
+            <h3>Belgede algılanan alanlar <span class="count-badge" id="detectedCount">0</span></h3>
+            <div id="detectedList" class="side-list"></div>
+            <p class="side-hint">
+              PDF içindeki AcroForm alan adlarını tıklanabilir bir alan olarak sayfaya ekleyip doldurabilirsiniz.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <div class="pdf-empty-wrap" id="emptyWrap">
+      <div class="empty pdf-empty">
+        <div class="pdf-empty-icon" id="emptyIcon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="46" height="46">
+            <path d="M12 5h16l8 8v30H12z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M28 5v8h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+            <path d="M17 29h14M17 35h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <strong id="emptyTitle">PDF görüntüleyici</strong>
+        <span id="emptyText">Yerel bir PDF dosyası açarak ek açıklama ekleyin, form doldurun ve imzalayın.</span>
+        <button class="btn primary" id="pickEmptyBtn" type="button">PDF dosyası aç</button>
+      </div>
+    </div>
+
+    <script src="shared/pages.js"></script>
+    <script src="pdf.js"></script>
+  </body>
+</html>

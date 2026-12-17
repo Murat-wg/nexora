@@ -197,6 +197,27 @@ class PasswordManager {
     }
   }
 
+  /**
+   * Parolayı kullanım sayacını artırmadan döndürür. Yalnızca ana süreçteki
+   * sızıntı denetimi gibi işlemler içindir; IPC'ye doğrudan bağlanmaz.
+   */
+  peek(id) {
+    try {
+      const entry = this._load().find((item) => item.id === String(id))
+      if (!entry) return null
+      const password = this._decrypt(entry.cipher)
+      if (password === null) return null
+      return {
+        id: entry.id,
+        origin: entry.origin,
+        username: entry.username,
+        password
+      }
+    } catch {
+      return null
+    }
+  }
+
   save(input) {
     try {
       const origin = normalizeOrigin(input && input.origin)

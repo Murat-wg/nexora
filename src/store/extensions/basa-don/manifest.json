@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Başa Dön",
+  "version": "1.0.0",
+  "description": "Uzun sayfalarda sağ alta sabit bir yukarı çık düğmesi ekler.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
