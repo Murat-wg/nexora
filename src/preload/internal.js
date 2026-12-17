@@ -138,7 +138,10 @@ if (internal) {
       status: () => invoke('internal:memory-saver:status'),
       sleepAll: () => invoke('internal:memory-saver:sleep-all'),
       wakeAll: () => invoke('internal:memory-saver:wake-all'),
-      resetStats: () => invoke('internal:memory-saver:reset-stats')
+      resetStats: () => invoke('internal:memory-saver:reset-stats'),
+      listExceptions: () => invoke('internal:memory-saver:exceptions:list'),
+      addException: (host) => invoke('internal:memory-saver:exceptions:add', host),
+      removeException: (host) => invoke('internal:memory-saver:exceptions:remove', host)
     },
 
     adblock: {

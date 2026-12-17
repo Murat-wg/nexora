@@ -558,6 +558,26 @@ function registerIpc(ctx) {
     return win.memorySaverStatus()
   })
 
+  ipcMain.handle('internal:memory-saver:exceptions:list', (event) => {
+    requireInternal(event)
+    const win = winFor(event)
+    return { exceptions: win ? win.memorySaverExceptions() : [] }
+  })
+
+  ipcMain.handle('internal:memory-saver:exceptions:add', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return { ok: false, reason: 'Pencere yok', exceptions: [] }
+    return win.addMemorySaverException(host)
+  })
+
+  ipcMain.handle('internal:memory-saver:exceptions:remove', (event, host) => {
+    requireInternal(event)
+    const win = winFor(event)
+    if (!win) return { ok: false, reason: 'Pencere yok', exceptions: [] }
+    return win.removeMemorySaverException(host)
+  })
+
   /* ----------------------- PDF görüntüleyici katmanı ------------------- */
 
   ipcMain.handle('internal:pdf:info', (event, filePath) => {

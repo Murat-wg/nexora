@@ -687,6 +687,9 @@ class NexoraWindow {
     } catch {
       system = null
     }
+    const active = this.activeTab()
+    const activeUrl = String((active && active.url) || '')
+    const activeHost = /^(?:https?|file):/i.test(activeUrl) ? memorySaver.normalizeHost(activeUrl) : ''
     return {
       mode: config.mode,
       label: config.label,
@@ -700,7 +703,9 @@ class NexoraWindow {
       woken: stats.woken,
       lastSleepAt: stats.lastSleepAt,
       lastWakeAt: stats.lastWakeAt,
-      system
+      system,
+      exceptions: this.memorySaverExceptions(),
+      activeHost
     }
   }
 
@@ -733,7 +738,44 @@ class NexoraWindow {
     if (tab.id === this.activeId || tab.id === this.splitId) return false
     if (tab.viewAttached) return false
     if (tab.pinned || tab.audible || tab.loading || tab.crashed) return false
+    const url = String(tab.url || '')
+    if (this.isMemorySaverExcepted(url)) return false
     return /^(?:https?|file):/i.test(String(tab.url || ''))
+  }
+
+  memorySaverExceptions() {
+    if (this.incognito) return memorySaver.normalizeExceptions(this.memorySaverExceptionsMem)
+    return memorySaver.normalizeExceptions(this.store.get('memorySaverExceptions'))
+  }
+
+  isMemorySaverExcepted(url) {
+    return memorySaver.matchesException(url, this.memorySaverExceptions())
+  }
+
+  addMemorySaverException(hostOrUrl) {
+    const raw = String(hostOrUrl || '').trim()
+    if (/^(?:nexora|about|chrome|edge|devtools|data|blob|javascript):/i.test(raw)) {
+      return { ok: false, reason: 'Yalnızca web siteleri eklenebilir', exceptions: this.memorySaverExceptions() }
+    }
+    const result = memorySaver.addException(this.memorySaverExceptions(), hostOrUrl)
+    if (!result.ok) return result
+    if (this.incognito) this.memorySaverExceptionsMem = result.exceptions
+    else {
+      this.store.set('memorySaverExceptions', result.exceptions)
+      this.store.flush()
+    }
+    return result
+  }
+
+  removeMemorySaverException(hostOrUrl) {
+    const result = memorySaver.removeException(this.memorySaverExceptions(), hostOrUrl)
+    if (!result.ok) return result
+    if (this.incognito) this.memorySaverExceptionsMem = result.exceptions
+    else {
+      this.store.set('memorySaverExceptions', result.exceptions)
+      this.store.flush()
+    }
+    return result
   }
 
   /* Arka planda süresi dolan sekmelerin renderer süreçlerini kapatır.

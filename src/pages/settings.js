@@ -248,6 +248,19 @@ function memorySaverText(s) {
   return parts.join(' · ')
 }
 
+function renderMemorySaverExceptions(list) {
+  const el = $('#memorySaverExceptionsList')
+  if (!el) return
+  const entries = Array.isArray(list) ? list : []
+  if (!entries.length) {
+    el.innerHTML = '<div class="desc">İstisna yok. Eklediğiniz siteler asla uyutulmaz.</div>'
+    return
+  }
+  el.innerHTML = entries.map((host) =>
+    `<div class="setting" style="padding-left:0;padding-right:0"><div class="setting-main"><div class="label">${esc(host)}</div><div class="desc">Bu site ve alt alan adları uyutulmaz</div></div><div class="setting-control"><button class="btn" type="button" data-memory-exc-remove="${esc(host)}">Kaldır</button></div></div>`
+  ).join('')
+}
+
 async function renderMemorySaverStatus(next) {
   const el = $('#memorySaverStats')
   if (!el) return
@@ -261,6 +274,7 @@ async function renderMemorySaverStatus(next) {
   }
   memorySaverState = state
   el.textContent = memorySaverText(state)
+  renderMemorySaverExceptions(state && state.exceptions)
 }
 
 function render() {
@@ -412,6 +426,20 @@ function render() {
             <button class="btn" id="sleepAllTabsBtn" type="button">Şimdi uyut</button>
             <button class="btn" id="wakeAllTabsBtn" type="button">Tümünü uyandır</button>
             <button class="btn" id="resetMemoryStatsBtn" type="button">İstatistikleri sıfırla</button>
+          </div>
+        </div>
+        <div class="setting" style="align-items:flex-start">
+          <div class="setting-main">
+            <div class="label" data-no-i18n>Bu siteler asla uyumasın</div>
+            <div class="desc">Listedeki siteler arka plandayken bile uyutulmaz (Chrome "her zaman etkin tut" benzeri). Alt alan adları da eşleşir.</div>
+            <div id="memorySaverExceptionsList" style="margin-top:8px"></div>
+          </div>
+          <div class="setting-control" style="flex-direction:column;align-items:flex-end;gap:8px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="input" id="memorySaverExcInput" type="text" placeholder="ornek.com" style="width:220px" />
+              <button class="btn" id="memorySaverExcAdd" type="button">Ekle</button>
+            </div>
+            <button class="btn" id="memorySaverExcAddCurrent" type="button">Etkin siteyi ekle</button>
           </div>
         </div>
         <div class="setting">
@@ -734,6 +762,35 @@ function wire() {
     if (event.target.closest('#resetMemoryStatsBtn')) {
       const state = api.memorySaver ? await api.memorySaver.resetStats() : null
       await renderMemorySaverStatus(state)
+      return
+    }
+
+    if (event.target.closest('#memorySaverExcAdd')) {
+      const input = $('#memorySaverExcInput')
+      const value = input ? String(input.value || '').trim() : ''
+      if (value) {
+        const result = api.memorySaver ? await api.memorySaver.addException(value) : null
+        if (result && result.ok === false) alert(result.reason || 'Geçersiz alan adı')
+        if (input) input.value = ''
+        await renderMemorySaverStatus(api.memorySaver ? await api.memorySaver.status() : null)
+      }
+      return
+    }
+    if (event.target.closest('#memorySaverExcAddCurrent')) {
+      if (memorySaverState && memorySaverState.activeHost && api.memorySaver) {
+        const result = await api.memorySaver.addException(memorySaverState.activeHost)
+        if (result && result.ok === false) alert(result.reason || 'Geçersiz alan adı')
+        await renderMemorySaverStatus(await api.memorySaver.status())
+      }
+      return
+    }
+    const removeMemoryExc = event.target.closest('[data-memory-exc-remove]')
+    if (removeMemoryExc) {
+      const host = removeMemoryExc.dataset.memoryExcRemove
+      if (host && api.memorySaver) {
+        await api.memorySaver.removeException(host)
+        await renderMemorySaverStatus(await api.memorySaver.status())
+      }
       return
     }
 

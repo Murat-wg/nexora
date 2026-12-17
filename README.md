@@ -423,7 +423,7 @@ Doğrudan çalıştırma:
 - `npm run test:bookmarks` (18 kontrol): klasör ağacı oluşturma/taşıma/silme-üst klasöre devretme, döngü ve derinlik sınırı, Chrome/Edge klasörlü içe aktarma, senkronizasyon süzgeci, IPC/preload kanalları ve arayüz bağlarını denetler
 - `npm run test:passwords` (15 kontrol): parola üretici karakter kümelerini/uzunluk sınırlarını, entropi etiketlerini, SHA-1 ve HIBP yanıt ayrıştırmasını, yalnızca 5 karakterlik önek gönderimini, HTTPS zorunluluğunu, kasa `peek` sayacını ve arayüz/IPC bağlarını denetler
 - `npm run test:vertical-tabs` (6 kontrol): dikey yerleşim grid'ini, kenar çubuğu genişliğinin içerik görünümüne uygulanmasını, dikey sürükleme eksenini, ayar/menü/kısayol ve IPC bağlarını denetler
-- `npm run test:memory-saver` (8 kontrol): bellek tasarrufu modlarını, zaman aşımı/bellek baskısı planlamasını, sistem belleği eşiğini, istatistik sayaçlarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
+- `npm run test:memory-saver` (10 kontrol): bellek tasarrufu modlarını, zaman aşımı/bellek baskısı planlamasını, sistem belleği eşiğini, istatistik sayaçlarını, site istisnalarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 - `npm run test:store-catalog` (7 kontrol): en az 20 yerleşik eklentiyi, ad/id/klasör tekilliğini, katalog ↔ manifest tutarlılığını, `<all_urls>` dışında izin olmamasını, simge SVG'lerini, içerik betiklerinin söz dizimini ve ağsız çalışmasını, mağaza klasör kurulumu ve belge/test hattını denetler
 - `npm run test:pdf-viewer` (15 kontrol): PDF sürüm/sayfa/boyut/dönüş ve AcroForm ayrıştırmasını, ek açıklama/form doğrulama ve sınırlarını, Range 200/206/416/404 akışını, yan kaydın profilde kalıcılığını ve temizlenmesini, 1 tabanlı JSON dışa aktarmayı, IPC/preload/menü/adres yönlendirme bağlarını, görüntüleyici CSP/arayüz sözleşmesini ve ağsız çalışmayı denetler
 - `npm run test:i18n-languages` (8 kontrol): 12 dilin eksiksiz anahtar kapsamasını, gömülü sözlüğün `strings.json` ile eşliğini, dil kodu normalizasyonunu, ana süreç çevirisini, Arapça RTL yönünü ve ayarlar seçicisini denetler
@@ -457,7 +457,7 @@ nesneyi gösterir; Chromium `window.chrome` tanımlıysa çakışma yutulur). He
 alanı **tek bir IPC kanalı** kullanır
 (`chrome:<alan>` gövdesi `{ method, args }`); böylece `test:parity` her alanı
 tek tek görür ve yeni kanal sayısı 220'den 232'ye çıkar (yer imi klasörü,
-taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu, HTTPS-First istisna, bellek tasarrufu ve PDF görüntüleyici kanallarıyla toplam 260).
+taşıma, parola güvenliği, filtre aboneliği, dikey sekme kenar çubuğu, HTTPS-First istisna, bellek tasarrufu, site istisnası ve PDF görüntüleyici kanallarıyla toplam 263).
 
 | Alan | Kanal | Metotlar |
 | --- | --- | --- |
@@ -488,9 +488,10 @@ kullanmaya devam eder; bu köprü Nexora'nın kendi sayfaları içindir.
 - Chrome’un Memory Saver’ı gibi çalışan iki modlu politika: **Dengeli** (varsayılan; seçilen uyku süresi sonunda arka plan sekmesini uyutur) ve **Maksimum** (süre en fazla 1 dakika; sistem belleği %90’ı aştığında arka plan sekmelerini beklemeden uyutur)
 - Ayarlar → Güvenlik ve performans → **Bellek tasarrufu (Memory Saver)**: `tabSleep` anahtarı, `memorySaverMode` seçicisi, `memorySaverPressure` baskı koruması ve `tabSleepMinutes` süresi
 - Durum alanı anlık olarak mod, süre, uyuyan sekme sayısı, tahmini serbest bellek (uyuyan sekme başına 40 MB), toplam uyutulan/geri yüklenen sekme ve sistem bellek kullanımını gösterir; **Şimdi uyut**, **Tümünü uyandır** ve **İstatistikleri sıfırla** düğmeleriyle yönetilir
+- **Bu siteler asla uyumasın** listesi: alan adı/URL girilerek eklenir (alt alan adları da eşleşir), etkin site tek tıkla eklenebilir; listedekiler zaman aşımında/baskıda/manuel "Tümünü uyut"ta uyutulmaz. Liste profil ayarlarında (memorySaverExceptions) tutulur, gizli pencerede yalnızca oturum belleğindedir.
 - Uyuyan sekme; etkin/bölünmüş, sabitlenmiş, ses çalan, yüklenen, çökük veya dahili `nexora://` sayfası değilse ve indirme sürmüyorsa uyur; seçilince sayfa yeniden yüklenir, yer imi/geçmiş/sekme durumu korunur
 - Sayaçlar profil deposunda (`memorySaverStats`) tutulur; gizli pencerelerde diske yazılmaz. Sağ tık menüsü → Araçlar altında “şimdi uyut / uyandır” eylemleri vardır
-- `npm run test:memory-saver` mod/süre/baskı planlamasını, istatistikleri, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
+- `npm run test:memory-saver` mod/süre/baskı planlamasını, istatistikleri, site istisnalarını, IPC/preload köprüsünü ve ayarlar arayüzünü denetler
 
 ### Performans ve bellek profilleme
 - `npm run perf:profile`: CDP `Performance.getMetrics` ile çok sekme, uzun oturum ve GPU/WebGPU senaryolarını örnekler
